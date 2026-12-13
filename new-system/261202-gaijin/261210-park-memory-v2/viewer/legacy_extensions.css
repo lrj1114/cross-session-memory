@@ -1,0 +1,120 @@
+.park-v2-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.period-toolbar > .park-v2-tools { margin-inline-start: auto; }
+.park-v2-tools button { white-space: normal; }
+#open-memory-qa[aria-expanded="true"] { color: #fff; background: #176f70; border-color: #176f70; }
+
+.park-v2-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.park-v2-heading h2 { margin: 0; font-size: 18px; }
+.park-v2-heading form { margin: 0; }
+.park-v2-error { color: #9a3412; }
+
+.park-v2-qa {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 800;
+    box-sizing: border-box;
+    width: min(410px, calc(100vw - 28px));
+    max-height: calc(100vh - 28px);
+    max-height: calc(100dvh - 28px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 16px;
+    color: #183a41;
+    background: #fff;
+    border: 1px solid #b9cfcd;
+    border-radius: 10px;
+    box-shadow: 0 9px 38px rgb(15 54 63 / 23%);
+}
+.park-v2-qa[hidden] { display: none; }
+.park-v2-qa button:disabled, .park-v2-audit button:disabled { cursor: wait; opacity: .6; }
+
+#qa-form { display: grid; gap: 7px; margin-top: 12px; }
+#qa-form label { font-weight: 650; font-size: 13px; }
+#qa-question {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 76px;
+    resize: vertical;
+    padding: 8px;
+    border: 1px solid #b5ccca;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 14px;
+    color: inherit;
+    background: #fcfdfd;
+}
+#qa-submit { background: #176f70; border-color: #176f70; color: white; }
+#qa-scope, #qa-status, #qa-examples { font-size: 12px; }
+#qa-examples { margin-top: 8px; }
+#qa-status:empty { display: none; }
+#qa-answer .qa-response { font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.park-v2-result-section { border-top: 1px solid #dbe7e5; margin-top: 12px; padding-top: 10px; }
+.park-v2-result-section h3 { font-size: 14px; margin: 0 0 7px; }
+#qa-evidence-inspection .muted { font-size: 12px; overflow-wrap: anywhere; }
+.park-v2-point-list { display: grid; gap: 4px; margin-top: 7px; max-height: 160px; overflow: auto; }
+.park-v2-point-list button { text-align: start; white-space: normal; }
+
+.park-v2-evidence { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.park-v2-evidence figure { margin: 0; min-width: 0; }
+.park-v2-evidence figcaption { font-size: 11px; color: #48676c; overflow-wrap: anywhere; }
+.park-v2-evidence-image { position: relative; display: block; overflow: hidden; border-radius: 5px; }
+.park-v2-evidence-image img { display: block; width: 100%; height: auto; }
+.park-v2-evidence-image span { position: absolute; box-sizing: border-box; border: 2px solid #ff7218; pointer-events: none; }
+.park-v2-evidence-image .park-v2-evidence-anchor {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.park-v2-map-host { position: relative; }
+#qa-map-overlay { position: absolute; z-index: 1; pointer-events: none; }
+#qa-map-overlay[hidden] { display: none; }
+
+.park-v2-audit {
+    box-sizing: border-box;
+    width: min(1090px, calc(100vw - 24px));
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: 18px;
+    border: 1px solid #b9cfcd;
+    border-radius: 9px;
+    background: #fff;
+    color: #183a41;
+    box-shadow: 0 12px 42px rgb(20 57 64 / 25%);
+}
+.park-v2-audit::backdrop { background: rgb(19 49 57 / 46%); }
+#recording-audit-status { margin-bottom: 4px; font-weight: 650; }
+.park-v2-audit > .muted { margin-top: 4px; }
+.park-v2-table-scroll { max-height: min(65vh, 650px); overflow: auto; }
+#recording-audit-table { width: 100%; min-width: 770px; border-spacing: 0; font-size: 13px; }
+#recording-audit-table th, #recording-audit-table td {
+    padding: 8px;
+    text-align: start;
+    vertical-align: top;
+    border-bottom: 1px solid #e0eae8;
+}
+#recording-audit-table thead th { position: sticky; top: 0; background: #e2eeed; white-space: nowrap; }
+#recording-audit-table tbody th { font-variant-numeric: tabular-nums; }
+#recording-audit-table tbody tr:nth-child(even) { background: #f6fafa; }
+#recording-audit-table small { display: block; color: #46676c; font-size: 11px; }
+.park-v2-admitted { color: #176f70; font-weight: 650; }
+
+@media (max-width: 620px) {
+    .period-toolbar > .park-v2-tools { margin-inline-start: 0; }
+    .park-v2-qa { top: 8px; right: 8px; width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+    .park-v2-audit { padding: 12px; }
+}

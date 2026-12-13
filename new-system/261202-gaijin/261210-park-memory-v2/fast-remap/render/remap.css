@@ -1,0 +1,19 @@
+.remap-header { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.remap-header nav { display: flex; gap: 8px 17px; flex-wrap: wrap; }
+.remap-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 294px); gap: 14px; padding: 16px clamp(14px, 2vw, 32px); align-items: start; }
+.remap-layout > .panel { padding: 15px; min-width: 0; }
+.remap-layout [hidden] { display: none !important; }
+.remap-layout #map-viewport { width: min(100%, 1200px, 85.5vh); margin-inline: auto; }
+.remap-layout #plot { height: min(70vh, 800px); }
+.remap-details h2 { margin-top: 0; }
+.remap-details h3 { font-size: 15px; margin: 0 0 6px; }
+.remap-details section { margin-top: 14px; padding-top: 12px; border-top: 1px solid #dbe3dd; }
+.remap-details p { margin: 4px 0 8px; font-size: 12px; }
+.remap-fields { display: grid; grid-template-columns: 106px minmax(0, 1fr); gap: 6px; font-size: 13px; line-height: 1.4; margin: 0; }
+.remap-fields dt { color: #46646b; }
+.remap-fields dd { margin: 0; overflow-wrap: anywhere; }
+#remap-download-panel { margin-top: 12px; }
+@media (max-width: 850px) {
+    .remap-layout { grid-template-columns: minmax(0, 1fr); }
+    .remap-layout #map-viewport { width: 100%; }
+}

@@ -1,0 +1,16 @@
+[Unit]
+Description=Park Memory saved replay and RGB-D web service
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/jialianzheng/park-memory
+Environment=PYTHONPATH=/home/jialianzheng/park-memory/src
+Environment=OPENBLAS_NUM_THREADS=2
+ExecStart=/home/jialianzheng/.venvs/daaam/bin/python -u -m park_memory.cli online-serve --output artifacts/online --host 127.0.0.1 --port 8768
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+
+[Install]
+WantedBy=default.target

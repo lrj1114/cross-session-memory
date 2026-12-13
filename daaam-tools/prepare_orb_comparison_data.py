@@ -1,0 +1,10 @@
+"""Identical RGB-D inputs to ORB visual/inertial modes, no pose or ground prior."""
+from pathlib import Path
+import json,csv,time,hashlib
+import cv2,numpy as np
+B=Path('/home/jialianzheng/daaam-runtime');O=B/'odometry-comparison-20261106';D=B/'trajectory-fix-20261030/data';E=O/'dataset';E.mkdir(exist_ok=False);(E/'rgb').mkdir();(E/'depth').mkdir();ts=np.array(json.loads((D/'timestamps.json').read_text()));meta=json.loads((D/'camera_info.json').read_text());K=np.array(meta['intrinsics']);scale=.5;K[:2]*=scale;K[0,2]+=(scale-1)/2;K[1,2]+=(scale-1)/2;cv2.setNumThreads(4);errs=[]
+with (E/'associations.txt').open('w') as f:
+ for i,t in enumerate(ts):
+  im=cv2.imread(str(D/'rgb'/f'{i:06d}.png'));im=cv2.resize(im,(640,360),interpolation=cv2.INTER_AREA);d=np.load(D/'depth'/f'{i:06d}.npy');d=cv2.resize(d,(640,360),interpolation=cv2.INTER_NEAREST);mask=np.isfinite(d)&(d>=.25)&(d<=8);mm=np.where(mask,np.rint(d*1000),0).astype(np.uint16);errs.append(float(np.max(np.abs(mm[mask]/1000-d[mask]))) if mask.any() else 0);cv2.imwrite(str(E/'rgb'/f'{i:06d}.png'),im,[cv2.IMWRITE_PNG_COMPRESSION,2]);cv2.imwrite(str(E/'depth'/f'{i:06d}.png'),mm,[cv2.IMWRITE_PNG_COMPRESSION,2]);f.write(f'{t-ts[0]+1:.9f} rgb/{i:06d}.png {t-ts[0]+1:.9f} depth/{i:06d}.png\n')
+  if i%500==0:print('Prepared',i,'/',len(ts),flush=True)
+np.save(E/'absolute_timestamps.npy',ts);(E/'camera_info.json').write_text(json.dumps({'width':640,'height':360,'intrinsics':K.tolist(),'distortion':[0]*5},indent=2));report={'source':str(D),'frames':len(ts),'span_s':float(np.ptp(ts)),'image_size':[640,360],'K':K.tolist(),'relative_time_convention':'absolute timestamp - first_image_timestamp + 1 second, same affine change for image and IMU','depth_png_units':'millimetres','depth_factor':1000,'depth_valid_range_m':[.25,8],'max_depth_quantization_error_m':max(errs),'same_images_depth_and_times_for_both_modes':True,'no_ground_constraint':True,'no_lidar_or_body_pose_input':True};(E/'manifest.json').write_text(json.dumps(report,indent=2));print(report,flush=True)

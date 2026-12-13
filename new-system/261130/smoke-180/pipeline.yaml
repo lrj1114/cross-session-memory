@@ -1,0 +1,71 @@
+dataset:
+  depth_scale: 1.0
+  fps: 9.987936285680947
+depth:
+  depth_lb: 0.25
+  depth_ub: 8.0
+grounding:
+  agent_model_name: gpt-5-mini
+  clip_feature_interval_frames: 5
+  cuda_device: '4'
+  cuda_devices:
+  - '4'
+  - '5'
+  - '7'
+  enable_perframe_clip_features: false
+  group_prompt_file: config/prompt_templates/grounded_sam_prompt.txt
+  perframe_clip_model_dataset: openai
+  perframe_clip_model_name: ViT-B-16
+  query_interval_frames: 30
+hierarchical_optimization: true
+labelspace_colors_path: /home/jialianzheng/park-memory/new-system/first-session/config/labels-8192.csv
+output_dir: output
+scene_graph:
+  defer_dsg_processing: false
+  enable_background_objects: true
+segmentation:
+  device: cuda:0
+  imgsz:
+  - 736
+  - 1280
+  min_mask_region_area: 300
+  model_config_path: /home/jialianzheng/park-memory/new-system/first-session/config/fastsam-half.yaml
+  model_name: fastsam/FastSAM-x.pt
+  polygon_epsilon_factor: 0.001
+semantic_config_path: /home/jialianzheng/park-memory/new-system/first-session/config/labels-8192.yaml
+tracking:
+  device: cuda:0
+  enable_temporal_history: true
+  reid_half: true
+  reid_weights: /home/jialianzheng/DAAAM/checkpoints/reid_weights/clip_general.pt
+  track_buffer: 30
+  with_reid: true
+workers:
+  assignment_config:
+    N_masks_per_batch: 32
+    max_mask_region_area: 921600
+    min_frame_margin_slack: 1
+    min_mask_region_area: 300
+    min_obs_per_track: 8
+    position_score_weight: 0.5
+    size_score_weight: 0.5
+  assignment_worker: min_frames_max_size
+  dam_grounding_config:
+    compute_full_image_description: false
+    dam_conv_mode: v1
+    dam_model_path: /home/jialianzheng/DAAAM/checkpoints/dam/DAM-3B
+    dam_prompt_mode: focal_prompt
+    enable_selectframe_clip_features: true
+    max_new_tokens: 128
+    multi_image_min_n_masks: 16
+    save_grounding_images: false
+    save_object_images: false
+    save_plain_grounding_images: false
+    selectframe_clip_backend: openclip
+    selectframe_clip_model_dataset: openai
+    selectframe_clip_model_name: ViT-L-14
+    sentence_embedding_dtype: float16
+    sentence_embedding_model_name: /home/jialianzheng/park-memory/daaam-runtime/models/sentence-t5-xl
+  grounding_worker: dam_multi_image
+  num_assignment_workers: 1
+  num_grounding_workers: 3

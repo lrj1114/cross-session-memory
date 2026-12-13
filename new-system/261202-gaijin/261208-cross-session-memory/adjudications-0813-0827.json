@@ -1,0 +1,408 @@
+{
+  "decisions": [
+    {
+      "new_key": "entity:20260827_151638:dsg:7998392938210001266",
+      "review": {
+        "kind": "independent_dual_view_appearance",
+        "verdict": "appeared",
+        "human_review": "evidence_rechecked",
+        "vlm": {
+          "same_place": true,
+          "box_is_target_bus": true,
+          "both_history_views_clear": true,
+          "empty_of_bus_before": true,
+          "same_target_in_later_views": true,
+          "confidence": "high",
+          "reason": "The yellow projected location and the green detection box both indicate the same bus in the parking lot. The earlier views show the area is clear of other buses, and the later views confirm the same bus is present in the same location. The consistency across the views supports the identification of the same target."
+        },
+        "summary_zh": "第 1 期两张图的停车标牌旁位置可见且无大巴。第 2 期两张图记录到同一辆蓝白大巴。",
+        "depth_checks": [
+          {
+            "frame": 3360,
+            "pixel": [
+              521,
+              277
+            ],
+            "z_m": 6.418,
+            "radius_px": 50,
+            "valid_ratio": 1.0,
+            "closer_ratio": 0.0
+          },
+          {
+            "frame": 3350,
+            "pixel": [
+              529,
+              230
+            ],
+            "z_m": 7.087,
+            "radius_px": 45,
+            "valid_ratio": 1.0,
+            "closer_ratio": 0.0
+          }
+        ],
+        "review_cache": "new-system/261202-gaijin/261208-cross-session-memory/comparison/bus-model-review.json",
+        "evidence_sheet": "new-system/261202-gaijin/261208-cross-session-memory/comparison/bus-model-input.jpg",
+        "views": [
+          {
+            "session_id": "20260813_152548",
+            "frame": 3360,
+            "path": "new-system/261130/dataset-1280x720/rgb/003360.png",
+            "box": null,
+            "anchor_uv": [
+              521,
+              277
+            ]
+          },
+          {
+            "session_id": "20260813_152548",
+            "frame": 3350,
+            "path": "new-system/261130/dataset-1280x720/rgb/003350.png",
+            "box": null,
+            "anchor_uv": [
+              529,
+              230
+            ]
+          },
+          {
+            "session_id": "20260827_151638",
+            "frame": 3570,
+            "path": "daaam-runtime/multi-session-20261031/datasets/20260827_151638/rgb/003570.png",
+            "box": [
+              0,
+              0,
+              332,
+              384
+            ],
+            "anchor_uv": null
+          },
+          {
+            "session_id": "20260827_151638",
+            "frame": 3600,
+            "path": "daaam-runtime/multi-session-20261031/datasets/20260827_151638/rgb/003600.png",
+            "box": [
+              0,
+              0,
+              432,
+              419
+            ],
+            "anchor_uv": null
+          }
+        ]
+      }
+    },
+    {
+      "old_id": "entity:20260813_152548:dsg:5692549928996307186",
+      "new_key": "observation:20260827_151638:recovered:car-003120",
+      "force_pair": true,
+      "reviewed_outside_gate": true,
+      "review": {
+        "kind": "direct_identity_evidence",
+        "verdict": "same",
+        "human_review": "evidence_rechecked",
+        "summary_zh": "两期的深色 SUV 有相同号牌和尾部备胎。第 2 期出现在相邻位置，金色轿车与其同时可见。",
+        "review_cache": "new-system/261202-gaijin/261208-cross-session-memory/comparison/additional-vehicle-review.json",
+        "evidence_sheet": "new-system/261202-gaijin/261208-cross-session-memory/comparison/307186-adjacent-suv.jpg",
+        "views": [
+          {
+            "session_id": "20260813_152548",
+            "frame": 7344,
+            "path": "new-system/261130/dataset-1280x720/rgb/007344.png",
+            "box": [
+              711,
+              173,
+              1049,
+              454
+            ],
+            "anchor_uv": null
+          },
+          {
+            "session_id": "20260827_151638",
+            "frame": 3120,
+            "path": "daaam-runtime/multi-session-20261031/datasets/20260827_151638/rgb/003120.png",
+            "box": [
+              743,
+              207,
+              1049,
+              435
+            ],
+            "anchor_uv": null
+          },
+          {
+            "session_id": "20260827_151638",
+            "frame": 3130,
+            "path": "daaam-runtime/multi-session-20261031/datasets/20260827_151638/rgb/003130.png",
+            "box": [
+              766,
+              210,
+              1134,
+              489
+            ],
+            "anchor_uv": null
+          }
+        ]
+      }
+    },
+    {
+      "old_id": "entity:20260813_152548:dsg:5692549928996307026",
+      "new_key": "entity:20260827_151638:dsg:5692549928996306971",
+      "force_pair": true,
+      "reviewed_outside_gate": true,
+      "review": {
+        "kind": "direct_identity_evidence",
+        "verdict": "same",
+        "human_review": "evidence_rechecked",
+        "summary_zh": "银色 MPV 的号牌、车标和车身一致。第 2 期在另一段园区道路拍到同一辆车。",
+        "review_cache": "new-system/261202-gaijin/261208-cross-session-memory/comparison/additional-vehicle-review.json",
+        "evidence_sheet": "new-system/261202-gaijin/261208-cross-session-memory/comparison/307129-307026-vehicle-identity.jpg",
+        "views": [
+          {
+            "session_id": "20260813_152548",
+            "frame": 2665,
+            "path": "new-system/261130/dataset-1280x720/rgb/002665.png",
+            "box": [
+              859,
+              226,
+              1154,
+              458
+            ],
+            "anchor_uv": null
+          },
+          {
+            "session_id": "20260827_151638",
+            "frame": 1130,
+            "path": "daaam-runtime/multi-session-20261031/datasets/20260827_151638/rgb/001130.png",
+            "box": [
+              1013,
+              171,
+              1257,
+              337
+            ],
+            "anchor_uv": null
+          }
+        ]
+      }
+    },
+    {
+      "old_id": "entity:20260813_152548:dsg:5692549928996307028",
+      "new_key": "entity:20260827_151638:recovered:car-002945",
+      "force_pair": true,
+      "review": {
+        "kind": "prior_human_corrected_pair",
+        "verdict": "replaced",
+        "human_review": "prior_human_correction",
+        "summary_zh": "同一路段近侧车位由白色轿车换成红色大众。第 2 期红车由原图和深度补录。",
+        "vlm": {
+          "same_place": true,
+          "same_specific_parking_bay": true,
+          "same_vehicle": false,
+          "prior_vehicle_elsewhere_visible_in_later_views": true,
+          "confidence": "high",
+          "reason": "The parking bays and the adjacent spaces are clearly marked by road markings and curbs. The vehicle in the earlier view is not the same as the vehicle in the later view, as the license plate numbers are different. The prior vehicle is visible in the later view, parked in a different bay."
+        },
+        "review_cache": "new-system/261202-gaijin/261208-cross-session-memory/comparison/307028-near-model-review.json",
+        "human_annotation_path": "new-system/261202-gaijin/verification/review-corrections-0813-0827.json",
+        "views": [
+          {
+            "session_id": "20260813_152548",
+            "frame": 7260,
+            "path": "new-system/261130/dataset-1280x720/rgb/007260.png",
+            "box": [
+              747,
+              270,
+              1087,
+              471
+            ],
+            "anchor_uv": null
+          },
+          {
+            "session_id": "20260827_151638",
+            "frame": 2945,
+            "path": "daaam-runtime/multi-session-20261031/datasets/20260827_151638/rgb/002945.png",
+            "box": [
+              716,
+              239,
+              1068,
+              468
+            ],
+            "anchor_uv": null
+          }
+        ]
+      }
+    },
+    {
+      "old_id": "entity:20260813_152548:dsg:5692549928996306986",
+      "new_key": "entity:20260827_151638:dsg:5692549928996306985",
+      "force_pair": true,
+      "review": {
+        "kind": "same_bay_assessment",
+        "verdict": "replaced",
+        "human_review": "evidence_rechecked",
+        "summary_zh": "道路转角和最后一道横向车位线旁的深色轿车被带白色车顶行李箱的银色车替代。",
+        "vlm": {
+          "same_place": true,
+          "same_specific_parking_bay": true,
+          "same_vehicle": false,
+          "prior_vehicle_elsewhere_visible_in_later_views": true,
+          "confidence": "high",
+          "reason": "The parking bays and the general layout of the parking area remain the same in both views. The vehicle in the earlier view is not the same as the vehicle in the later view. The earlier view shows a dark-colored vehicle in a specific parking bay, while the later view shows a silver-colored vehicle in the same parking bay. The dark-colored vehicle is not visible in the later view, indicating it is elsewhere."
+        },
+        "review_cache": "new-system/261202-gaijin/261208-cross-session-memory/comparison/306986-model-review.json",
+        "views": [
+          {
+            "session_id": "20260813_152548",
+            "frame": 1554,
+            "path": "new-system/261130/dataset-1280x720/rgb/001554.png",
+            "box": [
+              740,
+              196,
+              1279,
+              475
+            ],
+            "anchor_uv": null
+          },
+          {
+            "session_id": "20260827_151638",
+            "frame": 1615,
+            "path": "daaam-runtime/multi-session-20261031/datasets/20260827_151638/rgb/001615.png",
+            "box": [
+              634,
+              139,
+              1279,
+              524
+            ],
+            "anchor_uv": null
+          }
+        ]
+      }
+    },
+    {
+      "old_id": "entity:20260813_152548:dsg:5692549928996307129",
+      "review": {
+        "kind": "local_departure_recheck",
+        "verdict": "insufficient",
+        "reason": "vlm_could_not_confirm_empty",
+        "human_review": "evidence_rechecked",
+        "vlm": {
+          "same_place": "Yes",
+          "original_vehicle_visible_in_later_views": "Yes",
+          "cyan_vehicle_is_same_as_original": "No",
+          "old_ground_location_unobstructed_in_both": "Yes",
+          "exact_old_location_empty": "Yes",
+          "confidence": "High",
+          "reason": "The curb, lamp, building, and metal cabinet appear in the same location in both the earlier and later views, indicating the same place. The original vehicle is visible in the later views, suggesting it is the same vehicle. The cyan vehicle is a different vehicle, as it is not the same color or model as the original vehicle. The ground location is unobstructed and appears empty in both views."
+        },
+        "review_cache": "new-system/261202-gaijin/261208-cross-session-memory/comparison/307129-model-review.json",
+        "initial_review_cache": "new-system/261202-gaijin/261208-cross-session-memory/comparison/307129-model-review.json",
+        "summary_zh": "旧车位两帧深度有效，附近银色 MPV 有独立身份。仅审计旧车原停车位置。",
+        "depth_checks": [
+          {
+            "frame": 1120,
+            "pixel": [
+              1088,
+              285
+            ],
+            "z_m": 7.035,
+            "radius_px": 46,
+            "valid_ratio": 1.0,
+            "closer_ratio": 0.0
+          },
+          {
+            "frame": 1130,
+            "pixel": [
+              1090,
+              292
+            ],
+            "z_m": 6.508,
+            "radius_px": 49,
+            "valid_ratio": 1.0,
+            "closer_ratio": 0.0
+          }
+        ],
+        "views": [
+          {
+            "session_id": "20260813_152548",
+            "frame": 5568,
+            "path": "new-system/261130/dataset-1280x720/rgb/005568.png",
+            "box": [
+              787,
+              202,
+              1116,
+              453
+            ],
+            "anchor_uv": null
+          },
+          {
+            "session_id": "20260827_151638",
+            "frame": 1120,
+            "path": "daaam-runtime/multi-session-20261031/datasets/20260827_151638/rgb/001120.png",
+            "box": null,
+            "anchor_uv": [
+              1088,
+              285
+            ]
+          },
+          {
+            "session_id": "20260827_151638",
+            "frame": 1130,
+            "path": "daaam-runtime/multi-session-20261031/datasets/20260827_151638/rgb/001130.png",
+            "box": null,
+            "anchor_uv": [
+              1090,
+              292
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "recovered_observations": [
+    {
+      "observation_id": "car-002945",
+      "key": "entity:20260827_151638:recovered:car-002945",
+      "session_id": "20260827_151638",
+      "frame": 2945,
+      "class_name": "car",
+      "mobility": "movable",
+      "desc_zh": "红色大众轿车，由第 2 期原图和深度补录。",
+      "box": [
+        716,
+        239,
+        1068,
+        468
+      ],
+      "position_master_m": [
+        -6.7779,
+        49.2305,
+        -0.6963
+      ]
+    },
+    {
+      "observation_id": "car-003120",
+      "key": "observation:20260827_151638:recovered:car-003120",
+      "session_id": "20260827_151638",
+      "frame": 3120,
+      "class_name": "car",
+      "mobility": "movable",
+      "desc_zh": "车尾带备胎的深色 SUV，本期在相邻位置观测到。",
+      "frames": [
+        3120,
+        3130
+      ],
+      "interval": [
+        3120,
+        3130
+      ],
+      "box": [
+        743,
+        207,
+        1049,
+        435
+      ],
+      "position_master_m": [
+        -20.3351,
+        56.0065,
+        -0.4434
+      ]
+    }
+  ]
+}

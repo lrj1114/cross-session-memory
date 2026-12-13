@@ -1,0 +1,40 @@
+"""Static hub for existing evidence pages; never changes maps or memory records."""
+from pathlib import Path
+import json,html,urllib.request
+R=Path('/home/jialianzheng/daaam-runtime');G=R/'multi-session-20261031/technical-guide';O=R/'group-meeting-20261106'
+items=[
+('当前三期地图','/map.html','已生成地图，质量待验收','选录制日期，拖动旋转，滚轮缩放；再逐个开启对象、轨迹和区域。','看到真实RGB几何和候选对象。默认地图仍是原生产基线，缺面和噪声没有完全修复。'),
+('重建改进与原帧证据','/guide/重建改进与验证.html','独立几何候选，有留出对照','先看入口原始RGB／深度，再比较原参数与候选网格；查看石柱原图、掩码、描述和固定证据查询。','三期精细几何已生成，但没有替换全套语义索引。内部一致性改善不等于独立测绘验收。'),
+('按观测时间查看（基础4D）','/guide/4D时间切片演示.html','位置＋时间筛选已实现','选择录制，拖动时间滑块或播放；观察截至该时刻的轨迹、观测候选和时间记录。','背景网格是整期累积静态地图；对象位置也是整期估计。不能据此证明动态网格或真实物体运动轨迹。'),
+('层次图与区域聚合','/guide/论文式层次地图.html','层次关系可查看，区域待核对','切换8月27日、9月11日、9月14日，再选择区域；看对象框、地点到区域及建筑关系，并核对区域附近原帧。','三期基线分别8、9、7个区域。9月11日新重跑尚未重做区域后处理；节点抬高仅为分层展示，区域编号各期独立。'),
+('9月14日七区名称核对','/guide/区域命名与画面核对.html','候选名称，非人工地图真值','逐区看代表照片，点击原帧，核对名称和区域覆盖。','R0包含入口与附近道路，存在混合聚类；名字翻译或命名不会修复聚类边界。跨日期R编号不代表同一区域。'),
+('LT-Mem跨期候选记忆','/guide/跨期实体记忆.html','23组候选，0组人工确认','按日期和关键词查询，进入候选历史，对比两期原图、局部证据和状态。','实际接入部分LT-Mem记忆／匹配／变化策略；感知和一致性检查有本地替换。尚无确认的真实移动、消失；APPEAR可能只是首次录入。'),
+('真实视频器材检测与计数','/guide/真实视频自动器材计数.html','已补通俗解释与计数冲突画面','分别看代表计数、单帧最大检测数和整组条件；入口3与16是不同画面的候选框数，不能判为减少。','多帧都得到2是同一检查范围的重复支持，不是全场只有2件。轨迹片段不等于实物；类别和数量仍需真值验收。'),
+('巡检记忆与告警回放','/guide/巡检记忆与异常回放.html','独立事件库与规则原型','先看真实观测，再切换合成对照并拖动时间滑块，比较正常、3→2、恢复和遮挡不确定。','合成数据只验证规则。真实跨期比较仍不确定；通知与任务只本地模拟，未控制真实机器人。不要把人工确认按钮当成自动识别结果。'),
+('检索与原始画面','/','描述与日期检索可用','按页面提供的录制与查询选项检索，打开对应原始画面核对；检索不到或描述不符也要记录。','5552条是观测片段，不是5552件实物。文本检索和模型生成的答案均可能出错。'),
+('9月11日完整重跑实测','/guide/正常录制重跑.html','同一期的新版本：9.79 FPS、13分32秒','查看6223帧完整性、模型初始化到保存耗时、语义等待及本轮新地图。','不是第四个录制日期；使用一张共享4090，非独占卡。新区域后处理和多期索引尚未重做。'),
+('日期、版本与速度说明','/guide/成果与版本说明.html','3个录制日期，多个建图版本','看基线、几何改进候选和9月11日重跑各自包含什么；确认当前页面用的是哪一版。','9.79接近10Hz输入目标，与论文11.6 FPS及约10秒批次语义等待不是同条件比较。'),
+('消防器材单期原图清单','/guide/消防器材单期证据.html','保留72条源描述，61条进入候选目录','按消防栓／灭火器筛选，查看原帧及未进入实体关联的原因；也可进入跨期页面的消防器材模式。','5条消防栓、67条灭火器是描述命中，不是确认实物。4条消防栓和57条灭火器候选均尚未跨期匹配成功。'),
+('不用雷达修正高度与倾斜','/guide/不用雷达修正高度与倾斜.html','RGB-D地面约束实测，原图保留','查看留出地面指标、原帧、短段重建和独立地图。','近似平地约束；不使用雷达与body轨迹。非独立测绘精度，语义和跨期身份未更新。'),
+('新增8月20日录制建图','/guide/新增一期建图.html','此前未建图的日期，查看实时阶段','核对下载、图像导出、本期标定检查、建图与区域后处理状态。','这是新增录制，区别于9月11日重跑；完成前不计为已交付地图。未自动接入多期索引。'),
+('成熟RGB-D与视觉惯性对照','/guide/成熟里程计同段对照.html','两模式已实际运行，质量未通过','查看同段输入、完整跟踪与最终单图覆盖、共同留出地面和同参数几何误差。','未加地面约束；RGB-D全局漂移仍大，惯性模式发散。不是证明所有无平地方法无效。'),
+('无平地约束的SLAM追加对照','/guide/无平地约束SLAM追加对照.html','ORB审计、RTAB-Map、DROID均完成5997帧','看输入检查、首尾真实画面、108条共同留出地面和同参数局部重建。','DROID整段一致性改善，局部表面指标没有优势；未通过独立定位验收，正式地图未替换。'),
+('26期逐期建图与实时进度','/guide/全期批量建图.html','逐期比较可用位姿，查看本轮地图','查看26期各自的下载、位姿估计、建图、语义与区域后处理阶段；完成后打开对应独立地图。','本轮完成不等于独立精度验收。位姿选择是内部一致性筛选；各期尚未自动跨期合图，原三期索引单独保留。'),
+('私有数据原生动态跟踪','/guide/原生动态跟踪验证.html','600帧对照通过，动态候选轨迹已保存','查看静态／动态对照、原生三维轨迹和对应时刻的原始画面。','候选运动尚未逐物核验；动态启用不等于跨期器材身份、移动或消失判断通过。')]
+checks=[]
+for title,url,*_ in items:
+ try:
+  with urllib.request.urlopen('http://127.0.0.1:8766'+urllib.parse.quote(url,safe='/?=&'),timeout=30) as res:checks.append({'title':title,'path':url,'http_status':res.status})
+ except Exception as exc:checks.append({'title':title,'path':url,'error':str(exc)})
+page='''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DAAAM组会功能演示总览</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fa;color:#20354a;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}header{padding:30px 4vw 22px;background:#fff;border-bottom:1px solid #dbe5ed}h1{margin:0 0 8px;font-size:30px}p{margin:8px 0}a{color:#216695}main{padding:24px 4vw}.status{display:flex;gap:14px;flex-wrap:wrap;margin-top:18px}.status span{background:#e9f4ef;padding:9px 15px;border-radius:8px}.layout{display:grid;grid-template-columns:290px 1fr;gap:22px}nav button{width:100%;text-align:left;border:1px solid #d7e1e9;border-radius:8px;background:white;color:#20354a;padding:12px 14px;margin-bottom:8px;font-size:15px;cursor:pointer}nav button.active{background:#167c77;color:white}.panel{background:white;border:1px solid #dbe5ed;border-radius:12px;padding:20px}h2{margin:0 0 8px}#badge{color:#147d77;font-weight:600}.limit{background:#fff3de;border-left:4px solid #bd7820;padding:12px 16px;margin:14px 0}iframe{width:100%;height:780px;border:1px solid #dbe5ed;border-radius:6px;background:white}.open{display:inline-block;padding:8px 15px;background:#edf3f9;border-radius:5px;margin:8px 0 15px}details{margin:24px 0;padding:18px;background:white;border-radius:10px}table{border-collapse:collapse;width:100%;font-size:15px}td,th{border:1px solid #dbe5ed;text-align:left;padding:12px}th{background:#eaf2fa}@media(max-width:900px){.layout{grid-template-columns:1fr}iframe{height:600px}nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}}
+</style><header><h1>DAAAM：地图、时间、记忆与巡检演示</h1><p>此处保留原三期基线。9月11日重跑、视觉高度修正及新增8月20日任务分别展示；全部26期正在逐期检查和建图，完成情况及新地图见实时入口。完整论文能力与地图质量仍待验收。</p><div class="status"><span>原三期基线 · 去重18,141帧</span><span>9月11日重跑 · 9.79 FPS · 13分32秒</span><span>基线索引5,552片段 · 未并入重跑</span><span>跨期身份：23组候选 · 0组确认</span></div><p><a href="/guide/组会汇报-20261106.pdf" target="_blank" rel="noopener">打开最新版组会PDF</a> · <a href="/guide/成果与版本说明.html" target="_blank" rel="noopener">当前日期与版本说明</a> · 一次只加载一个演示。</p></header><main><div class="layout"><nav id="nav"></nav><section class="panel"><h2 id="title"></h2><p id="badge"></p><p><strong>操作：</strong><span id="steps"></span></p><div class="limit"><strong>解释边界：</strong><span id="limit"></span></div><a class="open" id="open" target="_blank" rel="noopener">新窗口打开当前演示 ↗</a><iframe id="demo" title="当前功能演示" loading="lazy"></iframe></section></div>
+<details open><summary><strong>闭环和高度：实际做过什么？</strong></summary><table><tr><th>工作</th><th>实际结果</th><th>当前边界</th></tr><tr><td>早期视觉里程计回环</td><td>56个回环约束；首尾26.67米降至1.70米，没有强制首尾相等。</td><td>后来改用保存本体轨迹，当前三期基线该轮新增回环为0；不能沿用早期结论。</td></tr><tr><td>高度漂移校正</td><td>保存轨迹换算、时间与外参估计、雷达地面校正；8月网格地面P5～P95范围16.53米→0.305米，9月为0.160／0.290米。</td><td>多环节共同改变；非独立测绘误差。近似平地先验不能消除真实坡道。</td></tr></table></details>
+<details open><summary><strong>26期到底检查了什么？</strong></summary><p>完整轨迹CSV与元数据、每期最多12个点云样本。11期轨迹存在巨大速度／坐标异常；剩余15期中8期高度待查，7期未触发上述严重提示。不是“只有雷达坏了”，也没有证明其他数据全都好。</p><p>原三期完整bag已导出、建图并做部分RGB-D诊断；新增8月20日的数据已另行准备，状态见新增录制入口。其他日期没有完整图像深度验收。选定三期也仍有深度覆盖、标定时间、几何残差问题。</p><a href="/guide/组会26期数据检查总结.md" target="_blank" rel="noopener">26期逐项记录（Markdown）</a></details><p>本页只导航和展示已有证据，不修改地图、不确认实体、不发送通知。内容核对：2026-11-06。页面加载慢时请用“新窗口打开”，组会可用PDF备份。</p></main><script>
+const items=ITEMS;const nav=document.getElementById('nav');function choose(i){const a=items[i];document.getElementById('title').textContent=a[0];document.getElementById('badge').textContent=a[2];document.getElementById('steps').textContent=a[3];document.getElementById('limit').textContent=a[4];document.getElementById('open').href=a[1];document.getElementById('demo').src=a[1];Array.prototype.forEach.call(nav.children,function(b,j){b.className=j===i?'active':''});location.hash=String(i+1)}items.forEach(function(a,i){const b=document.createElement('button');b.textContent=String(i+1)+' · '+a[0];b.onclick=function(){choose(i)};nav.appendChild(b)});const first=parseInt(location.hash.slice(1),10)-1;choose(first>=0&&first<items.length?first:0);
+</script></html>'''.replace('ITEMS',json.dumps(items,ensure_ascii=False))
+(G/'组会功能演示总览.html').write_text(page)
+(G/'组会26期数据检查总结.md').write_text((O/'26期数据检查总结.md').read_text())
+(O/'功能演示入口.md').write_text('# 组会功能演示\n\n先在自己电脑保持SSH隧道运行：\n\n```bash\nssh -p 2222 -N -L 8766:127.0.0.1:8766 jialianzheng@10.29.0.54\n```\n\n原三期基线保留；新增8月20日与26期批量任务另列实时入口。9月11日重跑是同日期新版本。各期地图不等于自动跨期合图；原三期索引与跨期身份独立保留。\n\n打开 [功能演示总览](http://127.0.0.1:8766/guide/组会功能演示总览.html)。\n\n'+''.join('\n- ['+a[0]+'](http://127.0.0.1:8766'+a[1]+')：'+a[2]+'。'+a[3]+' '+a[4]+'\n' for a in items))
+(O/'demo-link-validation.json').write_text(json.dumps({'checks':checks,'scope':'HTTP返回与静态导航核对；未自动操作浏览器WebGL界面'},ensure_ascii=False,indent=2))
+print(json.dumps(checks,ensure_ascii=False,indent=2));assert all(c.get('http_status')==200 for c in checks)

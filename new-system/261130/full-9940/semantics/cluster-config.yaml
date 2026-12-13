@@ -1,0 +1,38 @@
+backend:
+  enable_node_merging: false
+  update_functors:
+    agents:
+      type: UpdateAgentsFunctor
+    buildings:
+      type: UpdateBuildingsFunctor
+    objects:
+      daaam_object_embedding_merge_threshold: 0.5
+      merge_proposer:
+        strategy:
+          type: NearestNode
+          num_merges_to_consider: 12
+      type: UpdateObjectsFunctor
+    traversability:
+      max_place_size: 2.0
+      min_place_size: 0.4
+      tolerance: 0.1
+      type: UpdateTraversabilityFunctor
+      use_metric_distance: false
+daaam_labels:
+  distance_metric:
+    type: cosine
+  feature_type: BOTH
+dst_path: /home/jialianzheng/park-memory/new-system/261130/full-9940/semantics/clustered_dsg.json
+merge_label_strategy: SINGLE_MAX
+node_distance_aggregation: MAX
+room_finder:
+  clustering_mode: NEIGHBORS
+  dilation_diff_threshold_m: -1.0
+  dilation_threshold_mode: PLATEAU
+  max_dilation_m: 1.0
+  min_component_size: 10
+  min_dilation_m: -1.0
+  min_lifetime_length_m: 0.008
+  min_room_size: 12
+  plateau_ratio: 0.15
+src_path: /home/jialianzheng/park-memory/new-system/261130/full-9940/semantics/dsg_updated.json

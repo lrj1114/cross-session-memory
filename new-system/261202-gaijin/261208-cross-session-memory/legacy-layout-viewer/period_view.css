@@ -1,0 +1,19 @@
+/* Keep the original layout and palette for the added period controls. */
+.period-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: -4px 22px 8px; padding: 6px 10px; }
+.period-toolbar label { font-weight: 650; }
+.period-toolbar select { background: #fff; color: #183943; min-width: 160px; }
+.period-video-link { padding: 6px 10px; border: 1px solid #b9cdcb; border-radius: 6px; color: #24646a; background: #fff; text-decoration: none; }
+.period-video-link:hover { text-decoration: underline; }
+.period-history-button { margin: 2px 4px 2px 0; padding: 2px 7px; font-size: 12px; }
+.period-history-button:disabled { color: #526a71; background: #eef3f1; cursor: default; }
+.period-evidence-image { position: relative; line-height: 0; }
+.period-evidence-box { position: absolute; border: 3px solid #ff711f; pointer-events: none; }
+.period-evidence-anchor { position: absolute; width: 16px; height: 16px; translate: -50% -50%; border: 3px solid #06f0db; border-radius: 50%; box-shadow: 0 0 0 1px #153a45; pointer-events: none; }
+.ev-modal-pair.period-paired { grid-template-columns: 1fr 1fr; }
+.sign-group-details { margin: 8px 0; padding: 6px 8px; border: 1px solid #d8e5e0; border-radius: 6px; }
+.sign-group-details summary { cursor: pointer; font-weight: 650; }
+.sign-group-details ul { list-style: none; padding: 0; margin: 4px 0 0; }
+.sign-group-details li { display: flex; align-items: center; gap: 8px; margin: 5px 0; }
+.sign-group-details img { width: 56px; height: 52px; object-fit: contain; border-radius: 4px; background: #eef3f1; }
+.sign-group-details button { padding: 2px 6px; }
+.sign-group-details small, .sign-group-details a { display: block; font-size: 12px; }

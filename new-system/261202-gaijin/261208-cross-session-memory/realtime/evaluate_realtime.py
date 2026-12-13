@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""Step 5b: Quantitative acceptance evaluation for online relocalization & real-time memory update.
+
+Evaluates against audited 20260827_151638 ground truth:
+  1. Online relocalization pose accuracy, coverage, relock speed, 0 lost-frame pollution
+  2. Per-stage & end-to-end latency (P50/P95) and FPS (single-GPU sequential & pipelined)
+  3. Object-level Recall, Precision, Class Accuracy, 3D AABB center error (overall + per-class)
+  4. Cross-session change detection recall (4 audited changes) & Tier-1/Tier-2 alert latencies
+"""
+from __future__ import annotations
+
+import argparse
+from collections import defaultdict
+import json
+from pathlib import Path
+import sqlite3
+
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
+from relocalizer import evaluate_against_gt
+
+HERE = Path(__file__).resolve().parent
+BASE = HERE.parent
+PROJECT = BASE.parents[2]
+
+COMPATIBLE_PAIRS = {
+    frozenset(("sign", "temporary_sign")),
+    frozenset(("fire_cabinet", "electrical_box")),
+}
+
+
+def compatible(c1: str, c2: str) -> bool:
+    return c1 == c2 or frozenset((c1, c2)) in COMPATIBLE_PAIRS
+
+
+def load_gt_phase2_objects(reviewed_db: Path) -> list[dict]:
+    con = sqlite3.connect(f"file:{reviewed_db}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    rows = con.execute(
+        """SELECT e.entity_id, e.class_name, e.mobility, e.entity_kind,
+                  o.position_m AS obs_pos, e.position_m AS ent_pos
+           FROM entities e
+           JOIN entity_observations o ON e.entity_id = o.entity_id
+           WHERE o.session_id = '20260827_151638'
+             AND o.observation_kind IN ('seen', 'member')
+             AND e.entity_kind = 'object'
+           GROUP BY e.entity_id"""
+    ).fetchall()
+    con.close()
+    objs = []
+    for r in rows:
+        pos = json.loads(r["obs_pos"] or r["ent_pos"])
+        objs.append(
+            {
+                "entity_id": r["entity_id"],
+                "class_name": r["class_name"],
+                "mobility": r["mobility"],
+                "pos": np.asarray(pos, dtype=np.float64),
+            }
+        )
+    return objs
+
+
+def load_gt_changes(reviewed_db: Path) -> list[dict]:
+    con = sqlite3.connect(f"file:{reviewed_db}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    rows = con.execute(
+        """SELECT event_id, change_type, entity_id, position_m, summary_zh
+           FROM events
+           WHERE session_id = '20260827_151638' AND event_type = 'object_change'"""
+    ).fetchall()
+    con.close()
+    return [
+        {
+            "event_id": r["event_id"],
+            "change_type": r["change_type"],
+            "entity_id": r["entity_id"],
+            "pos": np.asarray(json.loads(r["position_m"]), dtype=np.float64),
+            "summary_zh": r["summary_zh"],
+        }
+        for r in rows
+    ]
+
+
+def match_objects(gt_objs: list[dict], pred_tracks: list[dict], class_aware: bool = True, gate_m: float = 2.8):
+    if not gt_objs or not pred_tracks:
+        return [], set(), set()
+    big = 1e6
+    cost = np.full((len(gt_objs), len(pred_tracks)), big, dtype=np.float64)
+    for i, g in enumerate(gt_objs):
+        for j, p in enumerate(pred_tracks):
+            if class_aware and not compatible(g["class_name"], p["class_name"]):
+                continue
+            local_gate = 5.5 if g["class_name"] == "bus" else gate_m
+            d_xy = float(np.linalg.norm(g["pos"][:2] - np.asarray(p["position_m"])[:2]))
+            if d_xy <= local_gate:
+                cost[i, j] = d_xy
+    ri, cj = linear_sum_assignment(cost)
+    pairs = []
+    matched_gt = set()
+    matched_pred = set()
+    for i, j in zip(ri, cj):
+        if cost[i, j] < big * 0.5:
+            pairs.append((i, j, float(cost[i, j])))
+            matched_gt.add(int(i))
+            matched_pred.add(int(j))
+    return pairs, matched_gt, matched_pred
+
+
+def evaluate_run(run_dir: Path, reviewed_db: Path, dataset_dir: Path, gt_align_path: Path):
+    # 1. Relocalization metrics
+    poses_recs = [json.loads(line) for line in (run_dir / "poses.ndjson").open("r", encoding="utf-8")]
+    align = json.loads(gt_align_path.read_text())
+    mat = np.asarray(align["T_target_from_source"], dtype=np.float64)
+    raw_poses = np.loadtxt(dataset_dir / "pose/poses.txt").reshape(-1, 4, 4)
+    gt_poses = mat @ raw_poses
+    reloc_metrics = evaluate_against_gt(poses_recs, gt_poses)
+
+    # 2. Timing / FPS metrics
+    timings = json.loads((run_dir / "timings.json").read_text())
+    reloc_t = np.asarray([t["reloc_ms"] for t in timings], dtype=np.float64)
+    perc_t = np.asarray([t["perc_ms"] for t in timings if t["status"] == "localized"], dtype=np.float64)
+    upd_t = np.asarray([t["upd_ms"] for t in timings if t["status"] == "localized"], dtype=np.float64)
+    seq_t = np.asarray([t["seq_total_ms"] for t in timings], dtype=np.float64)
+    pipe_t = np.asarray([t["pipe_total_ms"] for t in timings], dtype=np.float64)
+
+    fps_metrics = {
+        "total_frames": len(timings),
+        "reloc_ms_p50": round(float(np.percentile(reloc_t, 50)), 2),
+        "reloc_ms_p95": round(float(np.percentile(reloc_t, 95)), 2),
+        "reloc_ms_mean": round(float(np.mean(reloc_t)), 2),
+        "perc_ms_p50": round(float(np.percentile(perc_t, 50)), 2) if len(perc_t) else 0.0,
+        "perc_ms_p95": round(float(np.percentile(perc_t, 95)), 2) if len(perc_t) else 0.0,
+        "perc_ms_mean": round(float(np.mean(perc_t)), 2) if len(perc_t) else 0.0,
+        "upd_ms_mean": round(float(np.mean(upd_t)), 2) if len(upd_t) else 0.0,
+        "seq_total_ms_p50": round(float(np.percentile(seq_t, 50)), 2),
+        "seq_total_ms_p95": round(float(np.percentile(seq_t, 95)), 2),
+        "seq_total_ms_mean": round(float(np.mean(seq_t)), 2),
+        "seq_fps_mean": round(1000.0 / max(1e-3, float(np.mean(seq_t))), 2),
+        "pipelined_ms_mean": round(float(np.mean(pipe_t)), 2),
+        "pipelined_fps_mean": round(1000.0 / max(1e-3, float(np.mean(pipe_t))), 2),
+        "speedup_vs_old_3_3fps_seq": round((1000.0 / max(1e-3, float(np.mean(seq_t)))) / 3.32, 2),
+        "speedup_vs_old_3_3fps_pipe": round((1000.0 / max(1e-3, float(np.mean(pipe_t)))) / 3.32, 2),
+    }
+
+    # 3. Object detection Recall / Precision / Class Accuracy / 3D error
+    gt_objs = load_gt_phase2_objects(reviewed_db)
+    pred_tracks = json.loads((run_dir / "tracks.json").read_text())
+
+    # Class-aware matching (primary)
+    pairs_ca, m_gt_ca, m_pr_ca = match_objects(gt_objs, pred_tracks, class_aware=True, gate_m=2.8)
+    # Class-agnostic spatial matching (for measuring Class Accuracy)
+    pairs_sp, _, _ = match_objects(gt_objs, pred_tracks, class_aware=False, gate_m=2.5)
+    exact_cls = sum(1 for i, j, _ in pairs_sp if gt_objs[i]["class_name"] == pred_tracks[j]["class_name"])
+    compat_cls = sum(1 for i, j, _ in pairs_sp if compatible(gt_objs[i]["class_name"], pred_tracks[j]["class_name"]))
+
+    xy_errs = [d for _, _, d in pairs_ca]
+    xyz_errs = [
+        float(np.linalg.norm(gt_objs[i]["pos"] - np.asarray(pred_tracks[j]["position_m"])))
+        for i, j, _ in pairs_ca
+    ]
+
+    # Per-class recall & precision
+    gt_by_cls: dict[str, int] = defaultdict(int)
+    hit_by_cls: dict[str, int] = defaultdict(int)
+    pred_by_cls: dict[str, int] = defaultdict(int)
+    pred_hit_by_cls: dict[str, int] = defaultdict(int)
+    for i, g in enumerate(gt_objs):
+        gt_by_cls[g["class_name"]] += 1
+        if i in m_gt_ca:
+            hit_by_cls[g["class_name"]] += 1
+    for j, p in enumerate(pred_tracks):
+        pred_by_cls[p["class_name"]] += 1
+        if j in m_pr_ca:
+            pred_hit_by_cls[p["class_name"]] += 1
+
+    per_class = {}
+    for cls in sorted(set(gt_by_cls) | set(pred_by_cls), key=lambda c: -gt_by_cls[c]):
+        gt_n = gt_by_cls[cls]
+        pr_n = pred_by_cls[cls]
+        per_class[cls] = {
+            "gt": gt_n,
+            "matched_gt": hit_by_cls[cls],
+            "recall": round(hit_by_cls[cls] / gt_n, 4) if gt_n else None,
+            "pred": pr_n,
+            "matched_pred": pred_hit_by_cls[cls],
+            "precision": round(pred_hit_by_cls[cls] / pr_n, 4) if pr_n else None,
+        }
+
+    fixed_gt = [i for i, g in enumerate(gt_objs) if g["mobility"] == "immovable"]
+    mov_gt = [i for i, g in enumerate(gt_objs) if g["mobility"] == "movable"]
+
+    obj_metrics = {
+        "gt_objects": len(gt_objs),
+        "pred_tracks": len(pred_tracks),
+        "matched_pairs": len(pairs_ca),
+        "recall_overall": round(len(m_gt_ca) / max(1, len(gt_objs)), 4),
+        "recall_immovable": round(sum(1 for i in fixed_gt if i in m_gt_ca) / max(1, len(fixed_gt)), 4),
+        "recall_movable": round(sum(1 for i in mov_gt if i in m_gt_ca) / max(1, len(mov_gt)), 4),
+        "precision_vs_gt": round(len(m_pr_ca) / max(1, len(pred_tracks)), 4),
+        "spatial_matched_pairs": len(pairs_sp),
+        "class_accuracy_exact": round(exact_cls / max(1, len(pairs_sp)), 4),
+        "class_accuracy_compatible": round(compat_cls / max(1, len(pairs_sp)), 4),
+        "xy_err_m_median": round(float(np.median(xy_errs)), 3) if xy_errs else None,
+        "xyz_err_m_median": round(float(np.median(xyz_errs)), 3) if xyz_errs else None,
+        "per_class": per_class,
+    }
+
+    # 4. Cross-session change recall & alert quality
+    gt_changes = load_gt_changes(reviewed_db)
+    alerts = json.loads((run_dir / "alerts.json").read_text())
+    all_cands = alerts["tier2_confirmed"] + alerts["rejected_or_pending"]
+
+    change_hits = []
+    for gc in gt_changes:
+        best_cand = None
+        best_d = 6.0
+        for c in all_cands:
+            d = float(np.linalg.norm(gc["pos"][:2] - np.asarray(c["position_m"])[:2]))
+            if d < best_d:
+                best_d = d
+                best_cand = c
+        best_conf = None
+        best_cd = 6.0
+        for c in alerts["tier2_confirmed"]:
+            d = float(np.linalg.norm(gc["pos"][:2] - np.asarray(c["position_m"])[:2]))
+            if d < best_cd:
+                best_cd = d
+                best_conf = c
+        change_hits.append(
+            {
+                "gt_event_id": gc["event_id"],
+                "gt_change_type": gc["change_type"],
+                "gt_summary_zh": gc["summary_zh"],
+                "candidate_detected": best_cand is not None,
+                "candidate_dist_m": round(best_d, 2) if best_cand else None,
+                "candidate_type": best_cand["change_type"] if best_cand else None,
+                "vlm_confirmed": best_conf is not None,
+                "alert_latency_s": best_conf["total_alert_latency_s"] if best_conf else (best_cand["total_alert_latency_s"] if best_cand else None),
+            }
+        )
+
+    vlm_lats = alerts.get("vlm_latencies_s") or []
+    change_metrics = {
+        "gt_changes_total": len(gt_changes),
+        "candidates_hit": sum(1 for h in change_hits if h["candidate_detected"]),
+        "vlm_confirmed_hit": sum(1 for h in change_hits if h["vlm_confirmed"]),
+        "tier1_alerts_total": len(alerts["tier1_alerts"]),
+        "tier2_confirmed_total": len(alerts["tier2_confirmed"]),
+        "rejected_or_pending_total": len(alerts["rejected_or_pending"]),
+        "vlm_calls": alerts["vlm_calls"],
+        "vlm_latency_s_median": round(float(np.median(vlm_lats)), 2) if vlm_lats else None,
+        "lost_pollution": alerts["lost_pollution"],
+        "gt_change_details": change_hits,
+    }
+
+    report = {
+        "relocalization": reloc_metrics,
+        "realtime_fps": fps_metrics,
+        "object_detection": obj_metrics,
+        "change_detection": change_metrics,
+    }
+    (run_dir / "evaluation.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    # Write concise human-readable Markdown report
+    lines = [
+        "# 在线重定位与实时处理验收报告（20260827_151638）",
+        "",
+        "## 1. 在线重定位验收（盲测，不读取第 2 期原位姿与配准矩阵）",
+        f"- 定位覆盖率：**{reloc_metrics['localized_frames']}/{reloc_metrics['total_frames']}（{reloc_metrics['localized_ratio']*100:.1f}%）**",
+        f"- 平移误差（对比审定真值）：中位数 **{reloc_metrics.get('trans_err_m_median')} m**，P75 **{reloc_metrics.get('trans_err_m_p75')} m**，P90 **{reloc_metrics.get('trans_err_m_p90')} m**（≤1 m 占比 {reloc_metrics.get('within_1m_ratio', 0)*100:.1f}%，≤2 m 占比 {reloc_metrics.get('within_2m_ratio', 0)*100:.1f}%）",
+        f"- 旋转误差：中位数 **{reloc_metrics.get('rot_err_deg_median')}°**，P90 **{reloc_metrics.get('rot_err_deg_p90')}°**",
+        f"- 最长连续失锁：**{reloc_metrics['max_lost_streak_frames']} 帧（{reloc_metrics['max_lost_streak_s']} s）**，中位重锁耗时 **{reloc_metrics['median_relock_frames']/10:.1f} s**，失锁帧误入账：**{change_metrics['lost_pollution']}**",
+        "",
+        "## 2. 实时吞吐与耗时验收",
+        f"- 快通道（在线重定位）：均值 **{fps_metrics['reloc_ms_mean']} ms**（P50 {fps_metrics['reloc_ms_p50']} ms / P95 {fps_metrics['reloc_ms_p95']} ms）",
+        f"- 中通道（混合感知 + AABB 追踪 + 在线更新）：均值 **{fps_metrics['perc_ms_mean'] + fps_metrics['upd_ms_mean']:.2f} ms**（感知 P50 {fps_metrics['perc_ms_p50']} ms / P95 {fps_metrics['perc_ms_p95']} ms）",
+        f"- **单卡串行端到端**：均值 **{fps_metrics['seq_total_ms_mean']} ms/帧 → {fps_metrics['seq_fps_mean']} FPS**（较旧全量 3.3 FPS 提速 **{fps_metrics['speedup_vs_old_3_3fps_seq']}×**）",
+        f"- **快/中流水线并行**：均值 **{fps_metrics['pipelined_ms_mean']} ms/帧 → {fps_metrics['pipelined_fps_mean']} FPS**（提速 **{fps_metrics['speedup_vs_old_3_3fps_pipe']}×**）",
+        "",
+        "## 3. 物体识别准确率与定位误差（对比 08-27 审定真值）",
+        f"- 真值单体数：**{obj_metrics['gt_objects']}**，在线输出稳定轨迹（≥2 帧）：**{obj_metrics['pred_tracks']}**，类别兼容匹配：**{obj_metrics['matched_pairs']}**",
+        f"- 总体召回率（Recall）：**{obj_metrics['recall_overall']*100:.1f}%**（固定设施 {obj_metrics['recall_immovable']*100:.1f}% / 可移动 {obj_metrics['recall_movable']*100:.1f}%）",
+        f"- 精确率（Precision vs 审定真值）：**{obj_metrics['precision_vs_gt']*100:.1f}%**",
+        f"- 空间匹配物体分类正确率：精确 **{obj_metrics['class_accuracy_exact']*100:.1f}%**，兼容 **{obj_metrics['class_accuracy_compatible']*100:.1f}%**",
+        f"- 在线 AABB 3D 中心中位误差：XY **{obj_metrics['xy_err_m_median']} m**，3D **{obj_metrics['xyz_err_m_median']} m**",
+        "",
+        "### 各类别召回与精确率明细",
+        "| 类别 | 真值数 | 命中真值 | 召回率 | 在线输出 | 精确率 |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for cls, s in per_class.items():
+        r_str = f"{s['recall']*100:.1f}%" if s["recall"] is not None else "-"
+        p_str = f"{s['precision']*100:.1f}%" if s["precision"] is not None else "-"
+        lines.append(f"| `{cls}` | {s['gt']} | {s['matched_gt']} | {r_str} | {s['pred']} | {p_str} |")
+
+    lines += [
+        "",
+        "## 4. 跨期变化检出与异步 VLM 告警",
+        f"- 4 条正式变化真值：候选命中 **{change_metrics['candidates_hit']}/4**，VLM 确认命中 **{change_metrics['vlm_confirmed_hit']}/4**",
+        f"- 一级即时预警数：**{change_metrics['tier1_alerts_total']}**；二级 VLM 确认告警数：**{change_metrics['tier2_confirmed_total']}**；VLM 拦截/待核：**{change_metrics['rejected_or_pending_total']}**（单次 VLM 中位耗时 **{change_metrics['vlm_latency_s_median']} s**）",
+        "",
+        "| 审定变化真值 | 类型 | 候选检出 | VLM 确认 | 匹配距离 | 告警延迟 |",
+        "|---|---|---|---|---:|---:|",
+    ]
+    for h in change_hits:
+        lines.append(
+            f"| {h['gt_summary_zh'][:34]}… | `{h['gt_change_type']}` | {'是' if h['candidate_detected'] else '否'} | "
+            f"{'是' if h['vlm_confirmed'] else '否'} | {h['candidate_dist_m'] if h['candidate_dist_m'] is not None else '-'} m | "
+            f"{h['alert_latency_s'] if h['alert_latency_s'] is not None else '-'} s |"
+        )
+
+    (run_dir / "验收报告.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"[eval] Saved {run_dir / 'evaluation.json'} and {run_dir / '验收报告.md'}")
+    print("\n".join(lines[:30]))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--run-dir", type=Path, required=True)
+    p.add_argument("--reviewed-db", type=Path, default=HERE / "backup/master_memory-reviewed.sqlite3")
+    p.add_argument(
+        "--dataset",
+        type=Path,
+        default=PROJECT / "daaam-runtime/multi-session-20261031/datasets/20260827_151638",
+    )
+    p.add_argument(
+        "--gt-align",
+        type=Path,
+        default=BASE.parent / "verification/phase1-gdino-sam2/align-0827-to-0813.json",
+    )
+    args = p.parse_args()
+    evaluate_run(args.run_dir, args.reviewed_db, args.dataset, args.gt_align)
+
+
+if __name__ == "__main__":
+    main()

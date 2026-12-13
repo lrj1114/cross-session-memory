@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>巡检原始视频对比</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #171b24;
+      --panel-2: #1f2533;
+      --border: #2c3447;
+      --text: #e6eaf2;
+      --muted: #9aa4b8;
+      --accent: #4f8cff;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    header .sub {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .toolbar {
+      padding: 12px 20px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding-right: 12px;
+      margin-right: 4px;
+      border-right: 1px solid var(--border);
+    }
+    .group:last-child { border-right: none; }
+    button, select, input[type="text"] {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); background: #222a3a; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    button.primary:hover { filter: brightness(1.08); }
+    button.active { background: var(--accent-2); border-color: var(--accent-2); color: #08120c; font-weight: 600; }
+    .hint { color: var(--muted); font-size: 12px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 16px 20px;
+    }
+    @media (max-width: 1000px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card-head {
+      padding: 10px 14px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .recording-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .recording-status { padding: 0 20px; color: var(--muted); }
+    .meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .video-wrap {
+      background: #000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      aspect-ratio: 16 / 9;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+    .card-foot {
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .scrubber {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .notes {
+      margin: 0 20px 24px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .notes-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .notes-bar input[type="text"] {
+      flex: 1;
+      min-width: 240px;
+      cursor: text;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 500; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>园区巡检原始视频对比</h1>
+      <div id="recording-count" class="sub" aria-live="polite">正在读取录制清单…</div>
+    </div>
+    <div class="hint">快捷键：<code>Space</code> 联动播放/暂停 · <code>← / →</code> 联动 ±5s · <code>, / .</code> 逐帧 ±1帧</div>
+  </header>
+
+  <div class="toolbar">
+    <div class="group">
+      <button id="btnPlayAll" class="primary">▶ 联动播放</button>
+      <button id="btnPauseAll">⏸ 联动暂停</button>
+      <button id="btnResetAll">⏮ 归零</button>
+    </div>
+    <div class="group">
+      <button data-step="-30">-30s</button>
+      <button data-step="-5">-5s</button>
+      <button data-frame-step="-1">-1帧</button>
+      <button data-frame-step="1">+1帧</button>
+      <button data-step="5">+5s</button>
+      <button data-step="30">+30s</button>
+    </div>
+    <div class="group">
+      <label class="hint" for="speedSel">倍速</label>
+      <select id="speedSel">
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1.0×</option>
+        <option value="2">2.0×</option>
+        <option value="4">4.0×</option>
+        <option value="8">8.0×</option>
+      </select>
+    </div>
+    <div class="group">
+      <button id="btnLockOffset" title="先分别拖到同一场景，再点此锁定时间差">🔓 锁定当前时间差</button>
+      <span id="offsetLabel" class="mono hint">未锁定 (可自由分别拖动)</span>
+    </div>
+    <button id="btnLegacyPair" type="button">查看旧版 08-13 / 08-14 书签</button>
+  </div>
+
+  <p id="recording-status" class="recording-status" role="status" hidden></p>
+  <main class="grid">
+    <section class="card">
+      <div class="card-head">
+        <div class="recording-picker">
+          <label for="recording1">左侧录制</label>
+          <select id="recording1" disabled></select>
+        </div>
+        <div id="meta1" class="meta"></div>
+      </div>
+      <div class="video-wrap">
+        <video id="v1" controls preload="metadata" playsinline aria-label="左侧巡检视频"></video>
+      </div>
+      <div class="card-foot">
+        <input id="scrub1" class="scrubber" type="range" min="0" max="0" step="any" value="0" aria-label="左侧视频进度" disabled />
+        <div id="videoStatus1" class="hint" role="status"></div>
+        <div>
+          <button onclick="stepOne(v1, -5)">-5s</button>
+          <button onclick="stepFrame(v1, -1)">-1帧</button>
+          <button onclick="stepFrame(v1, 1)">+1帧</button>
+          <button onclick="stepOne(v1, 5)">+5s</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div class="recording-picker">
+          <label for="recording2">右侧录制</label>
+          <select id="recording2" disabled></select>
+        </div>
+        <div id="meta2" class="meta"></div>
+      </div>
+      <div class="video-wrap">
+        <video id="v2" controls preload="metadata" playsinline aria-label="右侧巡检视频"></video>
+      </div>
+      <div class="card-foot">
+        <input id="scrub2" class="scrubber" type="range" min="0" max="0" step="any" value="0" aria-label="右侧视频进度" disabled />
+        <div id="videoStatus2" class="hint" role="status"></div>
+        <div>
+          <button onclick="stepOne(v2, -5)">-5s</button>
+          <button onclick="stepFrame(v2, -1)">-1帧</button>
+          <button onclick="stepFrame(v2, 1)">+1帧</button>
+          <button onclick="stepOne(v2, 5)">+5s</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section class="notes">
+    <div class="notes-bar">
+      <strong>对比书签（记录你发现的重叠路段或异常变化）</strong>
+      <input id="noteText" type="text" placeholder="输入备注，例如：入口灭火器位置 / 通道出现纸箱 / 两期重叠起点..." />
+      <button id="btnAddNote" class="primary">+ 记录左右时刻</button>
+      <button id="btnToggleImport">📥 粘贴 JSON 导入</button>
+      <button id="btnCopyNotes">复制 JSON</button>
+      <button id="btnClearNotes">清空本组</button>
+    </div>
+    <div id="importBox" style="display:none;margin-bottom:12px;padding:10px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px">
+      <div class="hint" style="margin-bottom:6px">粘贴 JSON 数组或单条对象。导入仅作用于当前录制组合，旧格式按当前左右顺序读取。</div>
+      <textarea id="importJsonInput" rows="6" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px" placeholder='[{"p1_sec": 79.45, "p1_frame": 795, "p2_sec": 84.88, "p2_frame": 849, "note": "..."}]'></textarea>
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button id="btnImportAppend" class="primary">追加导入</button>
+        <button id="btnImportReplace">覆盖导入</button>
+        <button id="btnImportCancel">收起</button>
+        <span id="importMsg" class="hint"></span>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>#</th><th>左侧时间 / 帧号</th><th>右侧时间 / 帧号</th><th>备注</th><th>操作</th></tr>
+      </thead>
+      <tbody id="noteBody">
+        <tr><td colspan="5" class="hint">当前录制组合暂无书签。</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <script>
+    const v1 = document.getElementById('v1');
+    const v2 = document.getElementById('v2');
+    const scrub1 = document.getElementById('scrub1');
+    const scrub2 = document.getElementById('scrub2');
+    const speedSel = document.getElementById('speedSel');
+    const btnLock = document.getElementById('btnLockOffset');
+    const offsetLabel = document.getElementById('offsetLabel');
+    const players = [
+      {video: v1, scrub: scrub1, select: document.getElementById('recording1'),
+        meta: document.getElementById('meta1'), status: document.getElementById('videoStatus1')},
+      {video: v2, scrub: scrub2, select: document.getElementById('recording2'),
+        meta: document.getElementById('meta2'), status: document.getElementById('videoStatus2')},
+    ];
+    const legacyRecordings = [
+      {id: '20260813_152548-legacy', fps: 10, frames: 9940, duration: 994},
+      {id: '20260814_094002-legacy', fps: 10, frames: 5240, duration: 524},
+    ];
+    const recordings = new Map(legacyRecordings.map(row => [row.id, row]));
+
+    let locked = false;
+    let offsetSec = 0; // v2.currentTime - v1.currentTime
+    let syncing = false;
+
+    function fmt(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const tenths = Math.round(sec * 10);
+      const m = Math.floor(tenths / 600);
+      const s = (tenths % 600) / 10;
+      return `${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`;
+    }
+
+    function selectedRecordingIds() {
+      return players.map(player => player.select.value);
+    }
+
+    function recordingFps(id) {
+      return recordings.get(id)?.fps ?? 30;
+    }
+
+    function captureLabel(id) {
+      const [date, time] = id.split('_');
+      return `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)} ${time.slice(0, 2)}:${time.slice(2, 4)}:${time.slice(4, 6)}`;
+    }
+
+    function updateMeta(player) {
+      const {video, select, meta, scrub} = player;
+      const recording = recordings.get(select.value);
+      if (!recording) return;
+      const ready = Number.isFinite(video.duration);
+      const t = ready ? video.currentTime : 0;
+      const duration = ready ? video.duration : recording.duration;
+      const frame = Math.min(recording.frames - 1, Math.floor(t * recording.fps + .001));
+      meta.textContent = `${fmt(t)} / ${fmt(duration)} · 帧 ${frame} / ${recording.frames - 1}`;
+      scrub.disabled = !ready;
+      scrub.max = duration;
+      scrub.value = t;
+    }
+
+    function clampTime(v, t) {
+      const d = Number.isFinite(v.duration) ? v.duration : 0;
+      return Math.min(d, Math.max(0, t));
+    }
+
+    function stepOne(v, delta) {
+      if (Number.isFinite(v.duration)) v.currentTime = clampTime(v, v.currentTime + delta);
+    }
+
+    function stepFrame(video, delta) {
+      const player = players.find(item => item.video === video);
+      const recording = recordings.get(player.select.value);
+      if (!recording || !Number.isFinite(video.duration)) return;
+      video.pause();
+      const current = Math.min(recording.frames - 1, Math.floor(video.currentTime * recording.fps + .001));
+      const next = Math.min(recording.frames - 1, Math.max(0, current + delta));
+      video.currentTime = next / recording.fps;
+    }
+
+    function playBoth() {
+      for (const {video} of players) {
+        if (video.src) video.play().catch(() => {});
+      }
+    }
+
+    function pauseBoth() {
+      for (const {video} of players) video.pause();
+    }
+
+    function loadRecording(player) {
+      const {video, select, status} = player;
+      const recording = recordings.get(select.value);
+      if (!recording) return;
+      video.pause();
+      video.src = `/recording-video/${recording.id}.mp4`;
+      status.textContent = '正在读取视频…';
+      video.load();
+      updateMeta(player);
+    }
+
+    for (const player of players) {
+      const {video, select, status} = player;
+      video.addEventListener('timeupdate', () => updateMeta(player));
+      video.addEventListener('loadedmetadata', () => {
+        const {frames, fps} = recordings.get(select.value);
+        video.playbackRate = Number(speedSel.value);
+        status.textContent = `${video.videoWidth}×${video.videoHeight} · ${fps} FPS · ${frames.toLocaleString('zh-CN')} 帧`;
+        updateMeta(player);
+        refreshBookmarks();
+      });
+      video.addEventListener('error', () => {
+        status.textContent = '视频读取失败，请重新选择录制或刷新网页。';
+      });
+      select.addEventListener('change', () => {
+        pauseBoth();
+        setOffsetLock(false);
+        loadRecording(player);
+        refreshBookmarks();
+      });
+    }
+
+    function switchPair(ids) {
+      pauseBoth();
+      setOffsetLock(false);
+      for (const [index, player] of players.entries()) {
+        player.select.value = ids[index];
+        loadRecording(player);
+      }
+      refreshBookmarks();
+    }
+
+    async function loadRecordings() {
+      const summary = document.getElementById('recording-count');
+      const status = document.getElementById('recording-status');
+      let originals = [];
+      try {
+        const response = await fetch('/recording-video/recordings.json', {cache: 'no-cache'});
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        originals = await response.json();
+        if (!Array.isArray(originals) || !originals.length) throw new Error('录制清单为空');
+      } catch {
+        originals = [];
+        status.textContent = '原始录制清单暂时无法读取，可先查看旧版对比。';
+        status.hidden = false;
+      }
+      for (const row of originals) recordings.set(row.id, row);
+      summary.textContent = originals.length ? `${originals.length} 次原始彩色录制` : '旧版对比录制';
+      const params = new URLSearchParams(location.search);
+      const fallback = ['20260813_152548', '20260827_151638'];
+      const ids = ['left', 'right'].map((side, index) => {
+        const requested = params.get(side);
+        if (recordings.has(requested)) return requested;
+        return recordings.has(fallback[index]) ? fallback[index] : legacyRecordings[index].id;
+      });
+      for (const {select} of players) {
+        const group = (label, rows) => {
+          const options = document.createElement('optgroup');
+          options.label = label;
+          for (const row of rows) options.append(new Option(captureLabel(row.id), row.id));
+          return options;
+        };
+        if (originals.length) select.append(group('原始录制 · 30 FPS', originals));
+        select.append(group('旧版书签视频 · 10 FPS', legacyRecordings));
+        select.disabled = false;
+      }
+      switchPair(ids);
+      document.getElementById('btnLegacyPair').addEventListener('click', () => {
+        switchPair(legacyRecordings.map(row => row.id));
+      });
+    }
+
+    scrub1.addEventListener('input', () => {
+      const t1 = parseFloat(scrub1.value);
+      v1.currentTime = t1;
+      if (locked && !syncing) {
+        syncing = true;
+        v2.currentTime = clampTime(v2, t1 + offsetSec);
+        syncing = false;
+      }
+    });
+    scrub2.addEventListener('input', () => {
+      const t2 = parseFloat(scrub2.value);
+      v2.currentTime = t2;
+      if (locked && !syncing) {
+        syncing = true;
+        v1.currentTime = clampTime(v1, t2 - offsetSec);
+        syncing = false;
+      }
+    });
+
+    document.getElementById('btnPlayAll').addEventListener('click', playBoth);
+    document.getElementById('btnPauseAll').addEventListener('click', pauseBoth);
+    document.getElementById('btnResetAll').addEventListener('click', () => {
+      pauseBoth();
+      for (const {video} of players) if (Number.isFinite(video.duration)) video.currentTime = 0;
+    });
+
+    document.querySelectorAll('button[data-step]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const d = parseFloat(btn.dataset.step);
+        stepOne(v1, d);
+        stepOne(v2, d);
+      });
+    });
+    document.querySelectorAll('button[data-frame-step]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const frames = Number(btn.dataset.frameStep);
+        stepFrame(v1, frames);
+        stepFrame(v2, frames);
+      });
+    });
+
+    speedSel.addEventListener('change', () => {
+      const r = parseFloat(speedSel.value);
+      v1.playbackRate = r;
+      v2.playbackRate = r;
+    });
+
+    function setOffsetLock(enabled) {
+      locked = enabled;
+      if (locked) {
+        offsetSec = v2.currentTime - v1.currentTime;
+        btnLock.classList.add('active');
+        btnLock.textContent = '🔒 已锁定时间差';
+        offsetLabel.textContent = `Δt = ${offsetSec >= 0 ? '+' : ''}${offsetSec.toFixed(1)}s (拖动任一进度条联动)`;
+      } else {
+        btnLock.classList.remove('active');
+        btnLock.textContent = '🔓 锁定当前时间差';
+        offsetLabel.textContent = '未锁定 (可自由分别拖动)';
+      }
+    }
+
+    btnLock.addEventListener('click', () => {
+      if (players.every(({video}) => Number.isFinite(video.duration))) setOffsetLock(!locked);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.matches('input, select, textarea, button, video, a')) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (v1.paused && v2.paused) playBoth();
+        else pauseBoth();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepOne(v1, -5); stepOne(v2, -5);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepOne(v1, 5); stepOne(v2, 5);
+      } else if (e.key === ',') {
+        e.preventDefault();
+        stepFrame(v1, -1); stepFrame(v2, -1);
+      } else if (e.key === '.') {
+        e.preventDefault();
+        stepFrame(v1, 1); stepFrame(v2, 1);
+      }
+    });
+
+    const LEGACY_BOOKMARK_KEY = 'park_compare_bookmarks_v1';
+    const LEGACY_BOOKMARK_RECORDINGS = ['20260813_152548-legacy', '20260814_094002-legacy'];
+    const unsavedBookmarkLists = new Map();
+
+    function bookmarkPair([left, right]) {
+      if (!left || !right) return null;
+      const reversed = left > right;
+      const ids = reversed ? [right, left] : [left, right];
+      return { left, right, reversed, key: 'park_compare_bookmarks_v2:' + ids.join(':') };
+    }
+
+    function readBookmarks(key) {
+      if (unsavedBookmarkLists.has(key)) return unsavedBookmarkLists.get(key);
+      try {
+        const saved = JSON.parse(localStorage.getItem(key));
+        return Array.isArray(saved) ? saved : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveBookmarks(key, notes) {
+      try {
+        localStorage.setItem(key, JSON.stringify(notes));
+        unsavedBookmarkLists.delete(key);
+      } catch {
+        unsavedBookmarkLists.set(key, notes);
+      }
+    }
+
+    function swapNoteSides(note) {
+      return {
+        p1_sec: note.p2_sec, p1_frame: note.p2_frame,
+        p2_sec: note.p1_sec, p2_frame: note.p1_frame,
+        note: note.note,
+      };
+    }
+
+    function normalizeBookmark(item, leftFps, rightFps) {
+      if (!item || typeof item !== 'object') return null;
+      const readNumber = value => value == null || value === '' ? NaN : Number(value);
+      const firstSec = readNumber(item.p1_sec);
+      const secondSec = readNumber(item.p2_sec);
+      const firstFrame = readNumber(item.p1_frame);
+      const secondFrame = readNumber(item.p2_frame);
+      const p1_sec = Number.isFinite(firstSec) ? firstSec : firstFrame / leftFps;
+      const p2_sec = Number.isFinite(secondSec) ? secondSec : secondFrame / rightFps;
+      if (!Number.isFinite(p1_sec) || !Number.isFinite(p2_sec) || p1_sec < 0 || p2_sec < 0) return null;
+      return {
+        p1_sec,
+        p1_frame: firstFrame >= 0 && Number.isFinite(firstFrame) ? Math.round(firstFrame) : Math.floor(p1_sec * leftFps + .001),
+        p2_sec,
+        p2_frame: secondFrame >= 0 && Number.isFinite(secondFrame) ? Math.round(secondFrame) : Math.floor(p2_sec * rightFps + .001),
+        note: String(item.note ?? '').trim(),
+      };
+    }
+
+    function escHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function refreshBookmarks() {
+      const body = document.getElementById('noteBody');
+      document.getElementById('importMsg').textContent = '';
+      const pair = bookmarkPair(selectedRecordingIds());
+      const notes = pair ? readBookmarks(pair.key) : null;
+      if (!notes?.length) {
+        body.innerHTML = '<tr><td colspan="5" class="hint">当前录制组合暂无书签。</td></tr>';
+        return;
+      }
+      const canJump = players.every(({video}) => Number.isFinite(video.duration));
+      const displayed = pair.reversed ? notes.map(swapNoteSides) : notes;
+      body.innerHTML = displayed.map((b, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td class="mono">${fmt(b.p1_sec)} (帧 ${escHtml(b.p1_frame)})</td>
+          <td class="mono">${fmt(b.p2_sec)} (帧 ${escHtml(b.p2_frame)})</td>
+          <td>${escHtml(b.note || '—')}</td>
+          <td style="white-space:nowrap">
+            <button onclick="jumpBookmark(${i})"${canJump ? '' : ' disabled'}>跳转</button>
+            <button onclick="deleteBookmark(${i})">删除</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.jumpBookmark = (i) => {
+      const pair = bookmarkPair(selectedRecordingIds());
+      const note = pair && readBookmarks(pair.key)?.[i];
+      if (!note) return;
+      const b = pair.reversed ? swapNoteSides(note) : note;
+      v1.currentTime = clampTime(v1, b.p1_sec);
+      v2.currentTime = clampTime(v2, b.p2_sec);
+    };
+
+    window.deleteBookmark = (i) => {
+      const pair = bookmarkPair(selectedRecordingIds());
+      const notes = pair && readBookmarks(pair.key);
+      if (!notes?.[i]) return;
+      saveBookmarks(pair.key, notes.filter((_, index) => index !== i));
+      refreshBookmarks();
+    };
+
+    document.getElementById('btnAddNote').addEventListener('click', () => {
+      const pair = bookmarkPair(selectedRecordingIds());
+      if (!pair || v1.readyState === 0 || v2.readyState === 0) return;
+      const input = document.getElementById('noteText');
+      const note = normalizeBookmark({
+        p1_sec: v1.currentTime,
+        p2_sec: v2.currentTime,
+        note: input.value.trim(),
+      }, recordingFps(pair.left), recordingFps(pair.right));
+      const notes = readBookmarks(pair.key) || [];
+      saveBookmarks(pair.key, [...notes, pair.reversed ? swapNoteSides(note) : note]);
+      input.value = '';
+      refreshBookmarks();
+    });
+
+    const importBox = document.getElementById('importBox');
+    const importInput = document.getElementById('importJsonInput');
+    const importMsg = document.getElementById('importMsg');
+
+    document.getElementById('btnToggleImport').addEventListener('click', () => {
+      importBox.style.display = importBox.style.display === 'none' ? 'block' : 'none';
+      importMsg.textContent = '';
+      if (importBox.style.display === 'block') importInput.focus();
+    });
+    document.getElementById('btnImportCancel').addEventListener('click', () => {
+      importBox.style.display = 'none';
+    });
+
+    function runImport(replace) {
+      const pair = bookmarkPair(selectedRecordingIds());
+      if (!pair) return;
+      const raw = importInput.value.trim();
+      if (!raw) { importMsg.textContent = '请先粘贴 JSON 内容'; return; }
+      try {
+        const parsed = JSON.parse(raw);
+        const arr = Array.isArray(parsed) ? parsed : [parsed];
+        const valid = [];
+        for (const item of arr) {
+          const source = item?.p1_recording != null || item?.p2_recording != null
+            ? bookmarkPair([item.p1_recording, item.p2_recording]) : pair;
+          if (source?.key !== pair.key) {
+            importMsg.textContent = '导入的录制组合与当前选择不符';
+            return;
+          }
+          const note = normalizeBookmark(item, recordingFps(source.left), recordingFps(source.right));
+          if (note) valid.push(source.reversed ? swapNoteSides(note) : note);
+        }
+        if (!valid.length) { importMsg.textContent = '未解析到有效书签对象'; return; }
+        const notes = [...(replace ? [] : readBookmarks(pair.key) || []), ...valid];
+        saveBookmarks(pair.key, notes);
+        refreshBookmarks();
+        importInput.value = '';
+        importMsg.textContent = `已${replace ? '覆盖' : '追加'}导入 ${valid.length} 条记录（当前共 ${notes.length} 条）`;
+      } catch (err) {
+        importMsg.textContent = 'JSON 解析失败。' + err.message;
+      }
+    }
+
+    document.getElementById('btnImportAppend').addEventListener('click', () => runImport(false));
+    document.getElementById('btnImportReplace').addEventListener('click', () => runImport(true));
+
+    document.getElementById('btnClearNotes').addEventListener('click', () => {
+      const pair = bookmarkPair(selectedRecordingIds());
+      if (!pair || !readBookmarks(pair.key)?.length) return;
+      saveBookmarks(pair.key, []);
+      refreshBookmarks();
+    });
+
+    document.getElementById('btnCopyNotes').addEventListener('click', async () => {
+      const pair = bookmarkPair(selectedRecordingIds());
+      if (!pair) return;
+      const notes = (readBookmarks(pair.key) || []).map(note => ({
+        p1_recording: pair.left,
+        p2_recording: pair.right,
+        ...(pair.reversed ? swapNoteSides(note) : note),
+      }));
+      await navigator.clipboard.writeText(JSON.stringify(notes, null, 2));
+      alert(`已复制 ${notes.length} 条书签 JSON`);
+    });
+
+    (async () => {
+      const { key } = bookmarkPair(LEGACY_BOOKMARK_RECORDINGS);
+      if (readBookmarks(key) !== null) return;
+      let oldNotes = readBookmarks(LEGACY_BOOKMARK_KEY);
+      if (oldNotes === null) {
+        try {
+          const response = await fetch('./compare-video-bookmarks.json');
+          if (response.ok) oldNotes = await response.json();
+        } catch {}
+      }
+      if (Array.isArray(oldNotes) && readBookmarks(key) === null) {
+        saveBookmarks(key, oldNotes.map(note => normalizeBookmark(note, 10, 10)).filter(Boolean));
+        refreshBookmarks();
+      }
+    })();
+  </script>
+<script>
+    loadRecordings();
+</script>
+</body>
+</html>

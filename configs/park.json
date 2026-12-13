@@ -1,0 +1,24 @@
+{
+  "timezone": "Asia/Shanghai",
+  "categories": {
+    "fire_equipment": ["fire extinguisher", "fire hydrant", "fire hose", "消防", "灭火器"],
+    "security_camera": ["security camera", "surveillance camera", "cctv"],
+    "electrical_facility": ["electrical cabinet", "electrical box", "distribution box", "charging station"],
+    "barrier": ["barrier", "bollard", "fence", "turnstile", "guardrail", "traffic cone"],
+    "sign": ["sign", "signboard", "notice board", "poster"],
+    "door": ["door", "entrance gate", "revolving door"],
+    "vehicle": ["car", "sedan", "suv", "truck", "van", "bicycle", "motorcycle", "scooter"],
+    "waste_bin": ["trash bin", "trash can", "garbage bin", "waste bin"],
+    "seating": ["bench", "chair", "sofa"],
+    "lighting": ["streetlight", "street lamp", "lamp post"],
+    "vegetation": ["potted plant", "planter", "tree", "bush", "hedge"],
+    "landmark": ["pillar", "column"]
+  },
+  "asset_categories": ["fire_equipment", "security_camera", "electrical_facility", "barrier", "sign", "door", "vehicle", "waste_bin", "seating", "lighting", "vegetation", "landmark"],
+  "safety_observation_categories": ["fire_equipment", "security_camera", "electrical_facility", "barrier", "vehicle", "person"],
+  "changes": {"unchanged_distance_m": 0.15, "moved_distance_m": 0.6},
+  "registration": {"minimum_independent_objects": 3, "minimum_spatial_span_m": 10.0, "maximum_heldout_error_m": 0.3},
+  "episodes": {"max_gap_s": 2.0, "max_span_s": 20.0},
+  "retention": {"hot_observation_budget": 1000, "event_budget": 400, "minimum_quality": 0.5},
+  "rules": {"equipment_missing": "Requires confirmed identity, registered view, observable old location and negative depth/image evidence.", "blocked_exit": "Requires verified exit boundary and obstruction evidence over time.", "intrusion": "Requires authorized restricted zone and access policy; no person identity inference."}
+}

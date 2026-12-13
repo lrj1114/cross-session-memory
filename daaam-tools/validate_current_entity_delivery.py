@@ -1,0 +1,42 @@
+"""Validate candidate-memory persistence, uncertainty, history isolation and naming provenance."""
+from pathlib import Path
+import json,sqlite3,hashlib,subprocess,urllib.request,urllib.parse,itertools
+import numpy as np
+from daaam_ltmem_bridge import restore_native_state
+from query_current_entity_memory import history
+from current_map_annotations import attach_annotations
+import spark_dsg as sd
+B=Path('/home/jialianzheng/daaam-runtime');O=B/'entity-memory-20261112';G=B/'multi-session-20261031/technical-guide';V=B/'visual-review-20261111';P=B/'progress-report-20261111';m=json.loads((O/'manifest.json').read_text());d=json.loads((O/'entities.json').read_text());pairs=json.loads((O/'verified-pairs.json').read_text());obs=json.loads((O/'observations.json').read_text());byid={r['id']:r for r in obs};edges={frozenset((p.get('source_id'),p.get('target_id'))) for p in pairs if p['geometry_verified']};assert len(pairs)==m['appearance_pairs']==5821;assert m['checked_pairs']==5821 and m['errors']==0;assert m['recording_pairs_searched']==325 and not m['date_adjacency_required'];assert len(d['entities'])==2079;assert len(obs)==2109;assert m['cross_session_candidate_entities']==25 and m['cross_session_observations']==55;assert m['human_confirmed_identities']==0
+observed=[]
+for e in d['entities']:
+ assert not e['identity_verified'] and e['official_identity'] is None and not e['appearance_or_disappearance_inferred'];assert len(e['sessions'])==len(set(e['sessions']));observed+=e['observation_ids']
+ for a,b in itertools.combinations(e['observation_ids'],2):assert frozenset((a,b)) in edges
+assert len(observed)==len(set(observed))==2109
+for pair in pairs:
+ if not pair['geometry_verified']:continue
+ accepted=[a for a in pair['anchors'] if a['accepted']];assert len(accepted)>=2 and pair['anchor_disagreement_m']<.3;assert abs(accepted[0]['source_frame']-accepted[1]['source_frame'])>=12;assert abs(accepted[0]['target_frame']-accepted[1]['target_frame'])>=12;assert not pair['identity_verified']
+ for a in accepted:
+  assert a['object_crop_excluded_from_fit'];assert a['heldout_count']>=10 and a['heldout_inliers_15cm']>=8 and a['heldout_fraction_15cm']>=.65 and a['heldout_median_m']<.12 and a['object_center_distance_m']<.8;T=np.array(a['T_target_source_local']);assert np.allclose(T[3],[0,0,0,1]);assert np.allclose(T[:3,:3].T@T[:3,:3],np.eye(3),atol=1e-6);assert np.linalg.det(T[:3,:3])>.999
+state=restore_native_state(json.loads((O/'native-state.json').read_text()));assert len(state.live.tracks)==2079;events=[x.event_type for x in state.delta.events];assert events.count('APPEAR')==2079 and events.count('HOLD')==30;assert not set(events)&{'MOVE','DISAPPEAR'}
+con=sqlite3.connect('file:'+str(O/'memory.sqlite3')+'?mode=ro',uri=True);assert con.execute('PRAGMA integrity_check').fetchone()[0]=='ok';assert con.execute('SELECT COUNT(*) FROM source_observations').fetchone()[0]==20865;assert con.execute('SELECT COUNT(*) FROM observations').fetchone()[0]==2109;assert con.execute('SELECT COUNT(*) FROM associations').fetchone()[0]==5821;assert con.execute('SELECT COUNT(*) FROM native_transitions').fetchone()[0]==2109;con.close()
+sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest();before=sha(O/'memory.sqlite3');example=next(e for e in d['entities'] if len(e['sessions'])==3);first=history(example['entity_id'],example['sessions'][0]);assert len(first['observations'])==1 and not first['associations'] and first['entity']['status']=='single_observation_candidate';earlier=history(example['entity_id'],'20260101_000000');assert not earlier['observations'] and not earlier['entity']['native_decisions'] and earlier['entity']['status']=='not_yet_observed';assert before==sha(O/'memory.sqlite3')
+names=json.loads((O/'region-names/region-names.json').read_text());assert len(names['regions'])==212 and names['manifest']['named_candidates']==211;assert names['manifest']['unique_rgb_frames']==633
+for r in names['regions']:
+ assert r['official_name'] is None and not r['boundary_verified'];assert (O/'region-names'/r['session_id']/'dsg_with_candidate_region_names.json').is_file()
+ for sample in r['samples']:assert sample['distance_to_region_place_m']<=3 and Path(sample['source_rgb']).is_file() and (G/sample['frame_url']).is_file()
+for sid in m['current_map_versions']:
+ payload=json.loads((V/sid/'map-evidence.json').read_text());assert all(r.get('naming') for r in payload['regions']);assert all(o.get('entity_id') for o in payload['objects'] if o.get('frame_url'));html=(G/('全期地图-'+sid+'.html')).read_text();assert 'id="region-overview"' in html and 'id="entity-history"' in html and '#object=' in html
+original=sd.DynamicSceneGraph.load(str(Path(json.loads((V/'20260914_111154/map-evidence.json').read_text())['meta']['semantic_root'])/'clustered_dsg_with_summaries.json'));named=sd.DynamicSceneGraph.load(str(O/'region-names/20260914_111154/dsg_with_candidate_region_names.json'));original_places={n.id.value:np.asarray(n.attributes.position) for n in original.get_layer('TRAVERSABILITY').nodes};assert all(np.array_equal(original_places[n.id.value],n.attributes.position) for n in named.get_layer('TRAVERSABILITY').nodes)
+for n in named.get_layer('ROOMS').nodes:
+ meta=n.attributes.metadata.get();assert '候选' in meta['region_label'] and meta['official_region_name'] is None and meta['region_name_status']=='multiview_scene_candidate_not_human_verified'
+probe=json.loads((V/'20260914_111154/map-evidence.json').read_text());
+for r in probe['regions']:r.pop('naming',None)
+for o in probe['objects']:o.pop('entity_id',None);o.pop('entity_status',None)
+assert attach_annotations(probe);assert all(r.get('naming') for r in probe['regions']);assert all(o.get('entity_id') for o in probe['objects'] if o.get('frame_url'));probe['meta']['dataset']='/different/map/version';assert not attach_annotations(probe)
+node='/home/jialianzheng/.vscode-server/cli/servers/Stable-a717861c07586a53d83b80d742cd3f59b20a6273/server/node';checks={}
+for name in ['test_current_entity_memory.cjs','test_explainable_map.cjs','test_teacher_progress_report.cjs']:
+ p=subprocess.run([node,'/home/jialianzheng/daaam-tools/'+name],capture_output=True,text=True,timeout=60);assert p.returncode==0,p.stderr;checks[name]=p.stdout.strip()
+urls=['实体记忆与跨期历史.html','26期语义与地点聚合.html','全期地图-20260914_111154.html','DAAAM与LT-Mem当前进展汇报.html'];http={}
+for name in urls:
+ with urllib.request.urlopen('http://127.0.0.1:8766/guide/'+urllib.parse.quote(name),timeout=30) as r:assert r.status==200;http[name]=r.status
+report=P/'DAAAM与LT-Mem当前进展汇报.html';receipt={'date':'2026-11-12','sections':15,'recordings':26,'frames':168987,'current_map_versions':m['current_map_versions'],'source_objects_archived':20865,'eligible_observations':2109,'candidate_entities':2079,'cross_session_candidate_entities':25,'cross_session_observations':55,'appearance_pairs_checked':5821,'geometry_supported_pairs':68,'native_decisions':m['native_decisions'],'human_confirmed_identities':0,'sqlite_integrity_check':'ok','native_state_restore_passed':True,'read_only_and_asof_history_passed':True,'complete_link_one_recording_per_entity_checked':True,'all_supported_pairs_have_two_heldout_background_checks':True,'region_candidates':211,'region_rgb_frames':633,'formal_region_names':0,'checks':checks,'http':http,'report_sha256':sha(report),'database_sha256':sha(O/'memory.sqlite3'),'new_local_model_inference':'CLIP current-object features and broad RGB scene classification; Qwen LT-Mem category priors/ambiguity protocol','version_checked_annotation_reexport_passed':True,'browser_previews':['区域命名新版预览.png','实体记忆新版预览.png'],'browser_preview_notes':'Firefox screenshots generated and visually inspected; screenshot process shutdown exceeded 40-second bound; headless WebGL not accepted','new_mapping_run':False,'paid_api_calls':0,'limits':['Geometry consistency and candidate identity are not physical identity confirmation','No movement/disappearance accuracy accepted','Region candidate names are coarse zero-shot scene categories, not surveyed names','Offline candidate proposals; as-of display filtering does not prove strict online causality','Node DOM/canvas substitute tests; browser screenshots separate; optional headless WebGL not accepted']};(O/'validation.json').write_text(json.dumps(receipt,ensure_ascii=False,indent=2));(P/'delivery-validation.json').write_text(json.dumps(receipt,ensure_ascii=False,indent=2));print(json.dumps({k:v for k,v in receipt.items() if k!='current_map_versions'},ensure_ascii=False,indent=2))

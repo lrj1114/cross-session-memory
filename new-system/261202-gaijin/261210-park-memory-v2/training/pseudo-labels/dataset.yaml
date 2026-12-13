@@ -1,0 +1,26 @@
+path: "/home/jialianzheng/park-memory/new-system/261202-gaijin/261210-park-memory-v2/training/pseudo-labels"
+train: images/train
+val: images/val
+names:
+  0: barrier
+  1: bench
+  2: building
+  3: bus
+  4: car
+  5: cart
+  6: door
+  7: drain_grate
+  8: electrical_box
+  9: fire_cabinet
+  10: furniture
+  11: lamp_post
+  12: pillar
+  13: railing
+  14: shelf
+  15: sign
+  16: temporary_sign
+  17: traffic_cone
+  18: trash_can
+  19: tree
+  20: person
+  21: rider
