@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>第一期 vs 第二期 巡检视频并排对比</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #171b24;
+      --panel-2: #1f2533;
+      --border: #2c3447;
+      --text: #e6eaf2;
+      --muted: #9aa4b8;
+      --accent: #4f8cff;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    header .sub {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .toolbar {
+      padding: 12px 20px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding-right: 12px;
+      margin-right: 4px;
+      border-right: 1px solid var(--border);
+    }
+    .group:last-child { border-right: none; }
+    button, select, input[type="text"] {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); background: #222a3a; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    button.primary:hover { filter: brightness(1.08); }
+    button.active { background: var(--accent-2); border-color: var(--accent-2); color: #08120c; font-weight: 600; }
+    .hint { color: var(--muted); font-size: 12px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 16px 20px;
+    }
+    @media (max-width: 1000px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card-head {
+      padding: 10px 14px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(79, 140, 255, 0.18);
+      color: #8cb4ff;
+      margin-right: 6px;
+    }
+    .badge.p2 {
+      background: rgba(34, 197, 94, 0.18);
+      color: #6ee7a0;
+    }
+    .meta {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .video-wrap {
+      background: #000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      aspect-ratio: 16 / 9;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+    .card-foot {
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .scrubber {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .notes {
+      margin: 0 20px 24px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .notes-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .notes-bar input[type="text"] {
+      flex: 1;
+      min-width: 240px;
+      cursor: text;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 500; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>园区巡检视频并排对比：第一期 vs 第二期</h1>
+      <div class="sub">分辨率 640×360 · 10 FPS · 独立目录 <code>new-system/261201-episode</code></div>
+    </div>
+    <div class="hint">快捷键：<code>Space</code> 联动播放/暂停 · <code>← / →</code> 联动 ±5s · <code>, / .</code> 逐帧 ±1帧</div>
+  </header>
+
+  <div class="toolbar">
+    <div class="group">
+      <button id="btnPlayAll" class="primary">▶ 联动播放</button>
+      <button id="btnPauseAll">⏸ 联动暂停</button>
+      <button id="btnResetAll">⏮ 归零</button>
+    </div>
+    <div class="group">
+      <button data-step="-30">-30s</button>
+      <button data-step="-5">-5s</button>
+      <button data-step="-0.1">-1帧</button>
+      <button data-step="0.1">+1帧</button>
+      <button data-step="5">+5s</button>
+      <button data-step="30">+30s</button>
+    </div>
+    <div class="group">
+      <label class="hint" for="speedSel">倍速</label>
+      <select id="speedSel">
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1.0×</option>
+        <option value="2">2.0×</option>
+        <option value="4">4.0×</option>
+        <option value="8">8.0×</option>
+      </select>
+    </div>
+    <div class="group">
+      <button id="btnLockOffset" title="先分别拖到同一场景，再点此锁定时间差">🔓 锁定当前时间差</button>
+      <span id="offsetLabel" class="mono hint">未锁定 (可自由分别拖动)</span>
+    </div>
+  </div>
+
+  <main class="grid">
+    <section class="card">
+      <div class="card-head">
+        <div><span class="badge">第一期</span><strong>20260813_152548</strong></div>
+        <div id="meta1" class="meta">00:00.0 / 16:34.0 · 帧 0 / 9939</div>
+      </div>
+      <div class="video-wrap">
+        <video id="v1" src="./videos/phase1_20260813_152548.mp4" controls preload="metadata" playsinline></video>
+      </div>
+      <div class="card-foot">
+        <input id="scrub1" class="scrubber" type="range" min="0" max="994" step="0.1" value="0" />
+        <div class="hint">9,940 帧 · 2026-08-13 15:25:48 录制</div>
+        <div>
+          <button onclick="stepOne(v1, -5)">-5s</button>
+          <button onclick="stepOne(v1, -0.1)">-1帧</button>
+          <button onclick="stepOne(v1, 0.1)">+1帧</button>
+          <button onclick="stepOne(v1, 5)">+5s</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div><span class="badge p2">第二期</span><strong>20260814_094002</strong></div>
+        <div id="meta2" class="meta">00:00.0 / 08:44.0 · 帧 0 / 5239</div>
+      </div>
+      <div class="video-wrap">
+        <video id="v2" src="./videos/phase2_20260814_094002.mp4" controls preload="metadata" playsinline></video>
+      </div>
+      <div class="card-foot">
+        <input id="scrub2" class="scrubber" type="range" min="0" max="524" step="0.1" value="0" />
+        <div class="hint">5,240 帧 · 2026-08-14 09:40:02 录制</div>
+        <div>
+          <button onclick="stepOne(v2, -5)">-5s</button>
+          <button onclick="stepOne(v2, -0.1)">-1帧</button>
+          <button onclick="stepOne(v2, 0.1)">+1帧</button>
+          <button onclick="stepOne(v2, 5)">+5s</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section class="notes">
+    <div class="notes-bar">
+      <strong>对比书签（记录你发现的重叠路段或异常变化）</strong>
+      <input id="noteText" type="text" placeholder="输入备注，例如：入口灭火器位置 / 通道出现纸箱 / 两期重叠起点..." />
+      <button id="btnAddNote" class="primary">+ 记录当前双期时刻</button>
+      <button id="btnToggleImport">📥 粘贴 JSON 导入</button>
+      <button id="btnCopyNotes">复制 JSON</button>
+      <button id="btnClearNotes">清空</button>
+    </div>
+    <div id="importBox" style="display:none;margin-bottom:12px;padding:10px;background:var(--panel-2);border:1px solid var(--border);border-radius:8px">
+      <div class="hint" style="margin-bottom:6px">把 JSON 数组（或单条 JSON 对象）粘贴到下方，点击“追加导入”或“覆盖导入”即可批量添加书签：</div>
+      <textarea id="importJsonInput" rows="6" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px" placeholder='[{"p1_sec": 79.45, "p1_frame": 795, "p2_sec": 84.88, "p2_frame": 849, "note": "..."}]'></textarea>
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button id="btnImportAppend" class="primary">追加导入</button>
+        <button id="btnImportReplace">覆盖导入</button>
+        <button id="btnImportCancel">收起</button>
+        <span id="importMsg" class="hint"></span>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>#</th><th>第一期时间 / 帧号</th><th>第二期时间 / 帧号</th><th>备注</th><th>操作</th></tr>
+      </thead>
+      <tbody id="noteBody">
+        <tr><td colspan="5" class="hint">暂无书签。看视频时点击“记录当前双期时刻”或“粘贴 JSON 导入”即可保存并一键跳转回看。</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <script>
+    const FPS = 10;
+    const v1 = document.getElementById('v1');
+    const v2 = document.getElementById('v2');
+    const meta1 = document.getElementById('meta1');
+    const meta2 = document.getElementById('meta2');
+    const scrub1 = document.getElementById('scrub1');
+    const scrub2 = document.getElementById('scrub2');
+    const speedSel = document.getElementById('speedSel');
+    const btnLock = document.getElementById('btnLockOffset');
+    const offsetLabel = document.getElementById('offsetLabel');
+
+    let locked = false;
+    let offsetSec = 0; // v2.currentTime - v1.currentTime
+    let syncing = false;
+    const bookmarks = [];
+
+    function fmt(sec) {
+      if (!isFinite(sec) || sec < 0) sec = 0;
+      const m = Math.floor(sec / 60);
+      const s = sec - m * 60;
+      return `${String(m).padStart(2, '0')}:${s.toFixed(1).padStart(4, '0')}`;
+    }
+
+    function updateMeta(v, metaEl, scrubEl, maxFrames) {
+      const t = v.currentTime || 0;
+      const d = isFinite(v.duration) ? v.duration : maxFrames / FPS;
+      const f = Math.min(maxFrames - 1, Math.max(0, Math.round(t * FPS)));
+      metaEl.textContent = `${fmt(t)} / ${fmt(d)} · 帧 ${f} / ${maxFrames - 1}`;
+      scrubEl.max = d.toFixed(1);
+      scrubEl.value = t.toFixed(1);
+    }
+
+    function clampTime(v, t) {
+      const d = isFinite(v.duration) ? v.duration : 9999;
+      return Math.min(d, Math.max(0, t));
+    }
+
+    function stepOne(v, delta) {
+      v.currentTime = clampTime(v, v.currentTime + delta);
+    }
+
+    v1.addEventListener('timeupdate', () => updateMeta(v1, meta1, scrub1, 9940));
+    v2.addEventListener('timeupdate', () => updateMeta(v2, meta2, scrub2, 5240));
+    v1.addEventListener('loadedmetadata', () => updateMeta(v1, meta1, scrub1, 9940));
+    v2.addEventListener('loadedmetadata', () => updateMeta(v2, meta2, scrub2, 5240));
+
+    scrub1.addEventListener('input', () => {
+      const t1 = parseFloat(scrub1.value);
+      v1.currentTime = t1;
+      if (locked && !syncing) {
+        syncing = true;
+        v2.currentTime = clampTime(v2, t1 + offsetSec);
+        syncing = false;
+      }
+    });
+    scrub2.addEventListener('input', () => {
+      const t2 = parseFloat(scrub2.value);
+      v2.currentTime = t2;
+      if (locked && !syncing) {
+        syncing = true;
+        v1.currentTime = clampTime(v1, t2 - offsetSec);
+        syncing = false;
+      }
+    });
+
+    document.getElementById('btnPlayAll').addEventListener('click', () => {
+      v1.play(); v2.play();
+    });
+    document.getElementById('btnPauseAll').addEventListener('click', () => {
+      v1.pause(); v2.pause();
+    });
+    document.getElementById('btnResetAll').addEventListener('click', () => {
+      v1.pause(); v2.pause();
+      v1.currentTime = 0; v2.currentTime = 0;
+    });
+
+    document.querySelectorAll('button[data-step]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const d = parseFloat(btn.dataset.step);
+        v1.currentTime = clampTime(v1, v1.currentTime + d);
+        v2.currentTime = clampTime(v2, v2.currentTime + d);
+      });
+    });
+
+    speedSel.addEventListener('change', () => {
+      const r = parseFloat(speedSel.value);
+      v1.playbackRate = r;
+      v2.playbackRate = r;
+    });
+
+    btnLock.addEventListener('click', () => {
+      locked = !locked;
+      if (locked) {
+        offsetSec = v2.currentTime - v1.currentTime;
+        btnLock.classList.add('active');
+        btnLock.textContent = '🔒 已锁定时间差';
+        offsetLabel.textContent = `Δt = ${offsetSec >= 0 ? '+' : ''}${offsetSec.toFixed(1)}s (拖动任一进度条联动)`;
+      } else {
+        btnLock.classList.remove('active');
+        btnLock.textContent = '🔓 锁定当前时间差';
+        offsetLabel.textContent = '未锁定 (可自由分别拖动)';
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (v1.paused && v2.paused) { v1.play(); v2.play(); }
+        else { v1.pause(); v2.pause(); }
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepOne(v1, -5); stepOne(v2, -5);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepOne(v1, 5); stepOne(v2, 5);
+      } else if (e.key === ',') {
+        e.preventDefault();
+        v1.pause(); v2.pause();
+        stepOne(v1, -0.1); stepOne(v2, -0.1);
+      } else if (e.key === '.') {
+        e.preventDefault();
+        v1.pause(); v2.pause();
+        stepOne(v1, 0.1); stepOne(v2, 0.1);
+      }
+    });
+
+    const STORAGE_KEY = 'park_compare_bookmarks_v1';
+
+    function saveBookmarks() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bookmarks)); } catch {}
+    }
+
+    function normalizeBookmark(item) {
+      if (!item || typeof item !== 'object') return null;
+      const p1_sec = isFinite(Number(item.p1_sec)) ? Number(item.p1_sec) : (isFinite(Number(item.p1_frame)) ? Number(item.p1_frame) / FPS : 0);
+      const p2_sec = isFinite(Number(item.p2_sec)) ? Number(item.p2_sec) : (isFinite(Number(item.p2_frame)) ? Number(item.p2_frame) / FPS : 0);
+      const p1_frame = isFinite(Number(item.p1_frame)) ? Math.round(Number(item.p1_frame)) : Math.round(p1_sec * FPS);
+      const p2_frame = isFinite(Number(item.p2_frame)) ? Math.round(Number(item.p2_frame)) : Math.round(p2_sec * FPS);
+      return {
+        p1_sec: Number(p1_sec.toFixed(2)),
+        p1_frame,
+        p2_sec: Number(p2_sec.toFixed(2)),
+        p2_frame,
+        note: String(item.note ?? '').trim(),
+      };
+    }
+
+    function escHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function renderNotes() {
+      const body = document.getElementById('noteBody');
+      if (!bookmarks.length) {
+        body.innerHTML = '<tr><td colspan="5" class="hint">暂无书签。看视频时点击“记录当前双期时刻”或“粘贴 JSON 导入”即可保存并一键跳转回看。</td></tr>';
+        return;
+      }
+      body.innerHTML = bookmarks.map((b, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td class="mono">${fmt(b.p1_sec)} (帧 ${b.p1_frame})</td>
+          <td class="mono">${fmt(b.p2_sec)} (帧 ${b.p2_frame})</td>
+          <td>${escHtml(b.note || '—')}</td>
+          <td style="white-space:nowrap">
+            <button onclick="jumpBookmark(${i})">跳转</button>
+            <button onclick="deleteBookmark(${i})">删除</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    window.jumpBookmark = (i) => {
+      const b = bookmarks[i];
+      v1.currentTime = clampTime(v1, b.p1_sec);
+      v2.currentTime = clampTime(v2, b.p2_sec);
+    };
+
+    window.deleteBookmark = (i) => {
+      bookmarks.splice(i, 1);
+      saveBookmarks();
+      renderNotes();
+    };
+
+    document.getElementById('btnAddNote').addEventListener('click', () => {
+      const input = document.getElementById('noteText');
+      bookmarks.push({
+        p1_sec: Number(v1.currentTime.toFixed(2)),
+        p1_frame: Math.round(v1.currentTime * FPS),
+        p2_sec: Number(v2.currentTime.toFixed(2)),
+        p2_frame: Math.round(v2.currentTime * FPS),
+        note: input.value.trim(),
+      });
+      input.value = '';
+      saveBookmarks();
+      renderNotes();
+    });
+
+    const importBox = document.getElementById('importBox');
+    const importInput = document.getElementById('importJsonInput');
+    const importMsg = document.getElementById('importMsg');
+
+    document.getElementById('btnToggleImport').addEventListener('click', () => {
+      importBox.style.display = importBox.style.display === 'none' ? 'block' : 'none';
+      importMsg.textContent = '';
+      if (importBox.style.display === 'block') importInput.focus();
+    });
+    document.getElementById('btnImportCancel').addEventListener('click', () => {
+      importBox.style.display = 'none';
+    });
+
+    function runImport(replace) {
+      const raw = importInput.value.trim();
+      if (!raw) { importMsg.textContent = '请先粘贴 JSON 内容'; return; }
+      try {
+        const parsed = JSON.parse(raw);
+        const arr = Array.isArray(parsed) ? parsed : [parsed];
+        const valid = arr.map(normalizeBookmark).filter(Boolean);
+        if (!valid.length) { importMsg.textContent = '未解析到有效书签对象'; return; }
+        if (replace) bookmarks.length = 0;
+        bookmarks.push(...valid);
+        saveBookmarks();
+        renderNotes();
+        importInput.value = '';
+        importMsg.textContent = `已${replace ? '覆盖' : '追加'}导入 ${valid.length} 条记录（当前共 ${bookmarks.length} 条）`;
+      } catch (err) {
+        importMsg.textContent = 'JSON 解析失败：' + err.message;
+      }
+    }
+
+    document.getElementById('btnImportAppend').addEventListener('click', () => runImport(false));
+    document.getElementById('btnImportReplace').addEventListener('click', () => runImport(true));
+
+    document.getElementById('btnClearNotes').addEventListener('click', () => {
+      if (!bookmarks.length) return;
+      bookmarks.length = 0;
+      saveBookmarks();
+      renderNotes();
+    });
+
+    document.getElementById('btnCopyNotes').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(JSON.stringify(bookmarks, null, 2));
+      alert(`已复制 ${bookmarks.length} 条书签 JSON`);
+    });
+
+    // Init: load from localStorage, or fallback to bookmarks_phase1_phase2.json
+    (async () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (Array.isArray(saved) && saved.length) {
+          bookmarks.push(...saved.map(normalizeBookmark).filter(Boolean));
+          renderNotes();
+          return;
+        }
+      } catch {}
+      try {
+        const resp = await fetch('./bookmarks_phase1_phase2.json');
+        if (resp.ok) {
+          const arr = await resp.json();
+          if (Array.isArray(arr) && arr.length) {
+            bookmarks.push(...arr.map(normalizeBookmark).filter(Boolean));
+            saveBookmarks();
+            renderNotes();
+          }
+        }
+      } catch {}
+    })();
+  </script>
+</body>
+</html>

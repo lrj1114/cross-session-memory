@@ -1,0 +1,32 @@
+{
+  "files.exclude": {
+    ".agents": true,
+    ".aws": true,
+    ".codex": true,
+    ".ruff_cache": true,
+    "**/__pycache__": true,
+    "new-system": true,
+    "daaam-tools": true,
+    "daaam-runtime": true,
+    "data": true,
+    "archive-backup/daaam-runtime": true,
+    "archive-backup/data": true,
+    "archive-backup/realtime": true
+  },
+  "python.analysis.diagnosticMode": "openFilesOnly",
+  "python.analysis.exclude": [
+    "**/__pycache__/**",
+    "**/build/**",
+    "**/dist/**",
+    "**/*.egg-info/**",
+    "**/node_modules/**",
+    "**/.venv/**",
+    "**/venv/**",
+    "**/.git/**",
+    "archive-backup/**",
+    "daaam-tools/**",
+    "daaam-runtime/**",
+    "data/**",
+    "new-system/**"
+  ]
+}

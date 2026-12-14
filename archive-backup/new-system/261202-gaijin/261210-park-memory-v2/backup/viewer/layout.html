@@ -1,0 +1,100 @@
+<body>
+<header class="memory-header">
+  <div>
+    <h1>园区 4D 记忆</h1>
+    <small>跨期巡检回放</small>
+  </div>
+  <a href="/backup/全期地图-20260813_152548-gdino-sam2版.html" target="_blank" rel="noopener">旧版地图备份 ↗</a>
+</header>
+<section class="session-bar" aria-label="巡检期次">
+  <div class="session-controls">
+    <label for="period">巡检期次</label>
+    <select id="period" disabled></select>
+    <button id="previous-period" type="button" disabled>上一期</button>
+    <button id="next-period" type="button" disabled>下一期</button>
+    <button id="play" type="button" disabled>播放</button>
+  </div>
+  <div class="session-meta">
+    <input id="period-slider" type="range" min="0" value="0" max="0" disabled aria-label="选择巡检期次">
+    <span id="session-note" role="status" class="muted">正在读取主账本…</span>
+  </div>
+</section>
+<div class="memory-layout">
+  <aside class="panel list-panel">
+    <div class="view-switch" role="group" aria-label="列表类型">
+      <button id="entity-tab" class="active" aria-pressed="true" type="button">物体</button>
+      <button id="event-tab" aria-pressed="false" type="button">事件</button>
+    </div>
+    <div id="entity-filters" class="memory-filters">
+      <input id="entity-search" type="search" placeholder="搜索类别、描述或 ID" aria-label="搜索物体">
+      <label for="status-filter">状态
+        <select id="status-filter">
+          <option value="all">全部</option>
+          <option value="live">在库</option>
+          <option value="replaced">换新</option>
+          <option value="departed">离开</option>
+          <option value="archived">归档</option>
+        </select>
+      </label>
+      <label for="entity-kind">物体分组
+        <select id="entity-kind">
+          <option value="all">全部</option>
+          <option value="group">组</option>
+          <option value="object">单体</option>
+        </select>
+      </label>
+    </div>
+    <div id="event-filters" class="memory-filters hidden">
+      <input id="event-search" type="search" placeholder="搜索事件描述" aria-label="搜索事件">
+      <label for="event-filter">事件类型
+        <select id="event-filter">
+          <option value="all">全部</option>
+          <option value="object_change">跨期物体变化</option>
+          <option value="human_object_interaction">人物与物体交互</option>
+          <option value="human_activity">人物活动</option>
+          <option value="dynamic_object_motion">车辆运动</option>
+        </select>
+      </label>
+    </div>
+    <p id="catalog-count" class="muted" aria-live="polite"></p>
+    <div id="catalog" class="memory-catalog" aria-label="当前期次结果"></div>
+  </aside>
+  <main class="panel map-panel">
+    <div class="map-tools">
+      <h2 id="map-heading">园区地图</h2>
+      <div class="toolbar">
+        <button id="map-top" class="active" aria-pressed="true" type="button">二维俯视</button>
+        <button id="map-3d" aria-pressed="false" type="button">三维彩色表面</button>
+        <button id="map-fit" type="button">全景</button>
+        <button id="map-focus" type="button" disabled>聚焦选择</button>
+      </div>
+    </div>
+    <div id="flat-tools" class="rot-bar">
+      <span>二维旋转</span>
+      <button id="rot-ccw" type="button" aria-label="逆时针旋转 15 度">↺ 15°</button>
+      <button id="rot-cw" type="button" aria-label="顺时针旋转 15 度">↻ 15°</button>
+      <button id="rot-reset" type="button">复位</button>
+    </div>
+    <div class="map-layers">
+      <label><input type="checkbox" id="layer-mesh" checked> 网格</label>
+      <label><input type="checkbox" id="layer-route"> 巡检轨迹</label>
+      <label><input type="checkbox" id="layer-catalog" checked> 列表点位</label>
+    </div>
+    <div id="map-viewport">
+      <canvas id="flat" tabindex="0" width="900" height="680" aria-label="园区地图俯视图，可拖动、缩放，点击点位查看详情"></canvas>
+      <div id="plot" class="hidden" aria-label="园区三维彩色地图"></div>
+    </div>
+    <div class="map-footer">
+      <span id="map-note" class="muted"></span>
+      <span id="map-scale" class="muted"></span>
+    </div>
+  </main>
+  <aside class="panel detail-panel" aria-labelledby="detail-heading">
+    <h2 id="detail-heading">详情与证据</h2>
+    <div id="memory-detail"><p class="muted">选择物体、事件或地图点位。</p></div>
+  </aside>
+</div>
+<script defer src="/map.js"></script>
+<script defer src="/viewer.js"></script>
+</body>
+</html>

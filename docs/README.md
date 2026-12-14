@@ -1,0 +1,38 @@
+# 项目文档
+
+公开源码仓库中的历史报告保留原有实验记录。关联的真实录制、处理产物与现场证据从运行环境读取，装载方法见 [从源码运行](current/v4/从源码运行.md)。
+
+## 当前版本
+
+- [v4 实施与验收](current/v4/v4实施与验收.md)
+- [从源码运行](current/v4/从源码运行.md)
+- [当前进展与使用说明](current/v4/当前进展与使用说明.md)
+- [实时前端](current/v4/v4实时前端.md)、[跨期对账](current/v4/v4跨期对账.md)、[地区聚类](current/v4/v4地区聚类.md)
+- [记忆检索](current/v4/v4记忆检索.md)、[检索工具设计](current/v4/机器人记忆检索工具与技能重规划.md)、[存储压测](current/v4/v4存储压测.md)
+- [流式验收](current/v4/v4流式验收.md)、[期末验收](current/v4/v4期末验收.md)
+
+## 网页和查看器
+
+| 页面 | 说明 |
+| --- | --- |
+| [v4 地点与问答](http://localhost:8766/guide/latest.html#memory)、[实时识别巡检](http://localhost:8766/guide/latest.html#v4) | [v4 实施与验收](current/v4/v4实施与验收.md) |
+| [26 期视频对比](http://localhost:8766/guide/compare-videos.html) | [跨期记忆执行记录](history/261208-cross-session-memory/执行记录.md) |
+| [v3 历史展示](http://localhost:8766/guide/v3-showcase.html) | [v3 验收报告](history/v3/v3验收报告.md)、[v3 进展与使用说明](history/v3/v3进展与使用说明.md) |
+| [园区记忆 v2](http://localhost:8783/) | [v2 使用说明](history/261210-park-memory-v2/README.md)、[查看器说明](history/261210-park-memory-v2/viewer/README.md) |
+| [早期事件对比](http://localhost:8788/) | [事件记忆设计](history/261201-episode/README.md) |
+| [首期全尺寸建图](http://localhost:8789/) | [261130 建图说明](history/261130-full-resolution/README.md) |
+
+其他旧网页的流程、图表和报告收录在 [历史网页说明](history/web-guides/)。本地端口对应运行服务的机器。
+
+## 历史版本
+
+- [1212 改进文档](history/261208-cross-session-memory/1212改进文档.md)、[两期比较](history/261208-cross-session-memory/comparison.md)、[原布局查看器记录](history/261208-cross-session-memory/legacy-layout-viewer/执行记录.md)
+- [261202 离线巡检](history/261202-offline-patrol/README.md)、[261201 事件设计草案](history/261201-episode/DAAAM事件记忆设计.md)
+- [首期 DAAAM 复现](history/first-session/README.md)、[地图存储说明](history/first-session/第一期DAAAM建图与地图存储说明.md)
+- [11 月工作区](history/november-workspace/README-20261117.md)、[运行实验资料](history/daaam-runtime/)、[旧批处理记录](history/processing-records/)
+
+## 参考资料
+
+- [录制和处理后的数据](reference/data/README.md)
+- [视觉里程计](reference/tools/VISUAL_ODOMETRY.md)、[原生场景工具](reference/tools/native_scene_tools/README.md)
+- [参考论文](reference/papers/)

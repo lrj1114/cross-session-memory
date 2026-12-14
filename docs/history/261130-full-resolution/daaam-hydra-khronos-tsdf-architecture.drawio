@@ -1,0 +1,175 @@
+<mxfile host="65bd71144e" scale="1" border="0">
+  <diagram id="arch-rel" name="DAAAM-Hydra-Khronos-TSDF关系总图">
+    <mxGraphModel dx="1900" dy="1180" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1920" pageHeight="1160" background="#F5F8FB" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Title -->
+        <mxCell id="title" parent="1" vertex="1" value="DAAAM · Hydra · Khronos · TSDF 射线投射 四者架构与数据流关系图（261130 全尺寸多卡版）" style="fontFamily=Noto Sans CJK SC;fontSize=30;fontStyle=1;fontColor=#17334B;html=1;text;whiteSpace=wrap;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;">
+          <mxGeometry x="40" y="24" width="1500" height="48" as="geometry"/>
+        </mxCell>
+        <mxCell id="subtitle" parent="1" vertex="1" value="一句话分层：DAAAM（最外层：给物体起名与算特征） → 调度 Hydra（场景图总框架） → 内部挂载 Khronos（4D 时空前端） → 最底层调用 TSDF 射线投射（体素融合与网格提取引擎）" style="fontFamily=Noto Sans CJK SC;fontSize=16;fontColor=#4E6579;html=1;text;whiteSpace=wrap;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;">
+          <mxGeometry x="40" y="72" width="1760" height="30" as="geometry"/>
+        </mxCell>
+
+        <!-- Layer 1 Container: DAAAM (Top Semantic Orchestrator) -->
+        <mxCell id="box-daaam" parent="1" vertex="1" value="" style="rounded=1;arcSize=6;fillColor=#FFFBF2;strokeColor=#E6B86A;strokeWidth=2.5;dashed=0;html=1;">
+          <mxGeometry x="40" y="120" width="1840" height="240" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl-daaam" parent="1" vertex="1" value="① DAAAM 顶层语义建图与调度层（Python + 4 张 RTX 4090 GPU）—— 负责“看懂物体叫什么、算多模态特征、串联全局”" style="fontFamily=Noto Sans CJK SC;fontSize=19;fontStyle=1;fontColor=#A75F0C;html=1;text;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;">
+          <mxGeometry x="64" y="132" width="1300" height="32" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-input" parent="1" vertex="1" value="&lt;div style=&quot;font-size:15px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:18px&quot;&gt;输入数据（1280×720）&lt;/b&gt;&lt;br/&gt;• 9,940 帧 RGB + 深度图&lt;br/&gt;• DROID-SLAM 位姿 poses.txt&lt;br/&gt;• 相机内参 K 与光流动态掩码&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=12;fillColor=#FFFFFF;strokeColor=#B9CAD9;strokeWidth=2;">
+          <mxGeometry x="64" y="176" width="280" height="160" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-fastsam" parent="1" vertex="1" value="&lt;div style=&quot;font-size:15px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:18px&quot;&gt;A1~A3 前端分割与跟踪&lt;/b&gt;&lt;br/&gt;&lt;b style=&quot;color:#A75F0C&quot;&gt;运行&lt;/b&gt; GPU 1（3.6 GiB）&lt;br/&gt;&lt;b style=&quot;color:#A75F0C&quot;&gt;模型&lt;/b&gt; FastSAM-x + BoT-SORT&lt;br/&gt;&lt;b style=&quot;color:#A75F0C&quot;&gt;输出&lt;/b&gt; 逐像素伪语义标签图（32,767 标签池）&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=12;fillColor=#FFF4DF;strokeColor=#E9C58C;strokeWidth=2;">
+          <mxGeometry x="394" y="176" width="360" height="160" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-dam" parent="1" vertex="1" value="&lt;div style=&quot;font-size:15px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:18px&quot;&gt;B~C 慢线程描述与双特征编码&lt;/b&gt;&lt;br/&gt;&lt;b style=&quot;color:#A75F0C&quot;&gt;运行&lt;/b&gt; GPU 4 / 5 / 7 三卡并行（共 45.7 GiB）&lt;br/&gt;&lt;b style=&quot;color:#A75F0C&quot;&gt;模型&lt;/b&gt; DAM-3B + OpenCLIP ViT-L-14 + Sentence-T5-XL&lt;br/&gt;&lt;b style=&quot;color:#A75F0C&quot;&gt;输出&lt;/b&gt; 英文描述 + 1536D 双特征向量（BOTH）&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=12;fillColor=#FFF4DF;strokeColor=#E9C58C;strokeWidth=2;">
+          <mxGeometry x="810" y="176" width="470" height="160" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-sync" parent="1" vertex="1" value="&lt;div style=&quot;font-size:15px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:18px&quot;&gt;在线特征同步插件（本次新增）&lt;/b&gt;&lt;br/&gt;&lt;b style=&quot;color:#A75F0C&quot;&gt;插件&lt;/b&gt; libdaaam_metadata_sync.so&lt;br/&gt;&lt;b style=&quot;color:#A75F0C&quot;&gt;作用&lt;/b&gt; 将实时算出的 1536D 双特征注入 Hydra 后端内存，并注册 KhronosNearestNode 策略&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=12;fillColor=#FFF4DF;strokeColor=#E9C58C;strokeWidth=2;">
+          <mxGeometry x="1340" y="176" width="510" height="160" as="geometry"/>
+        </mxCell>
+
+        <!-- Layer 2 Container: Hydra Framework (Contains Khronos Frontend + Hydra Backend) -->
+        <mxCell id="box-hydra" parent="1" vertex="1" value="" style="rounded=1;arcSize=5;fillColor=#F0FAF8;strokeColor=#5BA89D;strokeWidth=2.5;html=1;">
+          <mxGeometry x="40" y="395" width="1840" height="545" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl-hydra" parent="1" vertex="1" value="② Hydra 三维场景图总框架（C++ CPU，开箱即用库）—— 负责“把三维世界组织成 5 层场景图（网格/物体/路网/相机/区域）”" style="fontFamily=Noto Sans CJK SC;fontSize=19;fontStyle=1;fontColor=#127A71;html=1;text;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;">
+          <mxGeometry x="64" y="407" width="1420" height="32" as="geometry"/>
+        </mxCell>
+
+        <!-- Sub-Container Left: Khronos 4D Frontend -->
+        <mxCell id="box-khronos" parent="1" vertex="1" value="" style="rounded=1;arcSize=6;fillColor=#FFFFFF;strokeColor=#4A90E2;strokeWidth=2.5;html=1;">
+          <mxGeometry x="64" y="452" width="1060" height="466" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl-khronos" parent="1" vertex="1" value="③ Khronos 4D 时空前端（挂载在 Hydra 内部，C++ CPU）—— 负责“14m 活动窗口内区分动/静物体与局部三维重建”" style="fontFamily=Noto Sans CJK SC;fontSize=18;fontStyle=1;fontColor=#2D659D;html=1;text;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;">
+          <mxGeometry x="84" y="464" width="1020" height="30" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-a4" parent="1" vertex="1" value="&lt;div style=&quot;font-size:14px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:17px&quot;&gt;A4 像素反投影到地图坐标&lt;/b&gt;&lt;br/&gt;用深度图 + 内参 K + 位姿，把 2D 像素与语义标签变成 3D 彩色点&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fillColor=#EAF3FD;strokeColor=#A1BCE3;strokeWidth=2;">
+          <mxGeometry x="84" y="508" width="300" height="122" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-a5" parent="1" vertex="1" value="&lt;div style=&quot;font-size:14px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:17px&quot;&gt;A5 动态检测与对象关联&lt;/b&gt;&lt;br/&gt;结合光流动态掩码 + 历史空气，筛出运动像素：&lt;br/&gt;• &lt;b&gt;动态节点&lt;/b&gt;（存轨迹点序列，无静态网格）&lt;br/&gt;• &lt;b&gt;静态前景物体&lt;/b&gt;（提取 2cm 局部网格）&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fillColor=#EAF3FD;strokeColor=#A1BCE3;strokeWidth=2;">
+          <mxGeometry x="414" y="508" width="330" height="122" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-a6" parent="1" vertex="1" value="&lt;div style=&quot;font-size:14px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:17px&quot;&gt;A6 融合静态表面并提取网格&lt;/b&gt;&lt;br/&gt;排除动态像素后，直接调用底层 &lt;b style=&quot;color:#C0392B&quot;&gt;TSDF 射线投射&lt;/b&gt; 更新体素，并从 0 等值面抽出局部三角网格&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fillColor=#FFEFEA;strokeColor=#E07A5F;strokeWidth=2.5;">
+          <mxGeometry x="774" y="508" width="330" height="122" as="geometry"/>
+        </mxCell>
+
+        <!-- Sub-Container Bottom-Left inside Khronos: TSDF Core Engine -->
+        <mxCell id="box-tsdf" parent="1" vertex="1" value="" style="rounded=1;arcSize=8;fillColor=#FFF5F5;strokeColor=#D9534F;strokeWidth=2.5;dashed=1;html=1;">
+          <mxGeometry x="84" y="668" width="1020" height="226" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl-tsdf" parent="1" vertex="1" value="④ 最底层几何内核：TSDF 射线投射 + 3D 体素哈希表（内置在 Khronos / Hydra C++ 源码中，用户无需自己手写）" style="fontFamily=Noto Sans CJK SC;fontSize=17;fontStyle=1;fontColor=#B92C28;html=1;text;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;">
+          <mxGeometry x="104" y="678" width="980" height="28" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-tsdf1" parent="1" vertex="1" value="&lt;div style=&quot;font-size:14px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:16px;color:#B92C28&quot;&gt;1. 3D 体素哈希表（省内存字典）&lt;/b&gt;&lt;br/&gt;按 0.2m（物体 2cm）切分小方块，仅对射线扫到的区块按坐标 Key 动态建块，存 (距离 d, 权重 w, RGB, 标签)&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fillColor=#FFFFFF;strokeColor=#E8A2A0;strokeWidth=1.8;">
+          <mxGeometry x="104" y="718" width="310" height="156" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-tsdf2" parent="1" vertex="1" value="&lt;div style=&quot;font-size:14px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:16px;color:#B92C28&quot;&gt;2. 射线投射投票（Raycasting）&lt;/b&gt;&lt;br/&gt;每帧发射 92 万条深度射线（0.6m 截断）：&lt;br/&gt;• 沿途记 &lt;b&gt;+空气&lt;/b&gt;（冲刷路人残影）&lt;br/&gt;• 终点记 &lt;b&gt;0 表面+涂色&lt;/b&gt;（多帧平均消噪）&lt;br/&gt;• 墙内记 &lt;b&gt;-墙内&lt;/b&gt;&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fillColor=#FFFFFF;strokeColor=#E8A2A0;strokeWidth=1.8;">
+          <mxGeometry x="438" y="718" width="316" height="156" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-tsdf3" parent="1" vertex="1" value="&lt;div style=&quot;font-size:14px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:16px;color:#B92C28&quot;&gt;3. 抽出几何原料送给上层&lt;/b&gt;&lt;br/&gt;• 正(+)负(-)交界 0 等值面 → 彩色三角网格增量（汇成 mesh.ply）&lt;br/&gt;• 连续 +空气 与地表高度 → 自由空间（供 Hydra 提“小地点”）&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fillColor=#FFFFFF;strokeColor=#E8A2A0;strokeWidth=1.8;">
+          <mxGeometry x="778" y="718" width="306" height="156" as="geometry"/>
+        </mxCell>
+
+        <!-- Sub-Container Right: Hydra Backend & Global Scene Graph -->
+        <mxCell id="box-backend" parent="1" vertex="1" value="" style="rounded=1;arcSize=6;fillColor=#FFFFFF;strokeColor=#5BA89D;strokeWidth=2.5;html=1;">
+          <mxGeometry x="1156" y="452" width="700" height="466" as="geometry"/>
+        </mxCell>
+        <mxCell id="lbl-backend" parent="1" vertex="1" value="Hydra 全局后端与离线区域层（C++ CPU + GPU 3）" style="fontFamily=Noto Sans CJK SC;fontSize=18;fontStyle=1;fontColor=#127A71;html=1;text;align=left;verticalAlign=middle;fillColor=none;strokeColor=none;">
+          <mxGeometry x="1176" y="464" width="600" height="30" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-places" parent="1" vertex="1" value="&lt;div style=&quot;font-size:14px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:17px&quot;&gt;D 提取可通行“小地点”&lt;/b&gt;&lt;br/&gt;读取 TSDF 的地表与上方自由空间，合成相邻可通行矩形路网（261130 产出 2,760 个小地点）&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fillColor=#E5F5F2;strokeColor=#9BCDC4;strokeWidth=2;">
+          <mxGeometry x="1176" y="508" width="318" height="140" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-merge" parent="1" vertex="1" value="&lt;div style=&quot;font-size:14px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:17px&quot;&gt;E 在线对象合并 + 全局 PGMO&lt;/b&gt;&lt;br/&gt;• 用双特征余弦相似度 ≥0.5 实时合并重复物体（1,205 → 158，合并 1,047 次）&lt;br/&gt;• 停机全局 PGMO 对齐并落盘&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fillColor=#E5F5F2;strokeColor=#9BCDC4;strokeWidth=2;">
+          <mxGeometry x="1516" y="508" width="320" height="140" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-output" parent="1" vertex="1" value="&lt;div style=&quot;font-size:14px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:17px&quot;&gt;最终建图产物（map/）&lt;/b&gt;&lt;br/&gt;• &lt;b&gt;mesh.ply&lt;/b&gt;：89.2万顶点 / 122.9万面&lt;br/&gt;• &lt;b&gt;map/dsg.json&lt;/b&gt;：158 前景（含 10 动态）+ 3,628 背景 + 2,760 小地点 + 2,062 相机&lt;br/&gt;• &lt;b&gt;object-thumbnails/&lt;/b&gt;：物体实拍缩略图&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fillColor=#F7FAFC;strokeColor=#B9CAD9;strokeWidth=2;">
+          <mxGeometry x="1176" y="684" width="318" height="210" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="n-offline" parent="1" vertex="1" value="&lt;div style=&quot;font-size:14px;line-height:1.4&quot;&gt;&lt;b style=&quot;font-size:17px;color:#6D4D9A&quot;&gt;离线区域聚类与摘要（GPU 3）&lt;/b&gt;&lt;br/&gt;• C++ cluster_places 按双特征将小地点聚成 9 个大区域 R(0)~R(8)&lt;br/&gt;• 本地 Qwen3-4B 生成区域摘要&lt;br/&gt;• 产出 &lt;b&gt;clustered_dsg_with_summaries.json&lt;/b&gt;（241 MB）与交互网页&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#17334B;html=1;rounded=1;arcSize=10;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fillColor=#F0EBFB;strokeColor=#C3B1E3;strokeWidth=2;">
+          <mxGeometry x="1516" y="684" width="320" height="210" as="geometry"/>
+        </mxCell>
+
+        <!-- Bottom Legend / Developer Role Strip -->
+        <mxCell id="footer" parent="1" vertex="1" value="&lt;div style=&quot;font-size:15px;line-height:1.5&quot;&gt;&lt;b style=&quot;color:#17334B&quot;&gt;写代码时谁负责哪一块？&lt;/b&gt;　① &lt;b style=&quot;color:#B92C28&quot;&gt;TSDF 射线投射&lt;/b&gt;、&lt;b style=&quot;color:#2D659D&quot;&gt;Khronos&lt;/b&gt; 和 &lt;b style=&quot;color:#127A71&quot;&gt;Hydra&lt;/b&gt; 都是现成的 C++ 开源建图库，&lt;b&gt;不需要我们手写 TSDF 射线投射代码&lt;/b&gt;（只需在 hydra.yaml 里配置体素大小 voxel_size、截断距离 truncation_distance 等参数）；② 我们主要在 &lt;b style=&quot;color:#A75F0C&quot;&gt;DAAAM 上层&lt;/b&gt; 写数据预处理、多卡模型调度、在线特征同步插件（libdaaam_metadata_sync.so）、后处理聚类与交互网页可视化。&lt;/div&gt;" style="fontFamily=Noto Sans CJK SC;fontColor=#203B49;html=1;rounded=1;arcSize=8;whiteSpace=wrap;align=left;verticalAlign=middle;spacing=14;fillColor=#FFFFFF;strokeColor=#B9CAD9;strokeWidth=2;">
+          <mxGeometry x="40" y="968" width="1840" height="92" as="geometry"/>
+        </mxCell>
+
+        <!-- Connectors -->
+        <mxCell id="e1" edge="1" parent="1" source="n-input" target="n-fastsam" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#A75F0C;strokeWidth=2.5;html=1;" value="彩色帧">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="n-fastsam" target="n-dam" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#A75F0C;strokeWidth=2.5;html=1;" value="轨迹与掩码">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="n-dam" target="n-sync" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#A75F0C;strokeWidth=2.5;html=1;" value="1536D 双特征">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="n-input" target="n-a4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#2D659D;strokeWidth=2.5;html=1;" value="RGB-D + 位姿">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="n-fastsam" target="n-a4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#2D659D;strokeWidth=2.5;html=1;exitX=0.25;exitY=1;entryX=0.75;entryY=0;" value="实例标签图">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="n-a4" target="n-a5" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#2D659D;strokeWidth=2.5;html=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="n-a5" target="n-a6" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#2D659D;strokeWidth=2.5;html=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="n-a6" target="n-tsdf2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#D9534F;strokeWidth=3;dashed=1;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="调用底层射线投射">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="n-tsdf1" target="n-tsdf2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#D9534F;strokeWidth=2.2;html=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="n-tsdf2" target="n-tsdf3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#D9534F;strokeWidth=2.2;html=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="n-tsdf3" target="n-places" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#127A71;strokeWidth=2.5;html=1;exitX=1;exitY=0.4;entryX=0;entryY=0.5;" value="自由空间">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="n-a6" target="n-merge" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#127A71;strokeWidth=2.5;html=1;exitX=1;exitY=0.25;entryX=0.5;entryY=0;" value="局部网格与对象增量">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1135" y="539"/>
+              <mxPoint x="1135" y="438"/>
+              <mxPoint x="1676" y="438"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e13" edge="1" parent="1" source="n-sync" target="n-merge" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#A75F0C;strokeWidth=2.5;dashed=1;html=1;exitX=0.65;exitY=1;entryX=0.75;entryY=0;" value="在线双特征">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e14" edge="1" parent="1" source="n-places" target="n-merge" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#127A71;strokeWidth=2.5;html=1;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e15" edge="1" parent="1" source="n-merge" target="n-output" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#127A71;strokeWidth=2.5;html=1;exitX=0.25;exitY=1;entryX=0.75;entryY=0;" value="">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e16" edge="1" parent="1" source="n-output" target="n-offline" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#6D4D9A;strokeWidth=2.5;html=1;" value="场景图 + 特征">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

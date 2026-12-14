@@ -1,0 +1,184 @@
+<mxfile host="65bd71144e">
+    <diagram id="input-dataflow" name="当前输入处理与雷达作用">
+        <mxGraphModel dx="1525" dy="1106" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1680" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=19;" value="&lt;b style=&quot;font-size:30px&quot;&gt;当前三期私有数据：从原始记录到DAAAM输入&lt;/b&gt;&lt;br&gt;蓝：原始记录/DAAAM接口　绿：本地处理　黄：估计与未完成精度验收　虚线：标定/检查支路" vertex="1">
+                    <mxGeometry height="85" width="820" x="40" y="12" as="geometry"/>
+                </mxCell>
+                <mxCell id="edge0" edge="1" parent="1" source="rgb" style="exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="export" value="图像、内参、时间">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points"/>
+                        <mxPoint x="280" y="300" as="sourcePoint"/>
+                        <mxPoint x="280" y="395" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge1" edge="1" parent="1" source="body" style="exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;dashed=1;" target="cal" value="局部本体运动">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points"/>
+                        <mxPoint x="900" y="300" as="sourcePoint"/>
+                        <mxPoint x="900" y="395" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge2" edge="1" parent="1" source="lidar" style="exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="ground" value="环境几何">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points"/>
+                        <mxPoint x="1520" y="300" as="sourcePoint"/>
+                        <mxPoint x="1520" y="395" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge3" edge="1" parent="1" source="body" style="exitX=1.0;exitY=0.6333333333333333;entryX=0.0;entryY=0.21621621621621623;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="ground" value="本体位置">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1205" y="245"/>
+                            <mxPoint x="1205" y="435"/>
+                        </Array>
+                        <mxPoint x="1140" y="245" as="sourcePoint"/>
+                        <mxPoint x="1280" y="435" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge4" edge="1" parent="1" source="export" style="exitX=1.0;exitY=0.4594594594594595;entryX=0.0;entryY=0.4594594594594595;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;dashed=1;" target="cal" value="8月RGB-D">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points"/>
+                        <mxPoint x="520" y="480" as="sourcePoint"/>
+                        <mxPoint x="660" y="480" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge5" edge="1" parent="1" source="export" style="exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="payload" value="整理后的RGB-D">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points"/>
+                        <mxPoint x="280" y="580" as="sourcePoint"/>
+                        <mxPoint x="280" y="690" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge6" edge="1" parent="1" source="cal" style="exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;dashed=1;" target="interp" value="估计X、δ">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points"/>
+                        <mxPoint x="900" y="580" as="sourcePoint"/>
+                        <mxPoint x="900" y="690" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge7" edge="1" parent="1" source="body" style="exitX=0.0;exitY=0.5666666666666667;entryX=0.0;entryY=0.2903225806451613;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="interp" value="原本体轨迹">
+                    <mxGeometry relative="1" x="0.1475" as="geometry">
+                        <mxPoint as="offset"/>
+                        <Array as="points">
+                            <mxPoint x="605" y="235"/>
+                            <mxPoint x="605" y="735"/>
+                        </Array>
+                        <mxPoint x="660" y="235" as="sourcePoint"/>
+                        <mxPoint x="660" y="735" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge8" edge="1" parent="1" source="ground" style="exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="register" value="校正后的雷达几何">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points"/>
+                        <mxPoint x="1520" y="580" as="sourcePoint"/>
+                        <mxPoint x="1520" y="690" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge9" edge="1" parent="1" source="ground" style="exitX=0.0;exitY=0.7027027027027027;entryX=1.0;entryY=0.3;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="compose" value="C(t)">
+                    <mxGeometry relative="1" x="0.0611" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1190" y="525"/>
+                            <mxPoint x="1190" y="760"/>
+                            <mxPoint x="1190" y="995"/>
+                        </Array>
+                        <mxPoint x="1280" y="525" as="sourcePoint"/>
+                        <mxPoint x="1140" y="995" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge10" edge="1" parent="1" source="register" style="exitX=0.0;exitY=0.5483870967741935;entryX=1.0;entryY=0.7;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="compose" value="R">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1240" y="775"/>
+                            <mxPoint x="1240" y="1055"/>
+                            <mxPoint x="1190" y="1055"/>
+                        </Array>
+                        <mxPoint x="1280" y="775" as="sourcePoint"/>
+                        <mxPoint x="1140" y="1055" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge11" edge="1" parent="1" source="interp" style="exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="compose" value="B(t＋δ)、X">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points"/>
+                        <mxPoint x="900" y="845" as="sourcePoint"/>
+                        <mxPoint x="900" y="950" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge12" edge="1" parent="1" source="payload" style="exitX=0.5;exitY=1.0;entryX=0.0;entryY=0.5;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="bundle" value="RGB、D、K、t">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="280" y="1275"/>
+                        </Array>
+                        <mxPoint x="280" y="845" as="sourcePoint"/>
+                        <mxPoint x="430" y="1275" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge13" edge="1" parent="1" source="compose" style="exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="bundle" value="每帧相机位姿T">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points"/>
+                        <mxPoint x="900" y="1100" as="sourcePoint"/>
+                        <mxPoint x="900" y="1200" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge14" edge="1" parent="1" source="bundle" style="exitX=0.5;exitY=1.0;entryX=0.5;entryY=0.0;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="daaam" value="逐帧输入">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points"/>
+                        <mxPoint x="900" y="1350" as="sourcePoint"/>
+                        <mxPoint x="900" y="1440" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="edge15" edge="1" parent="1" source="payload" style="exitX=1.0;exitY=0.7419354838709677;entryX=0.0;entryY=0.7419354838709677;exitPerimeter=0;entryPerimeter=0;edgeStyle=none;html=1;endArrow=block;strokeColor=#49647b;strokeWidth=2;fontSize=15;labelBackgroundColor=#ffffff;" target="interp" value="图像时间t">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points"/>
+                        <mxPoint x="520" y="805" as="sourcePoint"/>
+                        <mxPoint x="660" y="805" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="rgb" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#eaf3ff;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;① RealSense原始录制&lt;/b&gt;&lt;br&gt;&lt;br&gt;realsense.bag：彩色图、深度图、相机参数&lt;br&gt;原始约30组/秒；包含图像时间记录&lt;br&gt;相机数据 ≠ 已有正确的相机位姿" vertex="1">
+                    <mxGeometry height="150" width="480" x="40" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="body" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#eaf3ff;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;② 已保存的本体轨迹&lt;/b&gt;&lt;br&gt;&lt;br&gt;lidar/trajectory.csv：时间、位置、四元数&lt;br&gt;来自上游FastLIO2；本轮不重新运行它&lt;br&gt;这是身体位姿，还不是相机位姿" vertex="1">
+                    <mxGeometry height="150" width="480" x="660" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="lidar" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#eaf3ff;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;③ 已保存的雷达点云&lt;/b&gt;&lt;br&gt;&lt;br&gt;lidar/frames/*.npz：大量三维空间点&lt;br&gt;记录来源FastLio2.lidar，已在odom/world坐标&lt;br&gt;不是彩色图片，也不是相机位姿" vertex="1">
+                    <mxGeometry height="150" width="480" x="1280" y="150" as="geometry"/>
+                </mxCell>
+                <mxCell id="export" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#e8f7f2;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;④ RGB-D整理与几何对齐&lt;/b&gt;&lt;br&gt;&lt;br&gt;RealSense SDK把深度对齐到彩色图&lt;br&gt;去畸变/校正，深度单位转换为米&lt;br&gt;抽样约10Hz；按期分辨率与缩放更新内参&lt;br&gt;输出RGB、D、K、图像时间t" vertex="1">
+                    <mxGeometry height="185" width="480" x="40" y="395" as="geometry"/>
+                </mxCell>
+                <mxCell id="cal" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#fff4df;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;⑤ 估计外参和时间偏移&lt;/b&gt;&lt;br&gt;&lt;br&gt;8月27日：图像＋深度估计局部相机运动&lt;br&gt;与本体局部运动拟合固定安装关系X&lt;br&gt;扫描−0.30～＋0.30秒，选δ约＋0.10秒&lt;br&gt;X和δ均为估计，三期复用依赖安装未改变" vertex="1">
+                    <mxGeometry height="185" width="480" x="660" y="395" as="geometry"/>
+                </mxCell>
+                <mxCell id="ground" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#e8f7f2;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;⑥ 用雷达测局部地面&lt;/b&gt;&lt;br&gt;&lt;br&gt;结合本体位置选取附近、下方候选点&lt;br&gt;鲁棒平面拟合 → 过滤 → 平滑/插值&lt;br&gt;输出随时间变化的整体校正C(t)&lt;br&gt;依赖近似平地；不把所有点高度清零" vertex="1">
+                    <mxGeometry height="185" width="480" x="1280" y="395" as="geometry"/>
+                </mxCell>
+                <mxCell id="payload" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#e8f7f2;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;⑦ 保持帧与时间对应&lt;/b&gt;&lt;br&gt;&lt;br&gt;RGB与D成对，携带K和t&lt;br&gt;排除没有本体时间覆盖的图像帧&lt;br&gt;运行时若再缩小图像，同步缩放D和K&lt;br&gt;图像内容不由雷达替换" vertex="1">
+                    <mxGeometry height="155" width="480" x="40" y="690" as="geometry"/>
+                </mxCell>
+                <mxCell id="interp" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#e8f7f2;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;⑧ 取得拍摄时刻的本体位姿&lt;/b&gt;&lt;br&gt;&lt;br&gt;查询本体轨迹时刻 t＋δ&lt;br&gt;位置线性插值，朝向采用Slerp&lt;br&gt;得到B(t＋δ)，携带安装变换X&lt;br&gt;时间戳存在 ≠ 已验证硬件同步" vertex="1">
+                    <mxGeometry height="155" width="480" x="660" y="690" as="geometry"/>
+                </mxCell>
+                <mxCell id="register" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#e8f7f2;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;⑨ 用雷达环境对齐三个日期&lt;/b&gt;&lt;br&gt;&lt;br&gt;将地面校正后的雷达几何汇总&lt;br&gt;重叠环境ICP：水平旋转＋XY平移&lt;br&gt;输出每一期固定变换R&lt;br&gt;不缩放；不自动建立同一件实物ID" vertex="1">
+                    <mxGeometry height="155" width="480" x="1280" y="690" as="geometry"/>
+                </mxCell>
+                <mxCell id="compose" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#e8f7f2;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;⑩ 生成最终每帧相机位姿&lt;/b&gt;&lt;br&gt;&lt;br&gt;T参考地图_相机(t) = R × C(t＋δ) × B(t＋δ) × X&lt;br&gt;X：相机—本体外参；B：本体位姿&lt;br&gt;C：地面校正；R：跨期刚性对齐&lt;br&gt;结果是位置＋朝向；不是本体直接等于相机" vertex="1">
+                    <mxGeometry height="150" width="480" x="660" y="950" as="geometry"/>
+                </mxCell>
+                <mxCell id="check" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#fff4df;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;一致性检查／当前边界&lt;/b&gt;&lt;br&gt;&lt;br&gt;留出局部运动；相机深度与雷达表面对照&lt;br&gt;支持估计合理性，不是独立测绘真值&lt;br&gt;＋0.10秒不等于已精确确认100毫秒&lt;br&gt;外参、同步、位姿精度尚待独立验收" vertex="1">
+                    <mxGeometry height="150" width="480" x="1280" y="950" as="geometry"/>
+                </mxCell>
+                <mxCell id="bundle" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#eaf3ff;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;⑪ 每一帧送给DAAAM的数据&lt;/b&gt;&lt;br&gt;&lt;br&gt;彩色图RGB ＋ 对应深度D ＋ 相机内参K ＋ 相机位姿T ＋ 正确时间对应&lt;br&gt;文件：rgb/*.png、depth/*.npy、camera_info.json、pose/poses.txt、timestamps.json&lt;br&gt;RGB-D三维建图入口需要这些输入；不强制要求雷达或本体轨迹&lt;br&gt;此处不直接输入雷达点云；雷达通过上游轨迹、校正和对齐影响T" vertex="1">
+                    <mxGeometry height="150" width="940" x="430" y="1200" as="geometry"/>
+                </mxCell>
+                <mxCell id="daaam" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=18;fontSize=17;fillColor=#eeeaff;strokeColor=#6d8ca8;arcSize=8;" value="&lt;b style=&quot;font-size:21px&quot;&gt;⑫ DAAAM建图处理与输出&lt;/b&gt;&lt;br&gt;&lt;br&gt;分割/跟踪 → 几何融合与异步语义描述 → 场景图/地图&lt;br&gt;本图解释三期私有数据输入准备；不代表官方CODa或LT-Mem完整复现" vertex="1">
+                    <mxGeometry height="125" width="940" x="430" y="1440" as="geometry"/>
+                </mxCell>
+                <mxCell id="note" parent="1" style="text;html=1;align=left;fontSize=19;" value="&lt;b&gt;雷达是传感器；点云是三维采样数据。&lt;/b&gt;&lt;br&gt;当前无新增回环约束；标定与时间偏移为估计；地图能运行不等于精度已验收。" vertex="1">
+                    <mxGeometry height="75" width="1720" x="40" y="1590" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

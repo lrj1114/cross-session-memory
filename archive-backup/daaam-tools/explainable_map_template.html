@@ -1,0 +1,567 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>__SESSION__ · 地图、对象与地点聚合</title><style>*{box-sizing:border-box}body{font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;margin:0;color:#203b49;background:#f3f5f1}header{background:#183943;color:white;padding:15px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px}h1{font-size:25px;margin:0}header small{color:#c8dedb}a{color:#176c83}header a{color:#b9e6e5}button,select,input{font:inherit}button{cursor:pointer;background:white;border:1px solid #b9cdcb;border-radius:6px;color:#24646a;padding:7px 12px}button.active{color:white;background:#207d7e}select,input[type=search]{padding:7px;border:1px solid #c2d0ce;border-radius:6px;max-width:100%}.tabs{padding:13px 22px;display:flex;gap:9px;flex-wrap:wrap;background:#e3ece7}.layout{display:grid;grid-template-columns:315px minmax(400px,1fr) 330px;gap:14px;padding:14px}.panel{background:white;border:1px solid #dbe3dd;border-radius:10px;padding:17px;min-width:0}.panel h2{font-size:20px;margin:0 0 12px}.panel h3{font-size:17px;margin:15px 0 8px}#plot{height:66vh;min-height:500px}.muted,small{color:#637a80;font-size:13px}.note{background:#fff0d9;padding:12px;border-left:4px solid #ca974c;margin:12px 0}.layers label{display:block;margin:7px 0}.toolbar{display:flex;gap:6px;flex-wrap:wrap}.result-list{max-height:340px;overflow:auto}.obj{width:100%;display:block;text-align:left;margin:7px 0;font-size:13px;line-height:1.5;padding:8px}.obj img{width:72px;float:left;margin-right:9px;border-radius:4px}.obj:after{content:'';display:block;clear:both}.badge{background:#e8f2ed;padding:5px 9px;border-radius:5px;font-size:13px;display:inline-block;margin:3px}.photo{position:relative}.photo img{width:100%;display:block}.context{border:2px dashed #da7a3f;position:absolute;pointer-events:none}#hierarchy{width:100%;height:140px}#evidence{max-height:500px;overflow:auto}#region-summary{max-height:180px;overflow:auto;font-size:14px}#description{white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto}.hidden{display:none!important}details{margin:12px 0}summary{cursor:pointer}table{width:100%;font-size:13px;border-collapse:collapse}td{padding:7px;border-bottom:1px solid #e1e8e4}.wide{grid-column:1/-1}.legend{display:flex;gap:9px;flex-wrap:wrap;margin-top:8px;font-size:13px}.swatch{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:4px}@media(max-width:1150px){.layout{grid-template-columns:280px minmax(350px,1fr)}.detail{grid-column:1/-1}}@media(max-width:750px){.layout{display:block;padding:8px}.panel{margin-bottom:10px}#plot{height:55vh;min-height:350px}header{padding:12px;display:block}.tabs{padding:10px}}
+#flat{cursor:grab;touch-action:none}#flat.panning{cursor:grabbing}#flat:focus-visible{outline:2px solid #207d7e;outline-offset:-2px}
+#nav-3d{display:inline-flex;gap:6px;flex-wrap:wrap}#plot{touch-action:none}
+.native-table th,.native-table td,#observations-list th,#observations-list td{text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.native-table th,#observations-list th{padding:7px;border-bottom:1px solid #e1e8e4;font-weight:600}
+.native-table th{width:42%}#object-name{overflow-wrap:anywhere}.object-list-en{display:block}
+.object-description{margin:.55em 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.description-label{margin:.55em 0 0;font-size:13px;color:#637a80}
+.obj[aria-pressed=true]{border-color:#207d7e;background:#e5f1ef}
+#native-node-link{display:inline-block;margin:9px 0}#observations-list{max-height:250px;overflow:auto}#source-image:not([src]){display:none}
+.obj-result{display:flex;align-items:flex-start;gap:9px}.obj-result:after{content:none}
+.obj-result img{width:78px;height:66px;flex:0 0 78px;float:none;margin:0;object-fit:contain;background:#eef3f0}
+.obj-result-text{min-width:0;overflow-wrap:anywhere}.thumbnail-note{display:block;margin-top:4px;font-size:12px}
+.source-evidence,.focus-preview{margin:10px 0 12px}.focus-preview figcaption{margin-bottom:5px;font-size:14px;font-weight:600}
+.focus-image{display:block;max-width:100%;max-height:360px;width:auto;height:auto;margin-inline:auto;border-radius:4px}
+.detail .photo #crop-context{border:3px solid #ff791e;box-shadow:0 0 0 1px #2b1b10, inset 0 0 0 1px #2b1b10}
+</style><script>__PLOTLY__</script></head><body><header><div><h1>__SESSION__ · 地图、对象与地点聚合</h1><small>彩色表面来自实际重建；默认隐藏调试点。区域和对象均为算法结果，未人工确认。</small></div><a href="DAAAM与LT-Mem当前进展汇报.html#maps">返回汇报</a></header><div class="tabs"><button data-tab="environment" class="active">① 看环境与路线</button><button data-tab="regions">② 看小地点如何聚合</button><button data-tab="objects">③ 找对象与原始画面</button><button data-tab="quality">④ 判断哪里还不可靠</button></div><div class="layout"><aside class="panel"><h2 id="mode-title">先看真实彩色表面</h2><p id="mode-help">拖动旋转，滚轮缩放。先看道路、墙面和轮廓，再打开其他图层。</p><div class="layers"><label><input type="checkbox" id="layer-mesh" checked> RGB三角表面</label><label><input type="checkbox" id="layer-camera"> 相机走过的路线</label><label><input type="checkbox" id="layer-objects"> 对象候选位置</label><label><input type="checkbox" id="layer-places"> 小地点（可通行区域采样）</label><label><input type="checkbox" id="layer-regions"> 自动区域代表点</label></div><div id="region-controls"><h3>选择一个大区域</h3><select id="region-select" style="width:100%"></select><div id="region-stats"></div><p id="place-totals" class="muted"></p><p id="region-anchor-note" class="muted"></p><svg id="hierarchy" viewBox="0 0 280 140" role="img" aria-label="小地点到区域到地图容器的聚合关系"></svg><p class="muted">这些小块提供空间邻接关系，也用于整理区域摘要和区域检索。它们来自深度观测与机器人可通行性估计。</p></div><div id="object-controls"><h3>按名称或描述查对象</h3><input id="search" type="search" placeholder="消防栓、路锥、灭火器或英文" style="width:100%"><p id="found" class="muted"></p><div id="objects" class="result-list"></div></div><details><summary>这些颜色和点各代表什么？</summary><p>彩色表面是 RGB-D 重建几何，红线是估计的相机轨迹，橙点是物体候选。小圆点表示 Hydra 估计的局部可通行位置，同色点归入同一区域，灰点尚未归组。大圆点标记区域的显示位置。</p></details></aside><main class="panel"><div class="toolbar"><button id="overview">全景</button><button id="top">二维俯视</button><button id="three">三维彩色表面</button><span id="nav-3d" class="hidden"><button id="pan-3d" aria-pressed="true">三维平移</button><button id="rotate-3d" aria-pressed="false">三维旋转</button></span><button id="focus">聚焦当前选择</button><button id="clear">取消选择</button><a id="debug" target="_blank" rel="noopener">旧调试显示 ↗</a></div><p id="view-help" class="muted"></p><div id="flat-wrap"><canvas id="flat" tabindex="0" width="900" height="680" style="width:100%;max-height:66vh" aria-label="实际几何的二维俯视与语义叠加"></canvas><p id="flat-note" class="muted"></p></div><div id="plot" class="hidden"></div><div class="legend" id="legend"></div><p id="view-note" class="muted"></p><p class="note">网页直接读取重建网格的简化结果。精细表面和孔洞可回到原网格核对。</p></main><aside class="panel detail"><h2 id="detail-title">这张地图可以用来做什么？</h2><div id="intro"><p>看采集路线与大致布局；按区域浏览描述；找到对象候选，查看观测时间和原始照片。</p><p>要判断好坏，不能只看是否闭合：还需检查同一墙柱是否重影、对象框是否罩对、原图和深度能否支持地图。</p><p class="muted">定位精度、真实房间名称、跨日期同一物体和动态变化尚未因此验收。</p></div>
+<section id="selection" class="hidden">
+  <h3 id="object-name"></h3>
+  <p id="object-category" class="muted"></p>
+  <p id="evidence-note" class="note hidden"></p>
+  <figure id="focus-preview" class="focus-preview hidden">
+    <figcaption id="focus-preview-caption">原图标记区域放大</figcaption>
+    <canvas id="focus-image" class="focus-image" role="img" aria-label="原图标记区域的放大画面"></canvas>
+  </figure>
+  <figure class="source-evidence">
+    <div class="photo"><img id="source-image" alt="选定对象的原始 RGB 画面"><div id="crop-context" class="context hidden"></div></div>
+    <figcaption id="source-caption" class="muted"></figcaption>
+  </figure>
+  <h4 id="description-zh-label" class="description-label hidden">DAM 模型描述 · 中文翻译</h4>
+  <p id="description-zh" class="object-description" lang="zh-CN"></p>
+  <h4 id="description-en-label" class="description-label hidden">DAM 模型描述 · 英文原文</h4>
+  <p id="description" class="object-description" lang="en"></p>
+  <p id="review-note" class="note hidden"></p>
+  <p id="entity-history"></p>
+  <p id="observation"></p>
+  <section id="native-details" class="hidden">
+    <h3>场景图原生记录</h3>
+    <div id="native-summary" aria-live="polite"></div>
+    <details id="observations-toggle" class="hidden">
+      <summary id="observation-list-title"></summary>
+      <div id="observations-list"></div>
+    </details>
+    <a id="native-node-link" target="_blank" rel="noopener">打开完整原生节点 JSON（含网格和轨迹数组）</a>
+  </section>
+</section><div id="region-detail" class="hidden"><div id="region-naming"><h3>区域候选名称（待核对）</h3><p id="region-candidate-name"></p><h3>区域整体描述</h3><p id="region-overview"></p><h3>正式地点名称</h3><p id="region-official-name"></p><h3>多视角原始画面证据</h3><p class="muted">候选场景由CLIP对空间关联的原图做粗分类，不是人工识别或正式地名；多张抽样不等于覆盖整个区域。</p><div id="region-views"></div></div><details><summary>旧版对象描述摘录（不是区域整体概括）</summary><p id="region-summary"></p></details><h3>该区域的代表性对象描述</h3><div id="evidence"></div><p class="muted">对象归属按附近小地点启发式关联；描述可能有误，不把自动区域命名成已确认的真实房间。</p></div><div id="quality"><h3>当前输入与几何筛查</h3><table id="quality-table"></table><p class="muted">这些是内部一致性指标，不是绝对定位精度。需独立固定地标或人工对照继续验收。</p></div></aside></div><script>
+const MAP=__DATA__;
+const safetyOnly=Boolean(MAP.meta.safety_only);
+const regionAnchor=r=>r.display_center||r.center;
+const regionName=r=>r.name.replace(/^自动聚类区域/,'区域 ');
+let use3D=false,plotReady=false,plotPending=false,drag3D='pan';const P={restyle:(...a)=>{if(plotReady)return Plotly.restyle(...a)},relayout:(...a)=>{if(plotReady)return Plotly.relayout(...a)}};const $=id=>document.getElementById(id),plot=$('plot'),palette=['#158785','#b479c9','#d8943c','#4f82bd','#bb685b','#679541','#d66d9c','#6d76c9','#8d8a40','#38a1bb','#9d7050','#656969','#b0a54f','#4c948c'];const regionMap=new Map(MAP.regions.map((r,i)=>[r.id,{...r,color:palette[i%palette.length]}])),objects=new Map(MAP.objects.map(o=>[o.id,o]));let currentRegion='',currentObject=null,mode='environment',photoRevision=0;const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const xyz=(pts,k)=>pts.map(p=>p?p[k]:null),color=MAP.mesh.rgb.map(c=>'rgb('+c.join(',')+')');const traces=[{type:'mesh3d',x:xyz(MAP.mesh.v,0),y:xyz(MAP.mesh.v,1),z:xyz(MAP.mesh.v,2),i:xyz(MAP.mesh.f,0),j:xyz(MAP.mesh.f,1),k:xyz(MAP.mesh.f,2),vertexcolor:color,flatshading:true,lighting:{ambient:.85,diffuse:.5,specular:.05},hoverinfo:'skip',name:'RGB三角表面'},{type:'scatter3d',x:xyz(MAP.camera,0),y:xyz(MAP.camera,1),z:xyz(MAP.camera,2),mode:'lines',line:{color:'#d24e50',width:4},visible:false,name:'相机轨迹',hoverinfo:'skip'},{type:'scatter3d',x:MAP.objects.map(o=>o.position[0]),y:MAP.objects.map(o=>o.position[1]),z:MAP.objects.map(o=>o.position[2]),customdata:MAP.objects.map(o=>o.id),text:MAP.objects.map(o=>escape(o.safety?.name_zh||o.description).slice(0,240)),hovertemplate:'%{text}<extra>候选片段</extra>',mode:'markers',marker:{size:3,color:'#e4a13f',opacity:.8},visible:false,name:'对象候选'},{type:'scatter3d',x:xyz(MAP.places.xyz,0),y:xyz(MAP.places.xyz,1),z:xyz(MAP.places.xyz,2),customdata:MAP.places.region,text:MAP.places.region.map(r=>regionMap.get(r)?.name||'未归入区域'),hovertemplate:'%{text}<extra>小地点</extra>',mode:'markers',marker:{size:2.5,color:MAP.places.region.map(r=>regionMap.get(r)?.color||'#9aa6ac')},visible:false,name:'小地点'},{type:'scatter3d',x:MAP.regions.map(r=>regionAnchor(r)[0]),y:MAP.regions.map(r=>regionAnchor(r)[1]),z:MAP.regions.map(r=>regionAnchor(r)[2]),customdata:MAP.regions.map(r=>r.id),text:MAP.regions.map(regionName),hovertext:MAP.regions.map(r=>r.name+' · '+r.places+' 个小地点'),hovertemplate:'%{hovertext}<extra>区域代表点</extra>',mode:'markers+text',textposition:'top center',marker:{size:8,color:MAP.regions.map(r=>regionMap.get(r.id).color)},visible:false,name:'区域中心'},{type:'scatter3d',x:[],y:[],z:[],mode:'lines',line:{color:'#268b8b',width:2},hoverinfo:'skip',visible:false,name:'抽样包含关系'},{type:'scatter3d',x:[],y:[],z:[],mode:'lines',line:{color:'#ed753f',width:5},hoverinfo:'skip',visible:false,name:'原生对象包围框'}];
+const scene={
+    aspectmode:'data', bgcolor:'#f4f6f2', dragmode:'pan',
+    xaxis:{title:'地图 x / m',showbackground:false},yaxis:{title:'地图 y / m',showbackground:false},zaxis:{title:'地图 z / m',showbackground:false},
+    camera:{eye:{x:1.2,y:-1.6,z:1.6},up:{x:0,y:0,z:1}}
+};
+function setDrag3D(next){
+    drag3D=next;
+    for(const [id, key] of [['pan-3d','pan'],['rotate-3d','orbit']]){
+        $(id).classList.toggle('active',next===key);
+        $(id).setAttribute('aria-pressed',String(next===key));
+    }
+    P.relayout(plot,{'scene.dragmode':next});
+    $('view-help').textContent=next==='pan'?'拖动平移，滚轮缩放。切换「三维旋转」可改变视角。':'拖动旋转，滚轮缩放。切换「三维平移」可移动视野。';
+}
+function show2D(){
+    use3D=false;
+    plot.classList.add('hidden');
+    $('nav-3d').classList.add('hidden');
+    $('flat-wrap').classList.remove('hidden');
+    $('view-help').textContent='拖动平移，滚轮以指针位置缩放。选中地图后，方向键也能平移。';
+    drawFlat();
+}
+function ensure3D(){
+    const test=document.createElement('canvas');
+    if(!test.getContext('webgl2')&&!test.getContext('webgl')){
+        $('view-help').textContent='当前浏览器未启用 WebGL，可在二维俯视中拖动平移和缩放。';
+        return;
+    }
+    use3D=true;
+    $('flat-wrap').classList.add('hidden');
+    $('nav-3d').classList.remove('hidden');
+    plot.classList.remove('hidden');
+    setDrag3D(drag3D);
+    if(plotReady){Plotly.Plots.resize(plot);return}
+    if(plotPending)return;
+    plotPending=true;
+    Plotly.newPlot(plot,traces,{margin:{l:0,r:0,t:0,b:0},paper_bgcolor:'white',showlegend:false,scene},
+        {responsive:true,displaylogo:false,scrollZoom:true}).then(()=>{
+        plotReady=true;
+        plotPending=false;
+        plot.on('plotly_click',clicked);
+        if(use3D)setDrag3D(drag3D);
+        layers();
+        if(currentObject){
+            showObjectBox(currentObject);
+            if(use3D)focus();
+        }
+    }).catch(()=>{
+        plotPending=false;
+        show2D();
+        $('view-help').textContent='三维视图加载失败，可在二维俯视中拖动平移和缩放。';
+    });
+}
+function overview(){
+    flatView={...fullView};
+    drawFlat();
+    P.relayout(plot,{'scene.xaxis.autorange':true,'scene.yaxis.autorange':true,'scene.zaxis.autorange':true,
+        'scene.camera':{eye:{x:1.2,y:-1.6,z:1.6},center:{x:0,y:0,z:0},up:{x:0,y:0,z:1},projection:{type:'perspective'}}});
+}
+function focus(){
+    const pts=currentObject?[currentObject.position]:MAP.places.xyz.filter((p,i)=>MAP.places.region[i]===currentRegion);
+    if(!pts.length)return;
+    const lo=[0,1,2].map(k=>Math.min(...pts.map(p=>p[k]))),hi=[0,1,2].map(k=>Math.max(...pts.map(p=>p[k]))),pad=currentObject?5:2;
+    flatView=fitView([lo[0]-pad,hi[0]+pad,lo[1]-pad,hi[1]+pad]);
+    drawFlat();
+    P.relayout(plot,{'scene.xaxis.range':[lo[0]-pad,hi[0]+pad],'scene.yaxis.range':[lo[1]-pad,hi[1]+pad],
+        'scene.zaxis.range':[lo[2]-3,hi[2]+3],'scene.camera.center':{x:0,y:0,z:0}});
+}
+$('pan-3d').onclick=()=>setDrag3D('pan');
+$('rotate-3d').onclick=()=>setDrag3D('orbit');
+function layers(){['mesh','camera','objects','places','regions'].forEach((k,i)=>P.restyle(plot,{visible:$('layer-'+k).checked},[i]));drawFlat()}['mesh','camera','objects','places','regions'].forEach(k=>$('layer-'+k).onchange=layers);function selectMode(t){mode=t;document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));const texts={environment:['地图与采集路线','彩色底图来自 Hydra 保存的 mesh.ply。DAAAM 建图时，Khronos 用 RGB-D 和相机位姿融合三维背景，Hydra 汇集并保存三角网格。'],regions:['小地点与区域','Hydra 从三维重建中估计可以通行的小块，再用相邻关系连接成图。离线聚类把小块归入较大的区域。'],objects:[safetyOnly?'安全对象候选':'查找对象','点选地图上的橙点或搜索列表，查看描述、节点属性和原始画面。'],quality:['地图核对','对照深度覆盖、重访结构、对象与原始画面。']};$('mode-title').textContent=texts[t][0];$('mode-help').textContent=texts[t][1];$('region-controls').classList.toggle('hidden',t!=='regions');$('object-controls').classList.toggle('hidden',t!=='objects');$('region-detail').classList.toggle('hidden',t!=='regions');$('quality').classList.toggle('hidden',t==='regions'||t==='objects');$('layer-places').checked=t==='regions';$('layer-regions').checked=t==='regions';$('layer-objects').checked=t==='objects'||t==='environment'&&safetyOnly;$('layer-camera').checked=t==='environment';P.restyle(plot,{opacity:t==='regions'?.2:t==='objects'?.65:1},[0]);layers();if(t==='regions')selectRegion($('region-select').value);if(t==='objects')search();if(t==='quality'){$('intro').classList.remove('hidden');$('selection').classList.add('hidden');$('detail-title').textContent='怎么看地图好坏？'} }
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>selectMode(b.dataset.tab));for(const r of MAP.regions){const o=document.createElement('option');o.value=r.id;o.textContent=(r.naming?.candidate_name||r.name)+' · '+r.name+' · '+r.places+'个小地点';$('region-select').append(o)}$('place-totals').textContent=MAP.places.xyz.length.toLocaleString()+' 个小地点，其中 '+MAP.places.region.filter(Boolean).length.toLocaleString()+' 个归入 '+MAP.regions.length+' 个区域。';
+function selectRegion(rid){currentRegion=rid;currentObject=null;photoRevision++;const r=regionMap.get(rid);if(!r)return;
+$('region-anchor-note').textContent=r.display_center?'大圆点取自本区域的一个成员小地点。原来的坐标均值可能落在道路之间的空白处。':'大圆点是成员坐标的平均值，可能落在地图空白处。实际成员位置以小点为准。';
+P.restyle(plot,{visible:false},[6]);const pts=MAP.places.xyz.filter((p,i)=>MAP.places.region[i]===rid);$('region-stats').innerHTML='<span class="badge">'+r.places+'个小地点 → 1个自动区域</span><span class="badge">关联'+r.associated_fragments+'个描述片段（含背景）</span>';$('hierarchy').innerHTML='<path d="M45 25L135 70M45 70L135 70M45 115L135 70M160 70L245 70" stroke="'+r.color+'" stroke-width="2" fill="none"/><g fill="'+r.color+'"><circle cx="45" cy="25" r="10"/><circle cx="45" cy="70" r="10"/><circle cx="45" cy="115" r="10"/><rect x="105" y="50" width="75" height="40" rx="6"/><rect x="225" y="48" width="45" height="44" rx="5"/></g><g font-size="11" fill="#234957"><text x="0" y="12">小地点 × '+r.places+'</text><text x="110" y="110">'+escape(r.name)+'</text><text x="219" y="120">地图容器</text></g>';$('region-summary').textContent=r.summary;renderRegionNaming(r);$('detail-title').textContent=(r.naming?.candidate_name||r.name)+' · '+r.name;$('intro').classList.add('hidden');$('selection').classList.add('hidden');const e=$('evidence');e.replaceChildren();for(const x of r.evidence){const b=document.createElement('button');b.className='obj';b.textContent=x.id+' · '+x.description;b.onclick=()=>{const o=objects.get(String(x.node_id));if(o){selectMode('objects');selectObject(o.id)}else{
+$('source-caption').textContent=safetyOnly?'这是区域摘要引用的描述片段。安全对象可从对象列表查找。':'此描述片段当前没有原图样本。';
+$('description').textContent=x.description;
+for(const id of ['description-zh','object-name','object-category','observation'])$(id).textContent='';
+for(const id of ['description-zh-label','description-en-label','review-note'])$(id).classList.add('hidden');
+$('entity-history').replaceChildren();
+$('native-details').classList.add('hidden');
+$('selection').classList.remove('hidden');
+clearPhoto();photoRevision++;
+}};e.append(b)}const chosen=pts.filter((_,i)=>i%Math.max(1,Math.floor(pts.length/35))===0).slice(0,35),segments=[];if(!r.display_center)for(const p of chosen)segments.push(r.center,p,null);P.restyle(plot,{x:[xyz(segments,0)],y:[xyz(segments,1)],z:[xyz(segments,2)],visible:segments.length>0,line:{color:r.color,width:2}},[5]);P.restyle(plot,{'marker.size':[MAP.places.region.map(x=>x===rid?4:1.3)]},[3]);$('legend').innerHTML=MAP.regions.map(x=>'<span><i class="swatch" style="background:'+regionMap.get(x.id).color+'"></i>'+escape(x.name)+'</span>').join('');drawFlat()}
+
+function renderRegionNaming(r){const n=r.naming;$('region-candidate-name').textContent=n?.candidate_name||'待补多视角画面';$('region-overview').textContent=n?.overview||'没有生成整体区域概括';$('region-official-name').textContent=n?.official_name||'未确认：需要清楚标牌、平面图或现场核对。';const root=$('region-views');root.replaceChildren();for(const sample of n?.samples||[]){const card=document.createElement('div');card.style.marginBottom='12px';const im=document.createElement('img');im.src=sample.thumbnail;im.style.width='100%';im.alt='区域附近原始第'+sample.frame+'帧';const text=document.createElement('p');text.className='muted';text.textContent='第'+sample.frame+'帧 · 粗场景候选：'+sample.scene_candidate+'；距所属小地点'+sample.distance_to_region_place_m.toFixed(2)+'米';const b=document.createElement('button');b.textContent='展开这张完整原图';const holder=document.createElement('div');b.onclick=async()=>{holder.textContent='读取中…';try{const response=await fetch(sample.frame_url);if(!response.ok)throw Error(response.status);const data=await response.json();holder.replaceChildren();const full=document.createElement('img');full.src=data.image;full.style.width='100%';full.alt='未经裁剪的原始RGB';holder.append(full)}catch(e){holder.textContent='原图读取失败：'+e.message}};card.append(im,text,b,holder);root.append(card)}if(!n?.samples?.length)root.textContent='没有满足空间邻近条件的原帧，暂不猜测区域类型。'}
+
+$('region-select').onchange=()=>selectRegion($('region-select').value);
+const chinese={门:'door',柱:'pillar',标牌:'sign',灭火器:'extinguisher',消防栓:'hydrant',植物:'plant',盆栽:'plant',椅:'chair',车:'car'};
+function search(){
+    const q=$('search').value.trim().toLowerCase();
+    const list=MAP.objects.filter(o=>{
+        const text=[o.id,o.description,o.safety?.name_zh,o.safety?.name_en,o.safety?.description_zh,
+            o.safety?.category_zh,o.safety?.review_note_zh,o.safety?.search_aliases,o.search_aliases].join(' ').toLowerCase();
+        return text.includes(q)||(chinese[q]&&text.includes(chinese[q]));
+    });
+    if(!safetyOnly)list.sort((a,b)=>Number(Boolean(b.frame_url))-Number(Boolean(a.frame_url)));
+    const limit=safetyOnly?100:60;
+    $('found').textContent=safetyOnly?'原场景图 '+MAP.meta.objects.toLocaleString()+' 个对象节点 · 本页载入 '+MAP.objects.length+' 个安全相关候选 · 匹配 '+list.length+' 条':
+        '匹配 '+list.length+' 个片段，显示前 '+limit+' 个。';
+    const el=$('objects');
+    el.replaceChildren();
+    for(const o of list.slice(0,limit)){
+        const button=document.createElement('button');
+        button.className='obj obj-result';
+        button.setAttribute('aria-pressed',String(o===currentObject));
+        if(o.crop){
+            const im=document.createElement('img');
+            im.src=o.crop;
+            im.loading='lazy';
+            im.alt=o.thumbnail_kind==='frame_context'?'原图整帧参考':'候选位置附近的原图裁剪';
+            button.append(im);
+        }
+        const labels=document.createElement('span');
+        labels.className='obj-result-text';
+        const name=document.createElement(o.safety?'strong':'span');
+        name.textContent=o.safety?.name_zh||o.description.slice(0,160);
+        labels.append(name);
+        if(o.safety?.name_en){
+            const english=document.createElement('span');
+            english.className='object-list-en';
+            english.lang='en';
+            english.textContent=o.safety.name_en;
+            labels.append(english);
+        }
+        if(o.thumbnail_kind==='frame_context'){
+            const note=document.createElement('span');
+            note.className='muted thumbnail-note';
+            note.textContent='整帧参考';
+            labels.append(note);
+        }
+        button.append(labels);
+        button.onclick=()=>selectObject(o.id);
+        el.append(button);
+    }
+    if(!list.length)el.textContent='没有找到匹配的对象候选。';
+}
+$('search').oninput=search;
+async function readDetailJSON(url){
+    const response=await fetch(url);
+    if(!response.ok)throw Error(response.status);
+    return response.json();
+}
+const date=x=>x==null?'无时间':new Date(Number(x)*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false});
+const formatted=v=>v===null||v===undefined||v===''?'无记录':typeof v==='object'?JSON.stringify(v):typeof v==='boolean'?(v?'是':'否'):String(v);
+const vector=values=>Array.isArray(values)&&values.length?'['+values.map(x=>Number(x).toFixed(3)).join(', ')+'] m':'无记录';
+function addCell(row,tag,value,scope){
+    const cell=document.createElement(tag);
+    if(scope)cell.scope=scope;
+    cell.textContent=formatted(value);
+    row.append(cell);
+}
+function renderNative(details){
+    const box=details.bounding_box||{},mesh=details.mesh||{},states=details.states||{},trajectory=details.trajectory||{};
+    const count=value=>Array.isArray(value)?value.length:value??0;
+    const table=document.createElement('table');
+    table.className='native-table';
+    const rows=[
+        ['场景图节点 ID',details.node_id],['语义 ID',details.semantic_label],['节点类型',details.native_type],['层 / 分区',[details.layer,details.partition]],
+        ['位置 · 地图 XYZ',vector(details.position)],['三维框类型',box.type],['框中心 XYZ',vector(box.center)],['框尺寸 XYZ',vector(box.dimensions)],
+        ['框方向',box.orientation],['物体方向',details.orientation],
+        ['局部网格',(mesh.vertices??0).toLocaleString()+' 顶点记录 · '+(mesh.faces??0).toLocaleString()+' 三角面'],
+        ['网格顶点颜色',mesh.colored],['网格坐标系',mesh.coordinate_frame],
+        ['原生首末观测时间 · 纳秒',[details.first_observed_ns,details.last_observed_ns]],['最后更新时间 · 纳秒',details.last_update_time_ns],
+        ['轨迹位置记录数',count(trajectory.positions)],['轨迹时间记录数',count(trajectory.timestamps)],
+        ['动态点记录数',count(trajectory.dynamic_points)],
+        ['活动 / 预测 / 注册',[states.is_active,states.is_predicted,states.registered]],['语义特征维度',details.semantic_feature_shape],
+        ['节点元数据字段',details.metadata_keys],['来源',details.source]
+    ];
+    for(const [key,value] of rows){
+        const row=document.createElement('tr');
+        addCell(row,'th',key,'row');
+        addCell(row,'td',value);
+        table.append(row);
+    }
+    $('native-summary').replaceChildren(table);
+    const observations=details.observations||[];
+    $('observation-list-title').textContent='观测帧和时间戳（'+observations.length+'）';
+    const holder=$('observations-list');
+    holder.replaceChildren();
+    if(observations.length){
+        const observationTable=document.createElement('table');
+        const head=document.createElement('thead'), header=document.createElement('tr');
+        for(const label of ['导出帧号','原生帧号','采集时间戳（秒）'])addCell(header,'th',label,'col');
+        head.append(header);
+        const body=document.createElement('tbody');
+        for(const observation of observations){
+            const row=document.createElement('tr');
+            for(const value of [observation.frame,observation.native_frame_id,observation.timestamp])addCell(row,'td',value);
+            body.append(row);
+        }
+        observationTable.append(head,body);
+        holder.append(observationTable);
+    }else holder.textContent='该节点没有逐帧观测历史。';
+    $('observations-toggle').open=false;
+    $('observations-toggle').classList.remove('hidden');
+}
+async function loadNative(o,generation){
+    $('native-details').classList.toggle('hidden',!o.native_details_url);
+    $('native-summary').textContent='正在读取这个节点…';
+    $('observations-toggle').classList.add('hidden');
+    const raw=$('native-node-link');
+    raw.classList.toggle('hidden',!o.native_node_url);
+    if(o.native_node_url)raw.href=o.native_node_url;
+    if(!o.native_details_url)return;
+    try{
+        const data=await readDetailJSON(o.native_details_url);
+        if(generation===photoRevision)renderNative(data.details);
+    }catch(error){
+        if(generation===photoRevision)$('native-summary').textContent='原生详情读取失败：'+error.message;
+    }
+}
+function clearPhoto(){
+    $('source-image').removeAttribute('src');
+    for(const id of ['crop-context','focus-preview','evidence-note'])$(id).classList.add('hidden');
+    $('evidence-note').textContent='';
+}
+function evidenceBox(box, width, height){
+    if(!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite)||width<=0||height<=0)return null;
+    const [x0,y0,x1,y1]=box.map((n,i)=>Math.max(0,Math.min(n,i%2?height:width)));
+    return x1>x0&&y1>y0?[x0,y0,x1,y1]:null;
+}
+function showPhotoMark(image, box, width, height, thumbnailKind){
+    const [x0,y0,x1,y1]=box;
+    const mark=$('crop-context');
+    mark.style.cssText='left:'+100*x0/width+'%;top:'+100*y0/height+'%;width:'+100*(x1-x0)/width+'%;height:'+100*(y1-y0)/height+'%';
+    mark.classList.remove('hidden');
+    const scaleX=image.naturalWidth/width, scaleY=image.naturalHeight/height;
+    const l=x0*scaleX, t=y0*scaleY, r=x1*scaleX, b=y1*scaleY;
+    const padX=Math.max(6,(r-l)*.26), padY=Math.max(6,(b-t)*.26);
+    const left=Math.max(0,l-padX), top=Math.max(0,t-padY);
+    const cropW=Math.min(image.naturalWidth,r+padX)-left;
+    const cropH=Math.min(image.naturalHeight,b+padY)-top;
+    const zoom=Math.min(8,700/cropW,520/cropH);
+    const canvas=$('focus-image'), paint=canvas.getContext('2d');
+    if(!paint)return;
+    canvas.width=Math.max(1,Math.round(cropW*zoom));
+    canvas.height=Math.max(1,Math.round(cropH*zoom));
+    paint.drawImage(image,left,top,cropW,cropH,0,0,canvas.width,canvas.height);
+    paint.strokeStyle='#2b1b10';
+    paint.lineWidth=5;
+    const outline=[(l-left)*canvas.width/cropW,(t-top)*canvas.height/cropH,(r-l)*canvas.width/cropW,(b-t)*canvas.height/cropH];
+    paint.strokeRect(...outline);
+    paint.strokeStyle='#ff791e';
+    paint.lineWidth=3;
+    paint.strokeRect(...outline);
+    $('focus-preview-caption').textContent=thumbnailKind==='verified_target_crop'?'目标局部放大':'原图标记区域放大';
+    $('focus-preview').classList.remove('hidden');
+}
+async function loadPhoto(o,generation){
+    clearPhoto();
+    const note=o.focus_note_zh||o.evidence_note_zh;
+    if(note){
+        $('evidence-note').textContent=note;
+        $('evidence-note').classList.remove('hidden');
+    }
+    $('source-caption').textContent=o.frame_url?'读取原始画面…':'这个节点没有保存可在此处展示的原图样本。';
+    if(!o.frame_url)return;
+    try{
+        const frame=await readDetailJSON(o.frame_url);
+        if(generation!==photoRevision)return;
+        const image=$('source-image');
+        image.src=frame.image;
+        await image.decode();
+        if(generation!==photoRevision)return;
+        const width=Number(frame.width)||image.naturalWidth, height=Number(frame.height)||image.naturalHeight;
+        const box=o.thumbnail_kind==='frame_context'?null:evidenceBox(o.box,width,height);
+        if(box)showPhotoMark(image,box,width,height,o.thumbnail_kind);
+        const cue=o.thumbnail_kind==='mesh_projection_crop'?'橙框标出三维网格投到原图上的范围，实物类别需结合画面核对。':
+            o.thumbnail_kind==='verified_target_crop'?'橙框标出原图中已核对的目标位置。':
+            '橙框标出带背景的证据裁剪范围。';
+        $('source-caption').textContent='原图第 '+frame.frame+' 帧（从 0 起）。'+
+            (box?cue:o.thumbnail_kind==='frame_context'?'整帧用于了解周围环境，目标位置待核对。':'展示节点记录中的一张观测原图。');
+    }catch(error){
+        if(generation===photoRevision)$('source-caption').textContent='原图读取失败：'+error.message;
+    }
+}
+function showObjectBox(o){
+    const segments=o.box_segments||[];
+    P.restyle(plot,{x:[xyz(segments,0)],y:[xyz(segments,1)],z:[xyz(segments,2)],visible:segments.length>0},[6]);
+}
+async function selectObject(id){
+    const o=objects.get(String(id));
+    if(!o)return;
+    currentObject=o;
+    currentRegion=o.region;
+    const generation=++photoRevision;
+    $('detail-title').textContent=o.safety?'安全对象详情':'对象片段 '+o.id;
+    $('intro').classList.add('hidden');
+    $('selection').classList.remove('hidden');
+    $('region-detail').classList.add('hidden');
+    $('object-name').textContent=o.safety?[o.safety.name_zh,o.safety.name_en].filter(Boolean).join(' / '):'';
+    $('object-category').textContent=o.safety?.category_zh||'';
+    $('description-zh').textContent=o.safety?.description_zh||'';
+    $('description').textContent=o.description||'无原始描述';
+    for(const id of ['description-zh-label','description-en-label'])$(id).classList.toggle('hidden',!o.safety);
+    $('review-note').textContent=o.safety?.review_note_zh||'';
+    $('review-note').classList.toggle('hidden',!o.safety?.review_note_zh);
+    const history=$('entity-history');
+    history.replaceChildren();
+    if(o.entity_id){
+        const a=document.createElement('a');
+        a.href='实体记忆与跨期历史.html#'+o.entity_id;
+        a.target='_blank';
+        a.rel='noopener';
+        a.textContent='查看持久化实体历史 '+o.entity_id+'（'+(o.entity_status==='cross_session_candidate'?'跨期候选，身份待核对':'单期候选')+'）';
+        history.append(a);
+    }
+    $('observation').textContent='保存观测 '+o.observations+' 次 · '+date(o.first)+' ～ '+date(o.last)+'（北京时间）';
+    showObjectBox(o);
+    focus();
+    if(mode==='objects')search();
+    await Promise.all([loadPhoto(o,generation),loadNative(o,generation)]);
+}
+function clicked(ev){const p=ev.points[0];if(p.curveNumber===2){selectMode('objects');selectObject(p.customdata)}else if(p.curveNumber===3||p.curveNumber===4){if(!p.customdata)return;selectMode('regions');$('region-select').value=p.customdata;selectRegion(p.customdata)}}
+$('overview').onclick=()=>overview();$('top').onclick=show2D;$('three').onclick=ensure3D;$('focus').onclick=focus;$('clear').onclick=()=>{currentObject=null;currentRegion='';photoRevision++;P.restyle(plot,{visible:false},[5,6]);$('selection').classList.add('hidden');$('intro').classList.remove('hidden');overview()};$('debug').href='全期地图-'+MAP.meta.session_id+'-旧调试显示.html';const q=MAP.meta.quality;$('quality-table').innerHTML=[['输入帧数',q.frames],['可用深度像素中位数',(q.sampled_depth_valid_fraction_median*100).toFixed(1)+'%（0.25～8m筛查范围）'],['相邻深度投影差',(q.adjacent_projection_median_m*100).toFixed(2)+' cm'],['约半秒投影差',(q.half_second_projection_median_m*100).toFixed(2)+' cm'],['整段最大瞬时速度',q.speed_max_mps.toFixed(2)+' m/s'],['独立测量精度验收','尚未通过']].map(([k,v])=>'<tr><td>'+k+'</td><td>'+v+'</td></tr>').join('');$('view-note').textContent='原网格 '+MAP.meta.original_vertices.toLocaleString()+'顶点／'+MAP.meta.original_faces.toLocaleString()+'面；展示简化至 '+MAP.meta.display_vertices.toLocaleString()+'顶点／'+MAP.meta.display_faces.toLocaleString()+'面。地图仍有缺失和漂移可能。';
+const canvas=$('flat');
+const viewport={left:25,right:875,top:20,bottom:640,x:450,y:330};
+const meshVertices=MAP.mesh.v;
+const meshBounds=meshVertices.reduce(([xmin,xmax,ymin,ymax],[x,y])=>
+    [Math.min(xmin,x),Math.max(xmax,x),Math.min(ymin,y),Math.max(ymax,y)],[Infinity,-Infinity,Infinity,-Infinity]);
+function fitView([xmin,xmax,ymin,ymax]){
+    return {x:(xmin+xmax)/2,y:(ymin+ymax)/2,scale:Math.min(820/Math.max(1,xmax-xmin),590/Math.max(1,ymax-ymin))};
+}
+const fullView=fitView(meshBounds);
+let flatView={...fullView};
+const projection2D=([x,y])=>[viewport.x+(x-flatView.x)*flatView.scale,viewport.y-(y-flatView.y)*flatView.scale];
+const projectedX=new Float64Array(meshVertices.length),projectedY=new Float64Array(meshVertices.length);
+const faceColors=MAP.mesh.f.map(face=>'rgb('+[0,1,2].map(k=>Math.round(
+    (MAP.mesh.rgb[face[0]][k]+MAP.mesh.rgb[face[1]][k]+MAP.mesh.rgb[face[2]][k])/3)).join(',')+')');
+let framePending=false;
+function scheduleFlat(){
+    if(framePending)return;
+    framePending=true;
+    requestAnimationFrame(()=>{
+        framePending=false;
+        drawFlat();
+    });
+}
+function drawFlat(){
+    if(use3D)return;
+    const c=canvas.getContext('2d');
+    c.fillStyle='#f1f5f0';
+    c.fillRect(0,0,900,680);
+    c.save();
+    c.beginPath();
+    c.rect(viewport.left,viewport.top,viewport.right-viewport.left,viewport.bottom-viewport.top);
+    c.clip();
+    if($('layer-mesh').checked){
+        const {x,y,scale}=flatView;
+        for(let i=0;i<meshVertices.length;i++){
+            projectedX[i]=viewport.x+(meshVertices[i][0]-x)*scale;
+            projectedY[i]=viewport.y-(meshVertices[i][1]-y)*scale;
+        }
+        c.globalAlpha=mode==='regions'?.38:1;
+        for(let i=0;i<MAP.mesh.f.length;i++){
+            const [a,b,d]=MAP.mesh.f[i];
+            const ax=projectedX[a],bx=projectedX[b],dx=projectedX[d];
+            const ay=projectedY[a],by=projectedY[b],dy=projectedY[d];
+            if(Math.max(ax,bx,dx)<viewport.left||Math.min(ax,bx,dx)>viewport.right||
+                Math.max(ay,by,dy)<viewport.top||Math.min(ay,by,dy)>viewport.bottom)continue;
+            c.fillStyle=faceColors[i];
+            c.beginPath();
+            c.moveTo(ax,ay);
+            c.lineTo(bx,by);
+            c.lineTo(dx,dy);
+            c.closePath();
+            c.fill();
+        }
+        c.globalAlpha=1;
+    }
+    if($('layer-camera').checked){
+        c.strokeStyle='#d14c55';
+        c.lineWidth=2;
+        c.beginPath();
+        MAP.camera.forEach((p,i)=>i?c.lineTo(...projection2D(p)):c.moveTo(...projection2D(p)));
+        c.stroke();
+    }
+    function dot(point,radius,fill){
+        c.fillStyle=fill;
+        c.beginPath();
+        c.arc(...point,radius,0,2*Math.PI);
+        c.fill();
+    }
+    if($('layer-places').checked){
+        MAP.places.xyz.forEach((p,i)=>{
+            const rid=MAP.places.region[i];
+            c.globalAlpha=mode==='regions'&&currentRegion&&rid!==currentRegion ? .26 : 1;
+            dot(projection2D(p),rid===currentRegion&&mode==='regions'?3:1.8,regionMap.get(rid)?.color||'#9aa6ac');
+        });
+        c.globalAlpha=1;
+    }
+    if($('layer-objects').checked){
+        for(const o of MAP.objects)dot(projection2D(o.position),o===currentObject?5:3.1,'#d58a27');
+    }
+    if($('layer-regions').checked){
+        for(const r of MAP.regions){
+            const point=projection2D(regionAnchor(r));
+            dot(point,currentRegion===r.id?7:5,regionMap.get(r.id).color);
+            c.font='15px sans-serif';
+            c.fillStyle='#193b43';
+            c.fillText(regionName(r),point[0]+8,point[1]-8);
+        }
+    }
+    if(currentObject?.box_segments){
+        c.strokeStyle='#f06732';
+        c.lineWidth=3;
+        for(let i=0;i<currentObject.box_segments.length;i+=3){
+            c.beginPath();
+            c.moveTo(...projection2D(currentObject.box_segments[i]));
+            c.lineTo(...projection2D(currentObject.box_segments[i+1]));
+            c.stroke();
+        }
+    }
+    c.restore();
+    const scaleLength=[100,50,20,10,5,2,1,.5,.2,.1].find(m=>m*flatView.scale<=170)||.05;
+    c.strokeStyle='#294d57';
+    c.lineWidth=3;
+    c.beginPath();
+    c.moveTo(40,653);
+    c.lineTo(40+scaleLength*flatView.scale,653);
+    c.stroke();
+    c.font='15px sans-serif';
+    c.fillStyle='#294d57';
+    c.fillText(scaleLength+' 米',45,675);
+}
+function canvasPoint(event){
+    const r=canvas.getBoundingClientRect();
+    return [(event.clientX-r.left)*900/r.width,(event.clientY-r.top)*680/r.height];
+}
+function zoomFlat([x,y],factor){
+    const old=flatView.scale;
+    const scale=Math.max(fullView.scale*.2,Math.min(fullView.scale*160,old*factor));
+    const worldDelta=1/old-1/scale;
+    flatView={x:flatView.x+(x-viewport.x)*worldDelta,y:flatView.y-(y-viewport.y)*worldDelta,scale};
+    scheduleFlat();
+}
+let pan=null;
+let suppressClick=false;
+canvas.onpointerdown=event=>{
+    if(event.button!==0||pan)return;
+    suppressClick=false;
+    pan={id:event.pointerId,start:canvasPoint(event),view:{...flatView}};
+    canvas.setPointerCapture(event.pointerId);
+};
+canvas.onpointermove=event=>{
+    if(!pan||event.pointerId!==pan.id)return;
+    const point=canvasPoint(event),dx=point[0]-pan.start[0],dy=point[1]-pan.start[1];
+    if(!suppressClick&&Math.hypot(dx,dy)<5)return;
+    suppressClick=true;
+    canvas.classList.add('panning');
+    flatView={x:pan.view.x-dx/pan.view.scale,y:pan.view.y+dy/pan.view.scale,scale:pan.view.scale};
+    scheduleFlat();
+};
+function stopPan(event){
+    if(pan?.id!==event.pointerId)return;
+    pan=null;
+    canvas.classList.remove('panning');
+}
+canvas.onpointerup=stopPan;
+canvas.onpointercancel=stopPan;
+canvas.onlostpointercapture=stopPan;
+canvas.onwheel=event=>{
+    event.preventDefault();
+    const delta=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?canvas.clientHeight:1);
+    zoomFlat(canvasPoint(event),Math.exp(Math.max(-.65,Math.min(.65,-delta/450))));
+};
+canvas.onkeydown=event=>{
+    const horizontal={ArrowLeft:-1,ArrowRight:1}[event.key];
+    const vertical={ArrowDown:-1,ArrowUp:1}[event.key];
+    if(horizontal||vertical){
+        flatView.x+=(horizontal||0)*60/flatView.scale;
+        flatView.y+=(vertical||0)*60/flatView.scale;
+        scheduleFlat();
+    }else if(event.key==='+'||event.key==='='){
+        zoomFlat([viewport.x,viewport.y],1.24);
+    }else if(event.key==='-'){
+        zoomFlat([viewport.x,viewport.y],1/1.24);
+    }else return;
+    event.preventDefault();
+};
+function nearest(items,point,position,radius){
+    let best=null;
+    for(const item of items){
+        const projected=projection2D(position(item));
+        const distance=Math.hypot(point[0]-projected[0],point[1]-projected[1]);
+        if(distance<radius){
+            best=item;
+            radius=distance;
+        }
+    }
+    return best;
+}
+canvas.onclick=event=>{
+    if(suppressClick)return;
+    const point=canvasPoint(event);
+    if(point[0]<viewport.left||point[0]>viewport.right||point[1]<viewport.top||point[1]>viewport.bottom)return;
+    const r=$('layer-regions').checked?nearest(MAP.regions,point,regionAnchor,20):null;
+    const o=$('layer-objects').checked?nearest(MAP.objects,point,o=>o.position,14):null;
+    if(o&&(!r||mode==='objects')){
+        if(mode!=='objects')selectMode('objects');
+        selectObject(o.id);
+    }else if(r){
+        if(mode!=='regions')selectMode('regions');
+        $('region-select').value=r.id;
+        selectRegion(r.id);
+    }
+};
+$('flat-note').textContent='二维俯视沿地图 Z 轴投影。三维视图可查看高度和立面。';
+$('view-help').textContent='拖动平移，滚轮以指针位置缩放。选中地图后，方向键也能平移。';
+selectMode(location.hash.startsWith('#object=')?'objects':['regions','objects','quality'].includes(location.hash.slice(1))?location.hash.slice(1):'environment');if(location.hash.startsWith('#object=')){
+    const id=decodeURIComponent(location.hash.slice(8));
+    if(objects.has(id))selectObject(id);
+    else if(safetyOnly)$('found').textContent='该节点未列入本页的安全相关候选。本页载入 '+MAP.objects.length+' 个候选。';
+}
+</script></body></html>

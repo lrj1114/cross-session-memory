@@ -1,0 +1,51 @@
+{
+  "date": "2026-11-20",
+  "scope": "Local preprocessing code consolidated; external SDK, DROID and weights remain dependencies.",
+  "files": [
+    {
+      "source": "new-system/input-tools/inspect_recording.py",
+      "target": "inspect_recording.py",
+      "source_sha256": "98c670ae4679b3bfdf9a5a663d3234fb32a750cd4d7ce0821231db132709e7a5"
+    },
+    {
+      "source": "new-system/input-tools/audit_streams.py",
+      "target": "audit_streams.py",
+      "source_sha256": "c216006360dcff9675d14a6947b174247df77573d7e5933611a8b6896dcc44a3"
+    },
+    {
+      "source": "new-system/input-tools/prepare_rgbd.py",
+      "target": "export_rgbd.py",
+      "source_sha256": "29c9c9a8a16ef5194d0d6e3307ea13fd42513bb754ec740e93bee618b78973a3"
+    },
+    {
+      "source": "daaam-tools/run_droid_dataset.py",
+      "target": "estimate_poses.py",
+      "source_sha256": "5c75c8eba097f60cb816adc784a32b76c9ff6971a28012940b368c1b3619c173"
+    },
+    {
+      "source": "daaam-tools/orient_visual_world.py",
+      "target": "orient_world.py",
+      "source_sha256": "a192b2d357af67b6bd5b4ebc6a08ec6351f4061455f5963116aad76de9065152"
+    },
+    {
+      "source": "daaam-tools/evaluate_batch_pose_candidates.py",
+      "target": "compare_poses.py",
+      "source_sha256": "61541f95cfcae9e52d323733fe51fc385a77fc2ae66916a0d9b145c26381e55c"
+    },
+    {
+      "source": "daaam-tools/prepare_rgbd_motion_evidence.py",
+      "target": "motion_evidence.py",
+      "source_sha256": "23f54f11e9b3ff4606fea04326d5ceddb2e0ae42446576ad8204a707cd9a8b65"
+    },
+    {
+      "source": "daaam-tools/export_realsense_rgbd.py",
+      "target": "legacy/export_rgbd.py",
+      "source_sha256": "fe720fe1b32a45f46f0519a39b29d1e59e93ee5ef3b988290e471b389acdcb09"
+    },
+    {
+      "source": "daaam-tools/correct_visual_height.py:fit",
+      "target": "floor_plane.py",
+      "source_sha256": "ccd57321ec602f24c1f03733ca56ad3fe58deee98aa7d4fc0ad9e86f91963635"
+    }
+  ]
+}

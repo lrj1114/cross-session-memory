@@ -1,0 +1,56 @@
+[
+  {
+    "name": "BetaMem",
+    "arxiv": "2610.26554v1",
+    "url": "https://arxiv.org/pdf/2610.26554v1",
+    "path": "/home/jialianzheng/park-memory/docs/reference/papers/BetaMem-2610.26554v1.pdf",
+    "bytes": 9464307,
+    "sha256": "7a103daf8d74c2427e7ff7f92331db09b6d38f5a6298847c53485419aecb44f1",
+    "downloaded": true
+  },
+  {
+    "name": "GESTO",
+    "arxiv": "2608.10886v1",
+    "url": "https://arxiv.org/pdf/2608.10886v1",
+    "path": "/home/jialianzheng/park-memory/docs/reference/papers/GESTO-2608.10886v1.pdf",
+    "bytes": 8752332,
+    "sha256": "8f01c76779e89adeede8840bebead5fb8ba7a2a921b481674c99297d07a5d073",
+    "downloaded": true
+  },
+  {
+    "name": "Worth-Remembering",
+    "arxiv": "2606.03787v3",
+    "url": "https://arxiv.org/pdf/2606.03787v3",
+    "path": "/home/jialianzheng/park-memory/docs/reference/papers/Worth-Remembering-2606.03787v3.pdf",
+    "bytes": 2916960,
+    "sha256": "24fd10ecb95a7f3e9736f3b825da9e6def5cbd1aa6eeb7ae19299d0f5d3ab5cc",
+    "downloaded": true
+  },
+  {
+    "name": "DAAAM",
+    "arxiv": "2512.00565v1",
+    "url": "https://arxiv.org/pdf/2512.00565v1",
+    "path": "/home/jialianzheng/park-memory/docs/reference/papers/DAAAM-2512.00565v1.pdf",
+    "bytes": 4800244,
+    "sha256": "4f9098d45f99d47e2e0001151ce3ef67a05e57230e581e6651beda0415d1089a",
+    "downloaded": true
+  },
+  {
+    "name": "SceneLM",
+    "arxiv": "2609.21400v1",
+    "url": "https://arxiv.org/pdf/2609.21400v1",
+    "path": "/home/jialianzheng/park-memory/docs/reference/papers/SceneLM-2609.21400v1.pdf",
+    "bytes": 31150223,
+    "sha256": "7c83e17ab78120f08d24981319533c016de1f482097f983f83a8efda881e72d2",
+    "downloaded": true
+  },
+  {
+    "name": "LT-Mem",
+    "arxiv": "2608.19059",
+    "url": "https://arxiv.org/pdf/2608.19059",
+    "path": "/home/jialianzheng/park-memory/docs/reference/papers/LT-Mem-2608.19059.pdf",
+    "bytes": 2934987,
+    "sha256": "db95c398d1424b14729118a3277e3a27a9141db57f6a416c3493cb72f2de6a18",
+    "downloaded": true
+  }
+]

@@ -1,0 +1,74 @@
+<body>
+<header class="memory-header remap-header">
+  <div>
+    <h1 id="remap-title">园区 4D 记忆巡检 · 快速重建试验</h1>
+    <small id="remap-subtitle">抽帧与半分辨率融合结果</small>
+  </div>
+  <nav aria-label="地图版本">
+    <a id="remap-version-link" href="/fast-remap?geometry=weighted">全分辨率重建</a>
+    <a id="remap-history-link" href="/">返回巡检、审定证据与问答</a>
+  </nav>
+</header>
+<section class="session-bar" aria-label="重建期次">
+  <div class="session-controls">
+    <label for="remap-period">重建期次</label>
+    <select id="remap-period" disabled></select>
+  </div>
+  <span id="remap-status" role="status" class="muted">正在读取重建结果…</span>
+</section>
+<div class="remap-layout">
+  <main class="panel map-panel">
+    <div class="map-tools">
+      <h2>重建地图</h2>
+      <div class="toolbar">
+        <button id="map-top" class="active" aria-pressed="true" type="button" disabled>二维俯视</button>
+        <button id="map-3d" aria-pressed="false" type="button" disabled>三维彩色表面</button>
+        <button id="map-fit" type="button" disabled>全景</button>
+        <button id="map-focus" type="button" hidden>聚焦选择</button>
+      </div>
+    </div>
+    <div id="flat-tools" class="rot-bar">
+      <span>二维旋转</span>
+      <button id="rot-ccw" type="button" aria-label="逆时针旋转 15 度" disabled>↺ 15°</button>
+      <button id="rot-cw" type="button" aria-label="顺时针旋转 15 度" disabled>↻ 15°</button>
+      <button id="rot-reset" type="button" disabled>复位</button>
+    </div>
+    <div class="map-layers">
+      <label><input type="checkbox" id="layer-mesh" checked disabled> 重建网格</label>
+      <label><input type="checkbox" id="layer-route" checked disabled> 本期融合轨迹</label>
+      <label><input type="checkbox" id="layer-catalog" disabled> 新语义候选（待复核）</label>
+      <input type="checkbox" id="layer-answer" hidden>
+    </div>
+    <div id="map-viewport" hidden>
+      <canvas id="flat" width="900" height="680" tabindex="0" aria-label="重建地图俯视图，可拖动、缩放"></canvas>
+      <div id="plot" class="hidden" aria-label="彩色三维重建地图"></div>
+    </div>
+    <div class="map-footer">
+      <span id="map-note" class="muted"></span>
+      <span id="map-scale" class="muted"></span>
+    </div>
+  </main>
+  <aside class="panel remap-details" aria-labelledby="remap-details-title" hidden>
+    <h2 id="remap-details-title">重建记录</h2>
+    <dl id="remap-geometry" class="remap-fields"></dl>
+    <p id="remap-download-panel" hidden><a id="remap-download" download>下载完整彩色网格（PLY）</a></p>
+    <section id="remap-depth-panel" hidden>
+      <h3>静态深度核验</h3>
+      <p id="remap-depth-sample" class="muted"></p>
+      <dl id="remap-depth" class="remap-fields"></dl>
+    </section>
+    <section id="remap-semantic-panel" hidden>
+      <h3>语义候选</h3>
+      <p id="remap-method" class="muted"></p>
+      <dl id="remap-semantic" class="remap-fields"></dl>
+    </section>
+    <section id="remap-candidate-panel" hidden aria-live="polite">
+      <h3 id="remap-candidate-title"></h3>
+      <dl id="remap-candidate" class="remap-fields"></dl>
+    </section>
+  </aside>
+</div>
+<script defer src="/map.js"></script>
+<script defer src="/fast-remap/remap.js"></script>
+</body>
+</html>

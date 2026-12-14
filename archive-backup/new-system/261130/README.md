@@ -1,0 +1,1 @@
+../../../docs/history/261130-full-resolution/README.md

@@ -16,3 +16,13 @@ output/
 /daaam-runtime
 /new-system/261202-gaijin/261208-cross-session-memory/video-comparison/media/
 /new-system/261202-gaijin/261208-cross-session-memory/video-comparison/recordings.json
+/archive-backup/new-system/261202-gaijin/261208-cross-session-memory/video-comparison/media/
+/archive-backup/new-system/261202-gaijin/261208-cross-session-memory/video-comparison/recordings.json
+/archive-backup/new-system/261130/dataset-1280x720/
+/archive-backup/new-system/261130/motion-evidence-1280x720/
+/realtime/map_index/
+/realtime/models/
+/realtime/runs/
+/realtime/yolo_park_dataset/
+*.so
+.ruff_cache/

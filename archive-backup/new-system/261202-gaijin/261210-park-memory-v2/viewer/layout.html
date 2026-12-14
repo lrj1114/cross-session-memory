@@ -1,0 +1,143 @@
+<body>
+<header class="memory-header">
+  <div>
+    <h1>园区 4D 记忆 v2.0</h1>
+    <small>跨期巡检与证据问答</small>
+  </div>
+</header>
+<section class="session-bar" aria-label="巡检期次">
+  <div class="session-controls">
+    <label for="period">巡检期次</label>
+    <select id="period" disabled></select>
+    <button id="previous-period" type="button" disabled>上一期</button>
+    <button id="next-period" type="button" disabled>下一期</button>
+    <button id="play" type="button" disabled>播放</button>
+    <button id="open-recording-audit" type="button" aria-haspopup="dialog">录制验收</button>
+  </div>
+  <div class="session-meta">
+    <input id="period-slider" type="range" min="0" value="0" max="0" disabled aria-label="选择巡检期次">
+    <span id="session-note" role="status" class="muted">正在读取主账本…</span>
+  </div>
+</section>
+<div class="memory-layout">
+  <aside class="panel list-panel">
+    <div class="view-switch" role="group" aria-label="列表类型">
+      <button id="entity-tab" class="active" aria-pressed="true" type="button">实体</button>
+      <button id="event-tab" aria-pressed="false" type="button">事件</button>
+    </div>
+    <div id="entity-filters" class="memory-filters">
+      <input id="entity-search" type="search" placeholder="搜索类别、描述或 ID" aria-label="搜索实体">
+      <label for="status-filter">状态
+        <select id="status-filter">
+          <option value="all">全部</option>
+          <option value="live">在库</option>
+          <option value="replaced">换新</option>
+          <option value="departed">离开</option>
+          <option value="archived">归档</option>
+        </select>
+      </label>
+      <label for="entity-kind">实体类型
+        <select id="entity-kind">
+          <option value="all">全部</option>
+          <option value="group">组</option>
+          <option value="object">物体</option>
+          <option id="person-option" value="person" hidden>人物</option>
+        </select>
+      </label>
+    </div>
+    <div id="event-filters" class="memory-filters hidden">
+      <input id="event-search" type="search" placeholder="搜索事件描述" aria-label="搜索事件">
+      <label for="event-filter">事件类型
+        <select id="event-filter">
+          <option value="all">全部</option>
+          <option value="object_change">跨期物体变化</option>
+          <option value="human_object_interaction">人物与物体交互</option>
+          <option value="human_activity">人物活动</option>
+          <option value="dynamic_object_motion">车辆运动</option>
+        </select>
+      </label>
+    </div>
+    <p id="catalog-count" class="muted" aria-live="polite"></p>
+    <div id="catalog" class="memory-catalog" aria-label="当前期次结果"></div>
+  </aside>
+  <main class="panel map-panel">
+    <div class="map-tools">
+      <h2 id="map-heading">园区地图</h2>
+      <div class="toolbar">
+        <button id="map-top" class="active" aria-pressed="true" type="button">二维俯视</button>
+        <button id="map-3d" aria-pressed="false" type="button">三维彩色表面</button>
+        <button id="map-fit" type="button">全景</button>
+        <button id="map-focus" type="button" disabled>聚焦选择</button>
+      </div>
+    </div>
+    <div id="flat-tools" class="rot-bar">
+      <span>二维旋转</span>
+      <button id="rot-ccw" type="button" aria-label="逆时针旋转 15 度">↺ 15°</button>
+      <button id="rot-cw" type="button" aria-label="顺时针旋转 15 度">↻ 15°</button>
+      <button id="rot-reset" type="button">复位</button>
+    </div>
+    <div class="map-layers">
+      <label><input type="checkbox" id="layer-mesh" checked> 网格</label>
+      <label><input type="checkbox" id="layer-route"> 巡检轨迹</label>
+      <label><input type="checkbox" id="layer-catalog" checked> 列表点位</label>
+      <label id="qa-layer-control" class="hidden"><input type="checkbox" id="layer-answer" checked> 问答点位</label>
+    </div>
+    <div id="map-viewport">
+      <canvas id="flat" tabindex="0" width="900" height="680" aria-label="园区地图俯视图，可拖动、缩放，点击点位查看详情"></canvas>
+      <div id="plot" class="hidden" aria-label="园区三维彩色地图"></div>
+    </div>
+    <div class="map-footer">
+      <span id="map-note" class="muted"></span>
+      <span id="map-scale" class="muted"></span>
+    </div>
+  </main>
+  <aside class="panel detail-panel" aria-label="问答与证据">
+    <div class="view-switch" role="group" aria-label="右栏视图">
+      <button id="qa-tab" class="active" aria-pressed="true" type="button">记忆问答</button>
+      <button id="detail-tab" aria-pressed="false" type="button">详情与证据</button>
+    </div>
+    <section id="qa-view" class="side-view" aria-label="记忆问答">
+      <form id="qa-form">
+        <label for="qa-question">查询已入库的地点、物体、人物或期次变化</label>
+        <textarea id="qa-question" rows="3" maxlength="500" required placeholder="例如：第 1 期和第 2 期有什么变化？"></textarea>
+        <div class="qa-controls">
+          <button id="qa-submit" type="submit" disabled>查询</button>
+          <span id="qa-scope" class="muted"></span>
+        </div>
+      </form>
+      <div id="qa-examples" class="qa-controls" aria-label="示例问题">
+        <button type="button" value="第 1 期和第 2 期有什么变化？">对比两期</button>
+        <button type="button" value="大巴有什么变化？">查看大巴变化</button>
+      </div>
+      <p id="qa-status" role="status" class="muted"></p>
+      <div id="qa-answer"></div>
+    </section>
+    <section id="detail-view" class="side-view hidden" aria-label="详情与证据">
+      <div id="memory-detail"><p class="muted">选择实体、事件或地图点位。</p></div>
+    </section>
+  </aside>
+</div>
+<dialog id="recording-audit" aria-labelledby="recording-audit-title">
+  <div class="recording-audit-header">
+    <h2 id="recording-audit-title">录制验收</h2>
+    <div class="toolbar">
+      <button id="refresh-recording-audit" type="button">刷新</button>
+      <form method="dialog"><button type="submit" autofocus>关闭</button></form>
+    </div>
+  </div>
+  <p id="recording-audit-status" role="status"></p>
+  <p class="muted recording-audit-note">激光列展示车体配准候选，激光与视觉优先显示已完成的全程报告。残差用于定位诊断，正式回放以主账本状态为准。</p>
+  <div id="recording-audit-scroll" tabindex="0" role="region" aria-label="逐期验收数据">
+    <table id="recording-audit-table">
+      <thead><tr>
+        <th scope="col">录制期次</th><th scope="col">传感器分组</th><th scope="col">准入路由</th>
+        <th scope="col">激光配准</th><th scope="col">视觉回放</th><th scope="col">正式账本</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</dialog>
+<script defer src="/map.js"></script>
+<script defer src="/viewer.js"></script>
+</body>
+</html>

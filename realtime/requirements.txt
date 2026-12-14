@@ -1,0 +1,12 @@
+numpy==1.26.4
+scipy==1.14.1
+opencv-python==4.11.0.86
+Pillow==11.3.0
+torch==2.9.0
+torchvision==0.24.0
+open-clip-torch==3.3.0
+ultralytics==8.4.191
+transformers==4.55.4
+PyYAML==6.0.3
+requests>=2.32,<3
+jsonschema>=4.25,<5

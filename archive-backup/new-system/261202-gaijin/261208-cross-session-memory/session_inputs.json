@@ -1,0 +1,63 @@
+{
+  "map_version": "map_v1",
+  "entrance_sign_sites": [
+    "new-system/261202-gaijin/261208-cross-session-memory/sign-review/site.json",
+    "new-system/261202-gaijin/261208-cross-session-memory/sign-review/entrance-left-site.json"
+  ],
+  "sessions": [
+    {
+      "session_id": "20260813_152548",
+      "seq_no": 1,
+      "dataset_path": "new-system/261130/dataset-1280x720",
+      "snapshot_db": "new-system/261202-gaijin/verification/phase1-gdino-sam2/memory.sqlite3",
+      "snapshot_dsg": "new-system/261202-gaijin/phase1-gdino-sam2-v2-9940/map/dsg.json",
+      "mesh_path": "new-system/261202-gaijin/phase1-gdino-sam2-v2-9940/map/hydra_output/backend/mesh.ply",
+      "humans_path": "new-system/261202-gaijin/phase1-gdino-sam2-v2-9940/map/humans-detected.jsonl",
+      "features_path": "new-system/261202-gaijin/phase1-gdino-sam2-v2-9940/live-features.json",
+      "viewer_evidence_path": "new-system/261202-gaijin/verification/web-gdino-sam2/map-evidence-gdino-sam2.json",
+      "desc_zh_cache": "new-system/261202-gaijin/verification/gdino-sam2-zh-cache.json",
+      "baseline_event_paths": [
+        "new-system/261202-gaijin/verification/phase1-gdino-sam2/rich-events.json",
+        "new-system/261202-gaijin/verification/phase1-gdino-sam2/vehicle-motion-events.json"
+      ],
+      "complete_patrol": true,
+      "expected_objects": 185,
+      "expected_events": 41,
+      "fixed_aliases_path": "new-system/261202-gaijin/261208-cross-session-memory/fixed-review/0813-aliases.json",
+      "rejected_background_entities": {
+        "entity:20260813_152548:dsg:5692549928996307075": {
+          "reason": "painted_parking_number",
+          "frames": [
+            3943,
+            3955,
+            3960,
+            3970,
+            8336,
+            8354,
+            8363,
+            8368
+          ],
+          "summary_zh": "两圈原图均显示车位编号 037 的白漆数字，原框主要圈住 0；未见实体盖板或排水格栅。"
+        }
+      }
+    },
+    {
+      "session_id": "20260827_151638",
+      "seq_no": 2,
+      "dataset_path": "daaam-runtime/multi-session-20261031/datasets/20260827_151638",
+      "snapshot_db": "new-system/261202-gaijin/verification/phase2-gdino-sam2/memory.sqlite3",
+      "snapshot_dsg": "new-system/261202-gaijin/phase2-gdino-sam2-5989/map/dsg.json",
+      "snapshot_mesh_path": "new-system/261202-gaijin/phase2-gdino-sam2-5989/map/hydra_output/backend/mesh.ply",
+      "humans_path": "new-system/261202-gaijin/phase2-gdino-sam2-5989/map/humans-detected.jsonl",
+      "legacy_episodes_path": "new-system/261202-gaijin/verification/phase2-gdino-sam2/episodes.ndjson",
+      "stage4_evidence_reviews_path": "new-system/261202-gaijin/261208-cross-session-memory/stage4/phase2-source-frame-reviews.json",
+      "features_path": "new-system/261202-gaijin/phase2-gdino-sam2-5989/live-features.json",
+      "desc_zh_cache": "new-system/261202-gaijin/verification/gdino-sam2-zh-cache.json",
+      "alignment_path": "new-system/261202-gaijin/verification/phase1-gdino-sam2/align-0827-to-0813.json",
+      "adjudications_path": "new-system/261202-gaijin/261208-cross-session-memory/adjudications-0813-0827.json",
+      "complete_patrol": true,
+      "expected_objects": 155,
+      "fixed_aliases_path": "new-system/261202-gaijin/261208-cross-session-memory/fixed-review/0827-aliases.json"
+    }
+  ]
+}

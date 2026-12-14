@@ -1,0 +1,161 @@
+<mxfile host="app.diagrams.net" modified="2026-12-08T07:00:00.000Z" agent="Antigravity" version="24.7.17" type="device">
+  <diagram id="park-4d-memory" name="园区4D记忆巡检流程">
+    <mxGraphModel dx="1520" dy="980" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="980" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Title -->
+        <mxCell id="title" value="园区 4D 记忆巡检技术流程图（08-13 一期建底图 + 08-27 二期增量更新 · 208 物体 / 64 事件）" style="text;html=1;align=center;verticalAlign=middle;resizable=0;points=[];autosize=1;strokeColor=none;fillColor=none;fontSize=20;fontStyle=1;fontColor=#183943;" vertex="1" parent="1">
+          <mxGeometry x="340" y="15" width="920" height="40" as="geometry"/>
+        </mxCell>
+
+        <!-- Lane 1: Phase 1 -->
+        <mxCell id="lane1" value="一、08-13 第一期：全量建底图与事件提取（48.7 min）" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;fillColor=#f0f9f8;strokeColor=#207d7e;fontStyle=1;fontSize=14;fontColor=#183943;startSize=36;" vertex="1" parent="1">
+          <mxGeometry x="30" y="70" width="1540" height="230" as="geometry"/>
+        </mxCell>
+        <mxCell id="p1_in" value="第1期 RGB-D 输入&#xa;9,940 帧 (1280×720)&#xa;米制深度 + 内参 + DROID 位姿&#xa;(约 2.2 圈 · 823.6 m)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#207d7e;fontSize=12;" vertex="1" parent="lane1">
+          <mxGeometry x="60" y="55" width="210" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="p1_seg" value="GroundingDINO-tiny + SAM2.1-B&#xa;• ≤8.5 m 深度预过滤&#xa;• 单次批量分割 + bool 掩码&#xa;• 人物掩码剥离 → humans-detected.jsonl" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e6f4f1;strokeColor=#207d7e;fontSize=12;" vertex="1" parent="lane1">
+          <mxGeometry x="320" y="48" width="250" height="124" as="geometry"/>
+        </mxCell>
+        <mxCell id="p1_hydra" value="DAAAM / Hydra 3D 融合&#xa;• 原彩色网格 (89.2万顶点/123万面)&#xa;• 2,760 小地点 + 9 自动区域&#xa;• 物体多帧融合进 DSG 场景图" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#207d7e;fontSize=12;" vertex="1" parent="lane1">
+          <mxGeometry x="625" y="48" width="240" height="124" as="geometry"/>
+        </mxCell>
+        <mxCell id="p1_vlm_obj" value="两级 VLM 复核 + 账本&#xa;• Qwen2.5-VL 复核消防柜/长椅&#xa;• Qwen3-4B 批量翻译中文描述&#xa;→ 208 静态物体 (70 不可移 / 138 可移)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;fontStyle=1;fontSize=12;" vertex="1" parent="lane1">
+          <mxGeometry x="920" y="25" width="275" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="p1_ev" value="第1期事件提取 (build_rich_events.py)&#xa;• 人物过滤+聚类 (≥8帧/≥1.5s) + 5.5m 物体关联&#xa;• Qwen2.5-VL 描述 + episodes 动态推车&#xa;→ 39 段 (29 交互 + 9 活动 + 1 动态)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#d97706;fontStyle=1;fontSize=12;" vertex="1" parent="lane1">
+          <mxGeometry x="920" y="130" width="275" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="p1_base" value="基准记忆产物&#xa;• 空间底图 (Mesh + 地点)&#xa;• SQLite 物体账本 (208 实体)&#xa;• 第1期事件 (39 段)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#dbeafe;strokeColor=#2563eb;fontStyle=1;fontSize=12;" vertex="1" parent="lane1">
+          <mxGeometry x="1265" y="45" width="220" height="130" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#207d7e;strokeWidth=2;" edge="1" parent="lane1" source="p1_in" target="p1_seg">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#207d7e;strokeWidth=2;" edge="1" parent="lane1" source="p1_seg" target="p1_hydra">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16a34a;strokeWidth=2;" edge="1" parent="lane1" source="p1_hydra" target="p1_vlm_obj">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d97706;strokeWidth=2;" edge="1" parent="lane1" source="p1_seg" target="p1_ev">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="445" y="200"/>
+              <mxPoint x="890" y="200"/>
+              <mxPoint x="890" y="175"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=2;" edge="1" parent="lane1" source="p1_vlm_obj" target="p1_base">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=2;" edge="1" parent="lane1" source="p1_ev" target="p1_base">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Lane 2: Phase 2 + Cross-Session -->
+        <mxCell id="lane2" value="二、08-27 第二期：位姿对齐 + 增量扫描与跨期对比（~2.7 min，不重跑 3D 建图）" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;fillColor=#fff7ed;strokeColor=#ea580c;fontStyle=1;fontSize=14;fontColor=#7c2d12;startSize=36;" vertex="1" parent="1">
+          <mxGeometry x="30" y="325" width="1540" height="310" as="geometry"/>
+        </mxCell>
+        <mxCell id="p2_in" value="第2期 RGB-D 输入&#xa;5,989 帧 (1280×720)&#xa;Fast-LIO 里程计 + 外参 + 地面校正&#xa;(约 1.1 圈 · 431.4 m)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#ea580c;fontSize=12;" vertex="1" parent="lane2">
+          <mxGeometry x="60" y="95" width="210" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="p2_align" value="SE(3) 刚体轨迹对齐&#xa;• 360° 粗搜 + 40 轮 ICP&#xa;• yaw = -100.82°&#xa;• 中位残差 0.81 m (内点 98.3%)&#xa;→ 统一至第1期地图坐标系" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffedd5;strokeColor=#ea580c;fontStyle=1;fontSize=12;" vertex="1" parent="lane2">
+          <mxGeometry x="320" y="90" width="240" height="120" as="geometry"/>
+        </mxCell>
+        <mxCell id="p2_cross" value="跨期已有物体核查 (~29 s)&#xa;build_cross_session_changes.py&#xa;• Track A (30单体)：GDINO真实重检 + 深度3D(≤2.2m)同位匹配&#xa;• Track B (10物体组)：头/中/尾多帧3D去重计数&#xa;• Qwen2.5-VL 视觉复核 + 人工双车配对(307028)&#xa;→ 3 段汽车更换事件" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe4e6;strokeColor=#e11d48;fontSize=12;" vertex="1" parent="lane2">
+          <mxGeometry x="630" y="22" width="440" height="122" as="geometry"/>
+        </mxCell>
+        <mxCell id="p2_inc" value="第2期 1 Hz 全路增量扫描 (~132 s)&#xa;build_phase2_incremental.py (599 抽样帧)&#xa;• Part A 新增物体：去边缘残框 + 深度防遮挡 + VLM 类别核对 + 8m去重 → 1 段新增大巴&#xa;• Part B 第2期人物/交互：聚类 + 5.5m 固定设施匹配 + VLM → 21 段 (5 交互 + 16 活动)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e8ff;strokeColor=#9333ea;fontSize=12;" vertex="1" parent="lane2">
+          <mxGeometry x="630" y="165" width="440" height="125" as="geometry"/>
+        </mxCell>
+        <mxCell id="p2_out" value="增量变化与二期事件&#xa;• 跨期物体变化：4 段 (3 换车 + 1 新增大巴)&#xa;• 第2期人物/交互：21 段&#xa;• 全自动零待补证 (observed)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#fce7f3;strokeColor=#db2777;fontStyle=1;fontSize=12;" vertex="1" parent="lane2">
+          <mxGeometry x="1225" y="85" width="260" height="130" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#ea580c;strokeWidth=2;" edge="1" parent="lane2" source="p2_in" target="p2_align">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#e11d48;strokeWidth=2;" edge="1" parent="lane2" source="p2_align" target="p2_cross">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#9333ea;strokeWidth=2;" edge="1" parent="lane2" source="p2_align" target="p2_inc">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e10" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#db2777;strokeWidth=2;" edge="1" parent="lane2" source="p2_cross" target="p2_out">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e11" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#db2777;strokeWidth=2;" edge="1" parent="lane2" source="p2_inc" target="p2_out">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Cross-lane dependency arrow: Phase 1 Base -> Phase 2 Cross/Inc -->
+        <mxCell id="e_cross_lane" value="提供第1期底图坐标、208物体与原图帧" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=2;dashed=1;fontSize=11;fontColor=#1e40af;" edge="1" parent="1" source="p1_base" target="p2_align">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1405" y="312"/>
+              <mxPoint x="470" y="312"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Lane 3: Unified 4D Viewer -->
+        <mxCell id="lane3" value="三、统一 4D 网页打包与交互审核（build_web_viewer_gdino_sam2.py · 15.39 MB）" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#334155;fontStyle=1;fontSize=14;fontColor=#0f172a;startSize=36;" vertex="1" parent="1">
+          <mxGeometry x="30" y="660" width="1540" height="290" as="geometry"/>
+        </mxCell>
+        <mxCell id="w_mesh" value="3D 底图轻量化优化&#xa;• 0.85m 体素聚类抽稀&#xa;• 58,801 → 13,293 顶点&#xa;• 149,014 → 30,318 三角面&#xa;• 切回2D释放 WebGL (Plotly.purge)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#475569;fontSize=12;" vertex="1" parent="lane3">
+          <mxGeometry x="60" y="45" width="260" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="w_obj" value="物体记忆模块 (208 实体)&#xa;• 前景+背景全部补齐 1280×720 原图&#xa;• 按 9 类分色 + 左侧图例&#xa;• 鼠标悬停右侧即时预览&#xa;• 点击高亮标靶 + 弹窗高清放大" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;fontSize=12;" vertex="1" parent="lane3">
+          <mxGeometry x="370" y="45" width="280" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="w_ev" value="事件记忆模块 (64 段 = 39 + 21 + 4)&#xa;• 玫红=跨期变化(4) · 橙=交互(34)&#xa;• 紫=活动(25) · 蓝=动态物体(1)&#xa;• 地图↔卡片双向联动 + 青虚线连关联物体&#xa;• 两期图片左右并排同时放大对比" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#d97706;fontSize=12;" vertex="1" parent="lane3">
+          <mxGeometry x="700" y="45" width="310" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="w_rev" value="人工纠偏与服务器直存&#xa;• /api/review-261202 (端口 8766)&#xa;• 实时写入 human-review.json&#xa;• 应用 review-corrections 修正&#xa;• 本地 localStorage v8 防旧标记回潮" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e0f2fe;strokeColor=#0284c7;fontSize=12;" vertex="1" parent="lane3">
+          <mxGeometry x="1060" y="45" width="250" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="w_page" value="最终统一页面&#xa;全期地图-20260813_152548-gdino-sam2版.html&#xa;http://localhost:8766/guide/..." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#183943;strokeColor=#0f172a;fontColor=#ffffff;fontStyle=1;fontSize=13;" vertex="1" parent="lane3">
+          <mxGeometry x="450" y="195" width="540" height="68" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e12" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#334155;strokeWidth=2;" edge="1" parent="lane3" source="w_mesh" target="w_page">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#16a34a;strokeWidth=2;" edge="1" parent="lane3" source="w_obj" target="w_page">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e14" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#d97706;strokeWidth=2;" edge="1" parent="lane3" source="w_ev" target="w_page">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e15" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#0284c7;strokeWidth=2;" edge="1" parent="lane3" source="w_rev" target="w_page">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Cross-lane arrows into Lane 3 -->
+        <mxCell id="e_p1_w" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563eb;strokeWidth=2;" edge="1" parent="1" source="p1_base" target="w_obj">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1500" y="180"/>
+              <mxPoint x="1500" y="645"/>
+              <mxPoint x="540" y="645"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_p2_w" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#db2777;strokeWidth=2;" edge="1" parent="1" source="p2_out" target="w_ev">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1385" y="648"/>
+              <mxPoint x="885" y="648"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

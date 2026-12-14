@@ -1,0 +1,53 @@
+{
+  "note": "Existing successful first-session mapping entry and its configuration; local path/default/input validation adaptations are documented in README. Does not copy third-party environment or model weights.",
+  "files": [
+    {
+      "source": "/home/jialianzheng/park-memory/daaam-tools/run_realsense_daaam.py",
+      "destination": "first-session/pipeline.py",
+      "sha256_at_copy": "0b53d20f3e464b154b0f71a207967c55e1484be10c92372a77c9e6b24f0064ce",
+      "current_sha256": "9301524e54a20ad144ace3d1f0659e58811c617f28826e3c3a142aeb283f325a"
+    },
+    {
+      "source": "/home/jialianzheng/park-memory/daaam-tools/semantic_request_accounting.py",
+      "destination": "first-session/semantic_request_accounting.py",
+      "sha256_at_copy": "7bc5945e387301ac9e3af82b31f9100689f93f8ce1412dfcebe87dc244251e64",
+      "current_sha256": "7bc5945e387301ac9e3af82b31f9100689f93f8ce1412dfcebe87dc244251e64"
+    },
+    {
+      "source": "/home/jialianzheng/park-memory/data/processed-recordings/20260813_152548/mapping-1/pipeline-single-gpu.yaml",
+      "destination": "first-session/config/pipeline.yaml",
+      "sha256_at_copy": "2cfdf23a41fbc8269aecc9bc1c7953ebd03b25444f6c8ced932729bbd0e2fbab",
+      "current_sha256": "2cfdf23a41fbc8269aecc9bc1c7953ebd03b25444f6c8ced932729bbd0e2fbab"
+    },
+    {
+      "source": "/home/jialianzheng/park-memory/data/processed-recordings/20260813_152548/mapping-1/hydra-motion-verified.yaml",
+      "destination": "first-session/config/hydra.yaml",
+      "sha256_at_copy": "ee223cc81298239a86dcd8a5e90070bd7b3cdfce30c5d4105712c72ac53ac81b",
+      "current_sha256": "ee223cc81298239a86dcd8a5e90070bd7b3cdfce30c5d4105712c72ac53ac81b"
+    },
+    {
+      "source": "/home/jialianzheng/park-memory/daaam-runtime/performance-completion-20261030/labels-8192.yaml",
+      "destination": "first-session/config/labels-8192.yaml",
+      "sha256_at_copy": "d46a7c49c758b4d951a2e285a87f97482450795279dc76e7a2641697a449adc6",
+      "current_sha256": "d46a7c49c758b4d951a2e285a87f97482450795279dc76e7a2641697a449adc6"
+    },
+    {
+      "source": "/home/jialianzheng/park-memory/daaam-runtime/performance-completion-20261030/labels-8192.csv",
+      "destination": "first-session/config/labels-8192.csv",
+      "sha256_at_copy": "d871c9b35d147b3e6eba1a3144cd5f824471d82fbdfe4767863651a7c50d72bd",
+      "current_sha256": "d871c9b35d147b3e6eba1a3144cd5f824471d82fbdfe4767863651a7c50d72bd"
+    },
+    {
+      "source": "/home/jialianzheng/park-memory/daaam-runtime/performance-completion-20261030/fastsam-half.yaml",
+      "destination": "first-session/config/fastsam-half.yaml",
+      "sha256_at_copy": "4c2f77020fb2e09f64df68d31215f38e3a3904f11e323640632b1d68bdef6823",
+      "current_sha256": "4c2f77020fb2e09f64df68d31215f38e3a3904f11e323640632b1d68bdef6823"
+    }
+  ],
+  "adaptations": [
+    "pipeline.py requires explicit dataset/config/max-frames rather than old defaults",
+    "Reject missing pose coverage before construction; report saved DROID source accurately",
+    "Report loop-closure configuration as unestablished when input manifest has no evidence",
+    "run_first_session.py selects input/environment, checks full pose/time/motion mask coverage, records actual validated current native plugin and generates output-specific config"
+  ]
+}
