@@ -1,0 +1,30 @@
+diff --git a/pose_graph_tools/include/pose_graph_tools/bow_queries.h b/pose_graph_tools/include/pose_graph_tools/bow_queries.h
+index 6166162f2d79ff50eec4524e8baf0cf1fc74e7b3..f7a628654fa9dfa0d68ab989afba3d8c978f02a6 100644
+--- a/pose_graph_tools/include/pose_graph_tools/bow_queries.h
++++ b/pose_graph_tools/include/pose_graph_tools/bow_queries.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <cstdint>
+ 
+ #include <memory>
+ #include <vector>
+diff --git a/pose_graph_tools/include/pose_graph_tools/bow_query.h b/pose_graph_tools/include/pose_graph_tools/bow_query.h
+index b36c027e8e87939442cd78224cb19985130b37aa..5be859888b1ba7efff78f12a9f83cde08e7e5022 100644
+--- a/pose_graph_tools/include/pose_graph_tools/bow_query.h
++++ b/pose_graph_tools/include/pose_graph_tools/bow_query.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <cstdint>
+ 
+ #include <memory>
+ 
+diff --git a/pose_graph_tools/include/pose_graph_tools/bow_vector.h b/pose_graph_tools/include/pose_graph_tools/bow_vector.h
+index 5ae566cc7acb29586fed98e420bf401b00dee474..99587ae40c730b57ba81b836e6373cfbcef91308 100644
+--- a/pose_graph_tools/include/pose_graph_tools/bow_vector.h
++++ b/pose_graph_tools/include/pose_graph_tools/bow_vector.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <cstdint>
+ 
+ #include <memory>
+ #include <vector>

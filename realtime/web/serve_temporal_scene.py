@@ -3,12 +3,14 @@ import argparse
 import json
 import mimetypes
 import re
+import sqlite3
 import threading
 import time
 from pathlib import Path
 from http.server import ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 from online_proxy import ForwardedRequestHandler, relay as online_relay
+from v4_review import DEFAULT_DB as V4_REVIEW_DB, ReviewStore, same_local_origin
 from web_paths import PROJECT, RUNTIME_ROOT, SCENE_ROOT as ROOT
 
 RECORDING_VIDEO_ROOT = PROJECT / 'new-system/261202-gaijin/261208-cross-session-memory/video-comparison'
@@ -43,10 +45,12 @@ def main():
  p=argparse.ArgumentParser(description=__doc__)
  p.add_argument('--port', type=int, default=8768)
  p.add_argument('--index-root', type=Path, help='Legacy search index')
- p.add_argument('--static', action='store_true', help='Serve published files without legacy search, review, or model services')
+ p.add_argument('--static', action='store_true', help='Serve published files and v4 annotations without legacy services')
  p.add_argument('--guide-root', type=Path, default=ROOT/'technical-guide', help='Directory of published guide assets')
+ p.add_argument('--v4-review-db', type=Path, default=V4_REVIEW_DB, help='Local SQLite database for v4 annotations')
  args=p.parse_args()
  guide_root=args.guide_root.expanduser().resolve()
+ v4_reviews=ReviewStore(args.v4_review_db)
  if not args.static:
   import requests
   from lifelong_memory_api import MEMORY as LIFELONG_MEMORY, lifelong_get
@@ -87,8 +91,40 @@ def main():
    tmp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf-8');tmp.replace(REVIEW_261202_PATH)
    return {'ok':True,'saved_count':len(items),'updated_at':now,'path':str(REVIEW_261202_PATH)}
  class Handler(ForwardedRequestHandler):
-  def send(self,data,kind='application/json',status=200):
-   raw=data.encode() if isinstance(data,str) else json.dumps(data,ensure_ascii=False).encode();self.send_response(status);self.send_header('Content-Type',kind+'; charset=utf-8');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw)
+  def send(self,data,kind='application/json',status=200,*,no_store=False):
+   raw=data.encode() if isinstance(data,str) else json.dumps(data,ensure_ascii=False).encode()
+   self.send_response(status)
+   self.send_header('Content-Type',kind+'; charset=utf-8')
+   self.send_header('Content-Length',str(len(raw)))
+   if no_store:self.send_header('Cache-Control','no-store')
+   self.end_headers()
+   self.wfile.write(raw)
+  def v4_review_request(self,*,write=False):
+   if not same_local_origin(self.headers.get('Host'),self.headers.get('Origin'),self.headers.get('Sec-Fetch-Site')):
+    return self.send({'error':'请通过本机页面访问标注'},status=403,no_store=True)
+   try:
+    if not write:
+     return self.send({'reviews':v4_reviews.list()},no_store=True)
+    if self.headers.get_content_type()!='application/json':
+     return self.send({'error':'标注请求需要 JSON'},status=415,no_store=True)
+    lengths=self.headers.get_all('Content-Length',[])
+    if self.headers.get('Transfer-Encoding') or len(lengths)!=1 or not re.fullmatch(r'[0-9]{1,6}',lengths[0]):
+     raise ValueError('标注请求正文大小无效')
+    length=int(lengths[0])
+    if not 0<length<=64000:
+     raise ValueError('标注请求正文大小无效')
+    body=self.rfile.read(length)
+    if len(body)!=length:
+     raise ValueError('标注请求正文不完整')
+    annotation=v4_reviews.save(json.loads(body.decode('utf-8')))
+    return self.send({'review':annotation},no_store=True)
+   except (TypeError,ValueError) as exc:
+    return self.send({'error':str(exc)},status=400,no_store=True)
+   except TimeoutError:
+    return self.send({'error':'标注请求正文未完整送达，请重试'},status=408,no_store=True)
+   except (OSError,sqlite3.Error) as exc:
+    self.log_error('v4 review storage: %s',exc)
+    return self.send({'error':'无法访问标注存储，请检查本机服务'},status=500,no_store=True)
   def file(self,path,kind):
    if not path.is_file():return self.send({'error':'not found'},status=404)
    size=path.stat().st_size;start,end=0,size-1;header=self.headers.get('Range');partial=False
@@ -114,6 +150,7 @@ def main():
   def do_GET(self):
    parsed = urlparse(self.path)
    path = parsed.path
+   if path=='/api/v4/reviews':return self.v4_review_request()
    if args.static and (path=='/online' or path.startswith(('/api/', '/online/'))):
     return self.send({'error':'legacy services are disabled in static mode'},status=503)
    if self.path.startswith('/online/') or self.path=='/online':return online_relay(self)
@@ -181,6 +218,7 @@ def main():
      return self.file(ROOT/'datasets'/name/'rgb'/f'{int(idx):06d}.png','image/png')
    return self.send({'error':'not found'},status=404)
   def do_POST(self):
+   if self.path=='/api/v4/reviews':return self.v4_review_request(write=True)
    if args.static:return self.send({'error':'legacy services are disabled in static mode'},status=503)
    if self.path.startswith('/online/') or self.path=='/online':return online_relay(self)
    if self.path=='/api/review-261202':

@@ -1,0 +1,37 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 597c43cd72c117d78ca7a3c544cc353d0c918405..67be2e47720bdb43fab85f5ee154cc606c3ad881 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -8,8 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
+ add_compile_options(-Wall -Wextra)
+ 
+ find_package(Eigen3 REQUIRED)
+-find_package(PkgConfig REQUIRED)
+-pkg_check_modules(glog REQUIRED IMPORTED_TARGET libglog)
++find_package(glog REQUIRED)
+ 
+ add_library(
+   ${PROJECT_NAME}
+@@ -22,7 +21,7 @@ target_include_directories(
+   ${PROJECT_NAME} PUBLIC $<INSTALL_INTERFACE:include>
+                          $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+ )
+-target_link_libraries(${PROJECT_NAME} PUBLIC Eigen3::Eigen PkgConfig::glog)
++target_link_libraries(${PROJECT_NAME} PUBLIC Eigen3::Eigen glog::glog)
+ 
+ include(CTest)
+ if(BUILD_TESTING)
+diff --git a/cmake/spatial_hashConfig.cmake.in b/cmake/spatial_hashConfig.cmake.in
+index ffb145093b5d3c9873aa2abd456d9a096fa41c3c..7a13e99348a5455ae589dad586016711f9ceaebc 100644
+--- a/cmake/spatial_hashConfig.cmake.in
++++ b/cmake/spatial_hashConfig.cmake.in
+@@ -1,8 +1,7 @@
+ get_filename_component(spatial_hash_CMAKE_DIR "${CMAKE_CURRENT_LIST_FILE}" PATH)
+ 
+ find_dependency(Eigen3 REQUIRED)
+-find_package(PkgConfig REQUIRED)
+-pkg_check_modules(glog REQUIRED IMPORTED_TARGET libglog)
++find_dependency(glog REQUIRED)
+ 
+ if(NOT TARGET spatial_hash::spatial_hash)
+   include("${spatial_hash_CMAKE_DIR}/spatial_hashTargets.cmake")

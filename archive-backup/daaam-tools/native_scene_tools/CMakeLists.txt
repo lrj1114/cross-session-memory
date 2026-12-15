@@ -1,9 +1,1 @@
-cmake_minimum_required(VERSION 3.22)
-project(daaam_scene_tools LANGUAGES CXX)
-set(CMAKE_CXX_STANDARD 17)
-find_package(hydra REQUIRED)
-find_package(config_utilities REQUIRED)
-add_executable(cluster_places cluster_places.cpp)
-target_link_libraries(cluster_places PRIVATE hydra::hydra config_utilities::config_utilities)
-add_executable(build_hierarchy build_hierarchy.cpp)
-target_link_libraries(build_hierarchy PRIVATE hydra::hydra config_utilities::config_utilities)
+../../../mapping/native_scene_tools/CMakeLists.txt

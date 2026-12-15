@@ -1,0 +1,40 @@
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.8.0+cu128
+torchvision==0.23.0+cu128
+torchaudio==2.8.0+cu128
+boxmot @ git+https://github.com/nicogorlo/boxmot.git
+dam @ git+https://github.com/nicogorlo/describe-anything-batch.git
+perception_models @ git+https://github.com/nicogorlo/perception_models
+natsort
+networkx == 3.1
+python-dotenv
+langchain
+langchain-openai
+langchain-anthropic
+langchain-google-genai
+langgraph
+matplotlib
+pydantic
+scikit-learn
+cvxpy
+scipy
+transformers
+httpx
+pyyaml
+openai
+anthropic>=0.77.0
+numpy<2.0.0
+zmq
+ultralytics
+segment_anything
+sam2
+open_clip_torch
+numba
+onnxscript
+tensorrt-cu12>=7.0.0,!=10.1.0
+onnxslim>=0.1.71
+onnxruntime-gpu
+wheel
+rerun-sdk
+sentence_transformers==4.1.0
+transformers==4.55.4

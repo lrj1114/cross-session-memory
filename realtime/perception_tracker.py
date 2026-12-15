@@ -19,8 +19,8 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from activity_people import PERSON_CLASS, person_boxes
 from PIL import Image
-
 from workspace_paths import HERE, PROJECT
 
 MODELS_DIR = PROJECT / "daaam-runtime/models"
@@ -361,6 +361,9 @@ class HybridPerceptionTracker:
         confs = res.boxes.conf.cpu().numpy()
         clss = res.boxes.cls.cpu().numpy().astype(int)
         for box, conf, cid in zip(xyxy, confs, clss):
+            if cid == PERSON_CLASS:
+                dets.append({"cls": "person", "box": box.tolist(), "conf": float(conf), "source": "yolo11n"})
+                continue
             if int(cid) not in coco_allow or (int(cid) in (2, 13) and self.yolo_park is not None and conf < 0.50):
                 continue
             cls = YOLO_COCO_MAP.get(int(cid))
@@ -455,10 +458,15 @@ class HybridPerceptionTracker:
                     choices.append((score, tid))
         return self.tracks[min(choices)[1]] if choices else None
 
+    def detect_people(self, bgr: np.ndarray) -> list[dict]:
+        return person_boxes(self._detect_yolo(bgr))
+
     def prepare_detections(self, bgr: np.ndarray, rgb: np.ndarray, depth: np.ndarray) -> dict:
         """Detect without mutating tracks. Safe to cache before an anchor is available."""
         dets = self._detect_yolo_park(bgr)
         dets.extend(self._detect_yolo(bgr))
+        people = person_boxes(dets)
+        dets = [d for d in dets if d["cls"] != "person"]
         ran_gdino = False
         if self.gdino_interval > 0 and self.gdino_model is not None and self.localized_count % self.gdino_interval == 0:
             dets.extend(self._detect_gdino(rgb))
@@ -466,7 +474,7 @@ class HybridPerceptionTracker:
         dets = self._nms_merge(dets)
         for d in dets:
             d["cloud"] = sample_box_cloud(d["box"], depth, self.k, d["cls"])
-        return {"dets": dets, "ran_gdino": ran_gdino}
+        return {"dets": dets, "ran_gdino": ran_gdino, "people": people}
 
     def process_frame(
         self, frame_idx: int, bgr: np.ndarray, rgb: np.ndarray, depth: np.ndarray, pose: np.ndarray
@@ -511,6 +519,7 @@ class HybridPerceptionTracker:
             "num_projected": len(frame_obs),
             "obs": frame_obs,
             "updated_track_ids": updated_track_ids,
+            "people": prepared.get("people", []),
             "elapsed_ms": round(elapsed_ms, 2),
         }
 

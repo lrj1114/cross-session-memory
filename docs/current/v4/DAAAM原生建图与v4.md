@@ -6,8 +6,8 @@ DAAAM 负责感知和语义，Hydra/Khronos 负责建图，Spark-DSG 保存可�
 
 | 操作 | 入口 | 输出 |
 | --- | --- | --- |
-| 全尺寸原生建图 | [run_261130.py](../../../archive-backup/new-system/261130/run_261130.py) | `map/dsg.json`，启用后处理后另有 `semantics/clustered_dsg_with_summaries.json` |
-| GroundingDINO + SAM2 离线首期建图 | [run_phase1_gdino_sam2.py](../../../archive-backup/new-system/261202-gaijin/run_phase1_gdino_sam2.py) | `map/dsg.json` 等原生结果 |
+| 全尺寸原生建图 | [run_261130.py](../../../mapping/run_261130.py) | `map/dsg.json`，启用后处理后另有 `semantics/clustered_dsg_with_summaries.json` |
+| GroundingDINO + SAM2 离线首期建图 | [run_phase1_gdino_sam2.py](../../../mapping/261202-gaijin/run_phase1_gdino_sam2.py) | `map/dsg.json` 等原生结果 |
 | 两期图与观测对账 | [reconcile_session.py](../../../archive-backup/new-system/261202-gaijin/261208-cross-session-memory/reconcile_session.py) | SQLite 审定历史和来源证据 |
 | v4 跨期巡检和检索 | [run_realtime.py](../../../realtime/run_realtime.py)、[build_memory.py](../../../realtime/build_memory.py) | 独立运行账本、增量轨迹和检索索引 |
 
@@ -23,6 +23,12 @@ DAAAM 负责感知和语义，Hydra/Khronos 负责建图，Spark-DSG 保存可�
 
 以下为验收机工作树的上游提交和已跟踪源码差异。在独立的上游检出中应用补丁，再按各工程的依赖环境构建。原生图的精确复跑还取决于编译环境和运行时资产。
 
+[`mapping/upstream/DAAAM/`](../../../mapping/upstream/DAAAM/) 已收录 DAAAM 基础提交的全部 128 个跟踪文件，含本项目对其中 21 个文件的局部改动和上游许可证。在已有 DAAAM 运行环境中可选择把该目录作为 editable 安装。该副本已包含 DAAAM 补丁。
+
+```bash
+python -m pip install -e mapping/upstream/DAAAM
+```
+
 | 上游工程 | 基础提交 | 本项目的增量 |
 | --- | --- | --- |
 | [DAAAM](https://github.com/MIT-SPARK/DAAAM) | `159f8daf1cf508b316c813890bdc164626842ff4` | [DAAAM.patch](../../../archive-backup/upstream-patches/DAAAM.patch) |
@@ -31,7 +37,7 @@ DAAAM 负责感知和语义，Hydra/Khronos 负责建图，Spark-DSG 保存可�
 | [Spark-DSG](https://github.com/MIT-SPARK/Spark-DSG) | `39f1c2e28789620c968aa44d35d2938616385e32` | 按该提交构建 |
 | [config_utilities](https://github.com/MIT-SPARK/config_utilities) | `1df5f6b5444f8823232cfdb1cef69c2bd41ada96` | 按该提交构建 |
 
-补丁目录同时保留三份上游许可证。
+补丁目录也包含用于原生工作区的 [pose_graph_tools](../../../archive-backup/upstream-patches/pose_graph_tools.patch) 和 [Spatial-Hash](../../../archive-backup/upstream-patches/spatial_hash.patch) 构建适配，以及对应的上游许可证。两份补丁的基础提交分别是 `965dfe864487be9040195c598fd89718563c348c` 和 `8045892f34978d78870d806a50f8e5aefdbe52fc`。原生安装的包和依赖见 [DAAAM 安装说明](../../../mapping/upstream/DAAAM/INSTALL.md)。
 
 在项目根目录执行。示例假定上游目录已检出到表中的提交。
 
@@ -52,12 +58,12 @@ git -C "$HOME/daaam-ws/src/khronos" apply "$patch_dir/Khronos.patch"
 在配置目录缺少伪语义标签表时，通过原有生成器补齐。下面运行短段并生成原生 `map/dsg.json`，将 GPU 编号和输入目录设为本机值。
 
 ```bash
-python archive-backup/new-system/261130/scripts/generate_labelspace.py
-python archive-backup/new-system/261130/run_261130.py \
+python mapping/scripts/generate_labelspace.py
+python mapping/run_261130.py \
   --dataset /path/to/rgbd-dataset \
   --motion-evidence-dir /path/to/motion-masks \
   --output /tmp/daaam-native-short --max-frames 180 \
   --cv-gpu 1 --grounding-gpus 4,5 --skip-postprocess
 ```
 
-如需层次图和语义摘要，可在准备好后处理环境时去掉 `--skip-postprocess`。历史入口从 `daaam-runtime/performance-completion-20261030/native-build/` 调用 `cluster_places` 和 `build_hierarchy`，并从同级目录读取 [`building-only.yaml`](../../../archive-backup/new-system/261130/config/building-only.yaml)。工具源码在 [native_scene_tools/](../../../archive-backup/daaam-tools/native_scene_tools/)。完整实验记录见 [261130 全尺寸建图](../../history/261130-full-resolution/README.md)。
+如需层次图和语义摘要，可在准备好后处理环境时去掉 `--skip-postprocess`。现有入口从 `daaam-runtime/performance-completion-20261030/native-build/` 调用 `cluster_places` 和 `build_hierarchy`，并从同级目录读取 [`building-only.yaml`](../../../mapping/config/building-only.yaml)。工具源码在 [native_scene_tools/](../../../mapping/native_scene_tools/)。完整实验记录见 [261130 全尺寸建图](../../history/261130-full-resolution/README.md)。

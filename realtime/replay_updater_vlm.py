@@ -69,7 +69,10 @@ def replay(input_dir, out, dataset, phase1, reviewed_db, max_vlm_calls, no_vlm, 
         raise ValueError("Duplicate track id")
     # Fail closed on a wrong directory or an accidental overwrite of a baseline.
     out.mkdir(parents=True, exist_ok=False)
-    for name in ["poses.ndjson", "timings.json", "poses_live.ndjson", "runtime.json", "tentative_tracks.json"]:
+    for name in [
+        "poses.ndjson", "timings.json", "poses_live.ndjson", "runtime.json",
+        "tentative_tracks.json", "trim.json",
+    ]:
         if (input_dir / name).is_file():
             shutil.copy2(input_dir / name, out / name)
 

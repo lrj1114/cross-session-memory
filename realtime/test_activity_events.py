@@ -1,0 +1,304 @@
+"""Regression tests for activity evidence with trimmed or unlocalized frames."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import subprocess
+import sys
+import unittest
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import numpy as np
+from activity import human_events as humans
+from activity_masks import event_frames
+from PIL import Image
+from run_activity_events import (
+    read_inputs,
+    run_activity_events,
+    write_localized_humans,
+)
+from workspace_paths import PROJECT
+
+
+class TestActivityEvents(unittest.TestCase):
+    def test_event_masks_use_frame_metadata_when_evidence_is_a_renamed_link(self):
+        event_id = "event:session:ep:000031-000178"
+        events = {
+            "session_id": "session",
+            "events": [
+                {
+                    "event_id": event_id,
+                    "metadata": {"evidence_frames": [31, 178]},
+                    "evidence_paths": ["/archive/000196.png", "/archive/005335.png"],
+                }
+            ],
+        }
+        human = {
+            "session_id": "session",
+            "candidates": [
+                {
+                    "id": "ep:000031-000178",
+                    "frame": 108,
+                    "evidence_frames": [31, 178],
+                }
+            ],
+        }
+        vehicle = {"session_id": "session", "candidates": []}
+        groups, _ = event_frames(events, human, vehicle)
+        self.assertEqual(groups[event_id], {31, 108, 178})
+
+    def test_trim_scope_uses_original_ids_in_activity_and_motion(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "timestamps.json").write_text(json.dumps(list(range(8))))
+            (root / "camera_info.json").write_text(
+                json.dumps(
+                    {
+                        "intrinsics": [[50, 0, 10], [0, 50, 10], [0, 0, 1]],
+                        "width": 20,
+                        "height": 20,
+                    }
+                )
+            )
+            pose_rows = [
+                {
+                    "frame_idx": frame,
+                    "status": "unlocalized" if frame != 3 else "localized",
+                    "pose": None if frame != 3 else np.eye(4).tolist(),
+                }
+                for frame in range(2, 5)
+            ]
+            poses = root / "poses.ndjson"
+            poses.write_text("".join(json.dumps(row) + "\n" for row in pose_rows))
+            (times, positions, _, _, _), localized, coverage = read_inputs(root, root)
+            self.assertEqual(len(times), len(positions))
+            self.assertEqual(len(times), 8)
+            self.assertEqual(coverage["processed_frame_start"], 2)
+            self.assertEqual(coverage["processed_frame_end_exclusive"], 5)
+            self.assertEqual(coverage["processed_frames"], 3)
+
+            people = root / "humans.jsonl"
+            raw = "".join(
+                json.dumps({"frame_index": frame}) + "\n" for frame in range(8)
+            )
+            people.write_text(raw)
+            localized_log = root / "humans-localized.jsonl"
+            scoped_log = root / "humans-in-scope.jsonl"
+            counts = write_localized_humans(
+                people,
+                localized_log,
+                localized,
+                frame_range=range(2, 5),
+                scoped_target=scoped_log,
+            )
+            self.assertEqual(people.read_text(), raw)
+            self.assertEqual(
+                [
+                    json.loads(row)["frame_index"]
+                    for row in scoped_log.read_text().splitlines()
+                ],
+                [2, 3, 4],
+            )
+            self.assertEqual(json.loads(localized_log.read_text())["frame_index"], 3)
+            self.assertEqual(counts["person_observation_frames_without_pose"], 2)
+            self.assertEqual(counts["person_observation_frames_outside_range"], 5)
+
+            masks = root / "masks"
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(PROJECT / "mapping/scripts/prepare_fullres_motion.py"),
+                    "--dataset",
+                    str(root),
+                    "--output",
+                    str(masks),
+                    "--v4-poses",
+                    str(poses),
+                    "--workers",
+                    "1",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            report = json.loads((masks / "report.json").read_text())
+            self.assertEqual(report["frames"], 8)
+            self.assertEqual(report["processed_frames"], 3)
+            self.assertEqual(
+                sorted(p.name for p in masks.glob("*.bin")),
+                ["2000000000.bin", "3000000000.bin", "4000000000.bin"],
+            )
+
+    def test_vehicle_scan_reads_only_retained_original_frames(self):
+        from activity import build_vehicle_motion_events as scanner
+
+        class ModelInput(dict):
+            input_ids = ()
+
+            def to(self, _device):
+                return self
+
+        class Processor:
+            def __call__(self, **_kwargs):
+                return ModelInput()
+
+            def post_process_grounded_object_detection(self, *_args, **_kwargs):
+                return [{"boxes": [], "scores": [], "labels": []}]
+
+        with TemporaryDirectory() as folder:
+            dataset = Path(folder)
+            rgb = dataset / "rgb"
+            rgb.mkdir()
+            for frame in range(10):
+                Image.new("RGB", (20, 20)).save(rgb / f"{frame:06d}.png")
+            with patch.object(Image, "open", wraps=Image.open) as opened:
+                result = scanner.scan_session(
+                    "new",
+                    "new",
+                    dataset,
+                    np.tile(np.eye(4), (10, 1, 1)),
+                    list(range(10)),
+                    np.eye(3),
+                    20,
+                    20,
+                    Processor(),
+                    lambda **_inputs: None,
+                    "cpu",
+                    step=2,
+                    frame_start=3,
+                    frame_end_exclusive=8,
+                )
+            self.assertEqual(result, [])
+            self.assertEqual(
+                [call.args[0].stem for call in opened.call_args_list],
+                ["000004", "000006"],
+            )
+
+    def test_visual_activity_without_pose_is_retained_without_entity_link(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            dataset = root / "recording"
+            run = root / "run"
+            activity = run / "activity"
+            images = dataset / "rgb"
+            images.mkdir(parents=True)
+            activity.mkdir(parents=True)
+            session = "new-recording"
+            pose = np.eye(4).tolist()
+            timestamps = [i / 10 for i in range(20)] + [6 + i / 10 for i in range(20)]
+            (dataset / "timestamps.json").write_text(json.dumps(timestamps))
+            (dataset / "camera_info.json").write_text(
+                json.dumps(
+                    {
+                        "intrinsics": [[50, 0, 50], [0, 50, 50], [0, 0, 1]],
+                        "width": 100,
+                        "height": 100,
+                    }
+                )
+            )
+            for frame in (0, 19, 20, 39):
+                Image.new("RGB", (100, 100)).save(images / f"{frame:06d}.png")
+            with (
+                (run / "poses.ndjson").open("w") as poses,
+                (activity / "humans-detected.jsonl").open("w") as people,
+            ):
+                for frame in range(len(timestamps)):
+                    poses.write(
+                        json.dumps(
+                            {
+                                "frame_idx": frame,
+                                "status": "unlocalized" if frame < 20 else "localized",
+                                "pose": None if frame < 20 else pose,
+                            }
+                        )
+                        + "\n"
+                    )
+                    people.write(
+                        json.dumps(
+                            {
+                                "frame_index": frame,
+                                "humans": [
+                                    {"bbox_xyxy": [20, 5, 60, 95], "confidence": 0.9}
+                                ],
+                            }
+                        )
+                        + "\n"
+                    )
+            with closing(sqlite3.connect(run / "memory.sqlite3")) as db, db:
+                db.executescript(
+                    """
+                    CREATE TABLE sessions (session_id, seq_no, map_version, T_master_from_session);
+                    CREATE TABLE entity_observations (entity_id, session_id, valid_interval, native_dsg_id);
+                    CREATE TABLE entities (entity_id, class_name, mobility, position_m, status, entity_kind);
+                    INSERT INTO entities VALUES ('bench-1', 'bench', 'immovable', '[1,2,3]', 'live', 'object');
+                    """
+                )
+                db.execute(
+                    "INSERT INTO sessions VALUES (?, 2, 'map_v1', ?)",
+                    (session, json.dumps(pose)),
+                )
+
+            with (
+                patch.object(
+                    humans,
+                    "blind_verdict",
+                    return_value={
+                        "has_person": True,
+                        "interacts_with_object": True,
+                        "object_class": "bench",
+                    },
+                ),
+                patch.object(
+                    humans.legacy, "project_box_to_world", return_value=[1, 2, 3]
+                ) as project,
+            ):
+                run_activity_events(run, dataset, session_id=session, branch="humans")
+
+            result = json.loads((activity / "human-events.json").read_text())
+            self.assertEqual(
+                result["counts"]["person_observation_frames_without_pose"], 20
+            )
+            self.assertEqual(result["counts"]["visual_passed"], 2)
+            unlocalized, localized = result["events"]
+            self.assertIsNone(unlocalized["position_m"])
+            self.assertEqual(unlocalized["metadata"]["position_source"], "unlocalized")
+            self.assertEqual(unlocalized["related_entity_ids"], [])
+            self.assertTrue(unlocalized["evidence_paths"])
+            self.assertEqual(localized["position_m"], [1, 2, 3])
+            self.assertEqual(localized["related_entity_ids"], ["bench-1"])
+            self.assertTrue(all(call.args[0] >= 20 for call in project.call_args_list))
+
+    def test_strict_review_uses_only_a_reviewed_positive_view_for_location(self):
+        people = [{"bbox_xyxy": [20, 5, 60, 95], "confidence": 0.9}]
+        poses = np.full((9, 4, 4), np.nan)
+        poses[3] = np.eye(4)
+        records = [
+            (i, i / 5, poses[3, :3, 3] if i == 3 else None, people) for i in range(9)
+        ]
+
+        def review_view(record, _dataset):
+            return {
+                "frame": record[0],
+                "vlm": {"has_person": True, "interacts_with_object": False},
+            }
+
+        with (
+            TemporaryDirectory() as folder,
+            patch.object(humans, "strict_review_view", side_effect=review_view),
+            patch.object(
+                humans.legacy, "project_box_to_world", return_value=[1, 2, 3]
+            ) as project,
+        ):
+            result = humans.review_cluster(
+                records, Path(folder), poses, np.eye(3), 10000, strict=True
+            )
+
+        self.assertEqual(result["vlm"]["evidence_frame"], 0)
+        self.assertEqual(result["position_frame"], 3)
+        self.assertEqual(result["position_source"], "depth_backprojection")
+        self.assertEqual(result["position"], [1, 2, 3])
+        self.assertEqual([call.args[0] for call in project.call_args_list], [3])

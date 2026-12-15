@@ -63,19 +63,34 @@ class OnlineRelocalizer:
         device_str: str = "cuda:0",
         anchor_interval: int = 5,
         max_vo_streak: int = 80,
+        *,
+        query_camera: dict | None = None,
     ):
         self.device = torch.device(device_str if torch.cuda.is_available() else "cpu")
         self.anchor_interval = anchor_interval
         self.max_vo_streak = max_vo_streak
 
         manifest = json.loads((map_index_dir / "manifest.json").read_text())
-        self.cam = manifest["camera_info"]
+        map_camera = manifest["camera_info"]
+        self.cam = map_camera if query_camera is None else query_camera
         self.k = np.asarray(self.cam["intrinsics"], dtype=np.float64)
         self.orig_w = int(self.cam["width"])
         self.orig_h = int(self.cam["height"])
+        if (
+            self.orig_w <= 0
+            or self.orig_h <= 0
+            or self.k.shape != (3, 3)
+            or not np.isfinite(self.k).all()
+            or self.k[0, 0] <= 0
+            or self.k[1, 1] <= 0
+        ):
+            raise ValueError("Invalid query camera calibration")
         self.sp_w, self.sp_h = int(manifest["sp_size"][0]), int(manifest["sp_size"][1])
         self.sx = self.orig_w / float(self.sp_w)
         self.sy = self.orig_h / float(self.sp_h)
+        self.reprojection_scale = min(
+            self.orig_w / map_camera["width"], self.orig_h / map_camera["height"]
+        )
 
         self.kf_indices = np.asarray(manifest["keyframe_indices"], dtype=np.int32)
         self.kf_poses = np.asarray(manifest["keyframe_poses"], dtype=np.float64)
@@ -199,7 +214,7 @@ class OnlineRelocalizer:
             self.k,
             None,
             iterationsCount=200,
-            reprojectionError=reproj_err_px,
+            reprojectionError=reproj_err_px * self.reprojection_scale,
             confidence=0.995,
             flags=cv2.SOLVEPNP_EPNP,
         )
@@ -350,6 +365,9 @@ class OnlineRelocalizer:
         return output
 
     def localize_frame(self, frame_idx: int, rgb: np.ndarray, depth: np.ndarray) -> dict:
+        expected_shape = (self.orig_h, self.orig_w)
+        if rgb.shape[:2] != expected_shape or depth.shape != expected_shape:
+            raise ValueError(f"Frame {frame_idx} RGB/depth size differs from query camera calibration")
         t0 = time.perf_counter()
         q_feats = self._extract_sp(rgb)
 
@@ -542,7 +560,8 @@ def main():
     p.add_argument("--limit", type=int, default=None)
     args = p.parse_args()
 
-    reloc = OnlineRelocalizer(args.map_index, device_str=args.device)
+    camera = json.loads((args.dataset / "camera_info.json").read_text(encoding="utf-8"))
+    reloc = OnlineRelocalizer(args.map_index, device_str=args.device, query_camera=camera)
     timestamps = json.loads((args.dataset / "timestamps.json").read_text())
     end = len(timestamps) if args.limit is None else min(len(timestamps), args.start + args.limit)
 

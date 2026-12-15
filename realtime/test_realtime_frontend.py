@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import numpy as np
 import run_realtime
+import torch
 from perception_tracker import HybridPerceptionTracker, OnlineTrack, consolidate_tracks
 from relocalizer import OnlineRelocalizer
 from track_quality import select_tracks
@@ -27,11 +28,64 @@ def pose(x: float, yaw_deg: float = 0):
 def relocalizer(*values):
     obj = OnlineRelocalizer.__new__(OnlineRelocalizer)
     obj.reset()
-    obj.lost_window = [{"frame_idx": i + 1, "rel_pose": rel} for i, rel in enumerate(values)]
+    obj.lost_window = [
+        {"frame_idx": i + 1, "rel_pose": rel} for i, rel in enumerate(values)
+    ]
     return obj
 
 
 class TestRelocalization(unittest.TestCase):
+    def test_query_camera_controls_native_depth_sampling(self):
+        reference = {
+            "width": 1280,
+            "height": 720,
+            "intrinsics": [[640, 0, 640], [0, 640, 360], [0, 0, 1]],
+        }
+        query = {
+            "width": 640,
+            "height": 360,
+            "intrinsics": [[320, 0, 320], [0, 320, 180], [0, 0, 1]],
+        }
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(OnlineRelocalizer, "_load_models"),
+        ):
+            index = Path(tmp)
+            (index / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "camera_info": reference,
+                        "sp_size": [640, 360],
+                        "keyframe_indices": [0],
+                        "keyframe_poses": [pose(0).tolist()],
+                    }
+                )
+            )
+            np.save(index / "clip_descs.npy", np.empty((0, 0)))
+            np.savez(
+                index / "superpoint_kfs.npz",
+                keypoints=[],
+                descriptors=[],
+                scores=[],
+                pts3d_map=[],
+                offsets=[0, 0],
+            )
+            relocator = OnlineRelocalizer(index, device_str="cpu", query_camera=query)
+        self.assertEqual(relocator.reprojection_scale, 0.5)
+        points = torch.tensor([[[400.0, 200.0]] * 20])
+        features = {
+            "keypoints": points,
+            "descriptors": torch.zeros((1, 20, 256)),
+            "keypoint_scores": torch.ones((1, 20)),
+            "image_size": torch.tensor([[640, 360]]),
+        }
+        depth = np.zeros((360, 640), dtype=np.float32)
+        depth[200, 400] = 4
+        _, positions = relocator._lift_query_points(features, depth, pose(0))
+        np.testing.assert_allclose(positions, np.tile([1, 0.25, 4], (20, 1)))
+        with self.assertRaisesRegex(ValueError, "differs from query camera"):
+            relocator.localize_frame(0, np.zeros((360, 640, 3)), np.zeros((720, 1280)))
+
     def test_relock_reprojects_only_verified_vo(self):
         obj = relocalizer(pose(0), None, pose(2), pose(3))
         out = obj._backfill_lost_window(4, pose(13))
@@ -55,7 +109,9 @@ class TestRelocalization(unittest.TestCase):
             obj.lost_anchor_pose, obj.lost_anchor_frame = pose(0), 0
             self.assertFalse(obj._backfill_lost_window(2, end_pose))
         self.assertFalse(relocalizer(pose(0), None)._backfill_lost_window(2, pose(1)))
-        self.assertFalse(relocalizer(*[pose(0)] * 202)._backfill_lost_window(202, pose(1)))
+        self.assertFalse(
+            relocalizer(*[pose(0)] * 202)._backfill_lost_window(202, pose(1))
+        )
 
     def test_impossible_global_jump(self):
         obj = relocalizer()
@@ -75,7 +131,9 @@ class TestTracker(unittest.TestCase):
 
     def process(self, idx, detections):
         self.tracker._detect_yolo_park = lambda _: detections
-        return self.tracker.process_frame(idx, self.image, self.image, self.depth, pose(0))
+        return self.tracker.process_frame(
+            idx, self.image, self.image, self.depth, pose(0)
+        )
 
     def test_close_instances_do_not_share_observations(self):
         left = {"cls": "sign", "box": [16, 16, 56, 72], "source": "yolo", "conf": 0.85}
@@ -98,7 +156,9 @@ class TestTracker(unittest.TestCase):
         tr.committed = True
         self.assertFalse(self.tracker.ready_tracks(3, 4))
         self.assertEqual(self.tracker._cell(np.array([-0.1, -5.1])), (-1, -2))
-        self.assertIsNone(self.tracker._match("sign", tr.center + [0, 0, 3], 4, item["box"]))
+        self.assertIsNone(
+            self.tracker._match("sign", tr.center + [0, 0, 3], 4, item["box"])
+        )
 
     def test_preparing_lost_frame_keeps_ledger_inputs_empty(self):
         item = {"cls": "sign", "box": [20, 20, 64, 64], "source": "yolo", "conf": 0.9}
@@ -109,6 +169,30 @@ class TestTracker(unittest.TestCase):
         out = self.tracker.track_prepared(0, pose(0), prepared)
         again = self.process(1, [dict(item)])
         np.testing.assert_allclose(out["obs"][0]["pos"], again["obs"][0]["pos"])
+
+    def test_people_are_retained_for_activity_without_becoming_object_tracks(self):
+        sign = {"cls": "sign", "box": [20, 20, 64, 65], "source": "yolo", "conf": 0.85}
+        person = {
+            "cls": "person",
+            "box": [20, 20, 64, 65],
+            "source": "yolo11n",
+            "conf": 0.9,
+        }
+        self.tracker._detect_yolo = lambda _: [dict(person)]
+        result = self.process(0, [dict(sign)])
+        self.assertEqual([row["cls"] for row in result["obs"]], ["sign"])
+        self.assertEqual(
+            result["people"],
+            [
+                {
+                    "class_name": "person",
+                    "bbox_xyxy": [20, 20, 64, 65],
+                    "confidence": 0.9,
+                    "description": "person",
+                }
+            ],
+        )
+        self.assertEqual(len(self.tracker.tracks), 1)
 
     def test_fragment_merge_does_not_chain_or_collapse_neighbors(self):
         def track(tid, x, first):
@@ -146,7 +230,9 @@ class TestTracker(unittest.TestCase):
     def test_weak_support_and_no_duplicate_frames(self):
         tr = OnlineTrack(1, "sign", "immovable", 0, 0)
         for i in range(12):
-            tr.add_obs(i, np.array([i, 0, 0]), np.ones(3), [1, 2, 5, 6], 0.25, 3, False, "park")
+            tr.add_obs(
+                i, np.array([i, 0, 0]), np.ones(3), [1, 2, 5, 6], 0.25, 3, False, "park"
+            )
             self.assertEqual(tr.stable(4), i >= 11)
             self.assertEqual(tr.center[0], i / 2)
         with self.assertRaises(ValueError):
@@ -191,6 +277,39 @@ class TestShortlist(unittest.TestCase):
 
 
 class TestRun(unittest.TestCase):
+    def test_automatic_end_trim_keeps_activity_enabled_and_original_frame_numbers(self):
+        with TemporaryDirectory() as tmp:
+            dataset = Path(tmp) / "new-recording"
+            dataset.mkdir()
+            (dataset / "timestamps.json").write_text(json.dumps(list(range(10))))
+            output = Path(tmp) / "output"
+            (output / "activity").mkdir(parents=True)
+            argv = ["run_realtime.py", "--dataset", str(dataset), "--out", str(output)]
+            with (
+                patch.object(run_realtime.sys, "argv", argv),
+                patch(
+                    "indoor_trim.detect_outdoor_range",
+                    return_value={
+                        "start_frame": 2,
+                        "end_frame_exclusive": 8,
+                    },
+                ) as detect,
+                patch.object(run_realtime, "run_pipeline") as pipeline,
+                patch.object(
+                    run_realtime, "replay_activity", return_value={}
+                ) as activity,
+            ):
+                run_realtime.main()
+            self.assertEqual(detect.call_args.args[:2], (dataset, list(range(10))))
+            self.assertEqual(pipeline.call_args.kwargs["start"], 2)
+            self.assertEqual(pipeline.call_args.kwargs["limit"], 6)
+            self.assertTrue(pipeline.call_args.kwargs["collect_activity"])
+            activity.assert_called_once_with(dataset, output, dataset.name, "cuda:0")
+            summary = json.loads((output / "trim.json").read_text())
+            self.assertEqual(summary["removed_head_frames"], 2)
+            self.assertEqual(summary["removed_tail_frames"], 2)
+            self.assertEqual(summary["processed_frames"], 6)
+
     def test_live_and_final_logs_disagree_only_on_verified_backfill(self):
         identity = np.eye(4).tolist()
         pending = {"status": "unlocalized", "elapsed_ms": 11.0, "pose": None}
@@ -201,24 +320,58 @@ class TestRun(unittest.TestCase):
             slow = stack.enter_context(patch("run_realtime.AsyncSlowWorker"))
             tracker = stack.enter_context(patch("run_realtime.HybridPerceptionTracker"))
             updater = stack.enter_context(patch("run_realtime.OnlineMemoryUpdater"))
-            stack.enter_context(patch("run_realtime.load_frame", return_value=(None, None, None)))
+            stack.enter_context(
+                patch("run_realtime.load_frame", return_value=(None, None, None))
+            )
             folder = Path(tmp)
             (folder / "timestamps.json").write_text("[1, 2, 3]")
-            (folder / "camera_info.json").write_text('{"intrinsics": [], "width": 10, "height": 10}')
-            slow.return_value.confirmed_alerts = slow.return_value.rejected_candidates = []
+            (folder / "camera_info.json").write_text(
+                '{"intrinsics": [], "width": 10, "height": 10}'
+            )
+            slow.return_value.confirmed_alerts = (
+                slow.return_value.rejected_candidates
+            ) = []
             slow.return_value.vlm_calls = 0
             updater.return_value.tier1_alerts = []
+            people = [
+                {"bbox_xyxy": [1, 1, 5, 9], "class_name": "person", "confidence": 0.9}
+            ]
+            tracker.return_value.detect_people.return_value = people
+            tracker.return_value.prepare_detections.return_value = {"people": people}
+            tracker.return_value.process_frame.return_value = {"people": people}
             reloc.return_value.localize_frame.side_effect = [
                 dict(pending, frame_idx=0),
                 dict(pending, frame_idx=1),
-                dict(localized, frame_idx=2, backfilled=[dict(localized, frame_idx=0, recovered_at_frame=2)]),
+                dict(
+                    localized,
+                    frame_idx=2,
+                    backfilled=[dict(localized, frame_idx=0, recovered_at_frame=2)],
+                ),
             ]
-            run_realtime.run_pipeline(folder, folder, folder, folder, folder, enable_vlm=False)
+            run_realtime.run_pipeline(
+                folder,
+                folder,
+                folder,
+                folder,
+                folder,
+                enable_vlm=False,
+                collect_activity=True,
+            )
             self.assertEqual(init.call_args.kwargs["session_id"], folder.name)
-            self.assertEqual(init.call_args.kwargs["captured_at"], "1970-01-01T00:00:01+00:00")
-            self.assertEqual([c.args[0] for c in tracker.return_value.process_frame.call_args_list], [0, 2])
-            live = list(map(json.loads, (folder / "poses_live.ndjson").read_text().splitlines()))
-            final = list(map(json.loads, (folder / "poses.ndjson").read_text().splitlines()))
+            self.assertEqual(reloc.call_args.kwargs["query_camera"]["width"], 10)
+            self.assertEqual(
+                init.call_args.kwargs["captured_at"], "1970-01-01T00:00:01+00:00"
+            )
+            self.assertEqual(
+                [c.args[0] for c in tracker.return_value.process_frame.call_args_list],
+                [0, 2],
+            )
+            live = list(
+                map(json.loads, (folder / "poses_live.ndjson").read_text().splitlines())
+            )
+            final = list(
+                map(json.loads, (folder / "poses.ndjson").read_text().splitlines())
+            )
             self.assertEqual(live[0]["status"], "unlocalized")
             self.assertEqual(final[0]["status"], "localized")
             self.assertEqual(final[0]["elapsed_ms"], 11.0)
@@ -227,6 +380,13 @@ class TestRun(unittest.TestCase):
             self.assertEqual(metrics["live_localized_frames"], 1)
             self.assertEqual(metrics["backfilled_frames"], 1)
             self.assertEqual(metrics["lost_frames"], 1)
+            self.assertEqual(tracker.return_value.detect_people.call_count, 2)
+            observed = (
+                (folder / "activity/humans-detected.jsonl").read_text().splitlines()
+            )
+            self.assertEqual(
+                [json.loads(row)["frame_index"] for row in observed], [0, 1, 2]
+            )
             # Reused logs must preserve the real relock time even if a replay
             # stops before that frame. No cached detections should be committed.
             tracker.return_value.reset_mock()
@@ -241,10 +401,16 @@ class TestRun(unittest.TestCase):
                 limit=2,
                 cache_lost_detections=True,
                 enable_vlm=False,
+                collect_activity=True,
             )
             self.assertEqual(tracker.return_value.prepare_detections.call_count, 2)
+            tracker.return_value.detect_people.assert_not_called()
             tracker.return_value.track_prepared.assert_not_called()
             tracker.return_value.process_frame.assert_not_called()
+            observed = (out / "activity/humans-detected.jsonl").read_text().splitlines()
+            self.assertEqual(
+                [json.loads(row)["frame_index"] for row in observed], [0, 1]
+            )
 
 
 if __name__ == "__main__":

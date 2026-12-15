@@ -2,14 +2,16 @@
 
 当前版本为 **v4**，以 08-13 为定位底图，完整回放 08-27 的 5,989 帧。运行结果已放回原 8766 网页。[实施与验收说明](docs/current/v4/v4实施与验收.md) 汇总五项改动、复现命令、评测口径、未解决问题与数据目录。
 
-新检出可运行 `python realtime/smoke_demo.py`，用合成数据验证建索引和检索。真实录制回放所需的数据、权重和启动步骤见 [从源码运行](docs/current/v4/从源码运行.md)。历史全尺寸建图的 C++ 插件源码和编译步骤见 [原生插件编译](docs/history/261130-full-resolution/原生插件编译.md)。
+## 两条核心流程
 
-DAAAM、Hydra 和 Khronos 继续生成原生 3D 场景图。v4 使用已有底图和审定账本做跨期定位、物体关联、事件记录及检索。两条入口、上游增量补丁和实采 `dsg.json` 的位置见 [DAAAM 原生建图与 v4](docs/current/v4/DAAAM原生建图与v4.md)。
+- [首期建图](mapping/) 以 [`run_261130.py`](mapping/run_261130.py) 和 [GroundingDINO + SAM2 入口](mapping/261202-gaijin/run_phase1_gdino_sam2.py) 生成 Spark-DSG 原生场景图。目录包含完整的 [DAAAM Python 源码](mapping/upstream/DAAAM/)、配置和原生插件。[建图和运行依赖](docs/current/v4/DAAAM原生建图与v4.md)
+- [跨期更新](realtime/) 从首期底图和审定账本出发，执行定位、物体关联、活动复核、地区聚类和检索。新检出可运行 `python realtime/smoke_demo.py` 验证合成数据的建索引和检索。[v4 运行说明](docs/current/v4/从源码运行.md)
 
 ## 查看效果
 
 - [地点与问答](http://localhost:8766/guide/latest.html#memory) 可以点地图或输入“这里有什么物体”“这里发生过什么”“哪里有变化”。[地点 12 的大巴](http://localhost:8766/guide/latest.html?place_id=place%3Amap_v1%3A012#memory) 可查看跨期图像证据。
-- [v4 实时识别巡检](http://localhost:8766/guide/latest.html#v4) 下滑到地图下方，逐项对照流式结果、期末复核与审定证据。默认显示优先复核的 396 条，可切换全部 884 条。
+- [v4 实时识别巡检](http://localhost:8766/guide/latest.html#v4) 在地图下方复核全部 884 条期末轨迹、两轮变化候选和本次重提取的活动及车辆候选，也可看两期的历史事件。可筛选优先复核的 396 条，每张卡片都能保存人工标注。
+- [v4 物体错误与复核](docs/current/v4/v4物体错误与复核.md) 可查人工标注汇总、错例和复核记录。
 - [两期地图原入口](http://localhost:8766/guide/latest.html) · [26 期视频对比](http://localhost:8766/guide/compare-videos.html) · [v3 历史页](http://localhost:8766/guide/v3-showcase.html)
 - [地点截图](realtime/runs/full-0827-v4-reviewed/memory-browser.png) · [轨迹截图](realtime/runs/full-0827-v4-reviewed/tracks-browser.png)
 
@@ -41,6 +43,7 @@ PY="$HOME/.venvs/daaam/bin/python"
 
 | 路径 | 内容 |
 |---|---|
+| [`mapping/`](mapping/) | 首期建图、RGB-D 预处理、场景图后处理与 DAAAM 源码 |
 | [`realtime/`](realtime/) | v4 前端、跨期更新、检索、网页服务、测试、模型、定位底图和验收结果 |
 | [`docs/`](docs/README.md) | [当前 v4](docs/current/v4/) · [历史版本](docs/history/) · [数据和参考资料](docs/reference/) |
 | [`archive-backup/`](archive-backup/) | 旧版代码、工具、实验及仍供旧版展示或复现使用的文件 |

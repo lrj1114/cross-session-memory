@@ -14,9 +14,9 @@ from pathlib import Path
 from uuid import uuid4
 
 import cv2
-
 from evaluate_realtime import load_gt_phase2_objects, match_objects
 from retrieval import DEFAULT_DB, Memory
+from v4_review_payload import build_review_payload
 from workspace_paths import CROSS_SESSION, HERE, PROJECT
 
 CLASS_ZH = {
@@ -51,13 +51,13 @@ P2_DATASET = PROJECT / "daaam-runtime/multi-session-20261031/datasets/20260827_1
 REVIEWED_DB = HERE / "backup/master_memory-reviewed.sqlite3"
 
 
-def make_crop_b64(frame_idx: int, box: list[int]) -> str:
+def make_crop_jpeg(frame_idx: int, box: list[int]) -> bytes:
     img_path = P2_DATASET / "rgb" / f"{frame_idx:06d}.png"
     if not img_path.is_file():
-        return ""
+        return b""
     img = cv2.imread(str(img_path), cv2.IMREAD_COLOR)
     if img is None:
-        return ""
+        return b""
     h, w = img.shape[:2]
     x1, y1, x2, y2 = [int(v) for v in box]
     x1, y1 = max(0, x1), max(0, y1)
@@ -70,7 +70,7 @@ def make_crop_b64(frame_idx: int, box: list[int]) -> str:
     cx2, cy2 = min(w, x2 + pad_x), min(h, y2 + pad_y)
     crop = img[cy1:cy2, cx1:cx2]
     if crop.size == 0:
-        return ""
+        return b""
     ch, cw = crop.shape[:2]
     scale = min(480.0 / max(1, cw), 360.0 / max(1, ch), 1.0)
     if scale < 1.0:
@@ -78,12 +78,10 @@ def make_crop_b64(frame_idx: int, box: list[int]) -> str:
             crop, (max(1, int(cw * scale)), max(1, int(ch * scale))), interpolation=cv2.INTER_AREA
         )
     ok, buf = cv2.imencode(".jpg", crop, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
-    if not ok:
-        return ""
-    return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
+    return buf.tobytes() if ok else b""
 
 
-def build_v4_payload(run) -> dict:
+def build_v4_payload(run: Path, *, inline_crops: bool) -> tuple[dict, dict[str, Path]]:
     eval_data = json.loads((run / "evaluation.json").read_text(encoding="utf-8"))
     tracks = json.loads((run / "tracks.json").read_text(encoding="utf-8"))
     from track_quality import select_run
@@ -137,12 +135,28 @@ def build_v4_payload(run) -> dict:
     from concurrent.futures import ThreadPoolExecutor
 
     with ThreadPoolExecutor(max_workers=6) as pool:
-        crops = list(pool.map(lambda t: make_crop_b64(int(t["best_frame"]), t["best_box"]), tracks))
+        crops = list(pool.map(lambda t: make_crop_jpeg(int(t["best_frame"]), t["best_box"]), tracks))
 
+    crop_assets = {}
+    crop_dir = run / "track-crops"
+    if not inline_crops:
+        crop_dir.mkdir(exist_ok=True)
     v4_tracks = []
-    for idx, t in enumerate(tracks):
+    for t, crop in zip(tracks, crops, strict=True):
         m = matched_by_pred.get(t["track_id"])
-        crop_b64 = crops[idx]
+        crop_url = ""
+        if crop and inline_crops:
+            crop_url = "data:image/jpeg;base64," + base64.b64encode(crop).decode("ascii")
+        elif crop:
+            digest = hashlib.sha256(crop).hexdigest()[:20]
+            name = f"track-v4-{t['track_id']}-{digest}.jpg"
+            asset = crop_dir / name
+            if not asset.is_file():
+                tmp = crop_dir / (".new-" + uuid4().hex)
+                tmp.write_bytes(crop)
+                os.replace(tmp, asset)
+            crop_assets[name] = asset
+            crop_url = "/guide/" + name
         rule = quality[t["track_id"]]
         cls_en = t["class_name"]
         v4_tracks.append(
@@ -168,7 +182,7 @@ def build_v4_payload(run) -> dict:
                 "selected_match": selected_matches.get(t["track_id"]),
                 "quality": rule["quality_status"],
                 "why": rule["quality_reason"],
-                "crop": crop_b64,
+                "crop": crop_url,
             }
         )
     # Sort matched first, then by num_obs descending
@@ -183,7 +197,7 @@ def build_v4_payload(run) -> dict:
         "per_class": eval_data["object_detection"]["per_class"],
         "changes": eval_data["change_detection"],
         "tracks": v4_tracks,
-    }
+    }, crop_assets
 
 
 V4_CSS = """
@@ -198,32 +212,70 @@ V4_CSS = """
 #v4-panel{margin:14px 16px 28px;padding:16px;background:#fff;border:1px solid #d5e0db;border-radius:10px}
 .v4-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 .v4-toolbar select,.v4-toolbar input{padding:6px 10px;border:1px solid #bfd0c9;border-radius:6px;font-size:13px}
+.v4-review-nav{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0;font-size:13px}
+.v4-review-nav a{color:#0f5e6e;font-weight:700}
+.v4-review-section-title{font-size:15px;color:#123b43;margin:16px 0 8px}
 .v4-changes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin-bottom:14px}
 .v4-chg{padding:10px 12px;border-radius:8px;border:1px solid #dce6e2;background:#f8fbfa;font-size:12.5px;line-height:1.5}
+.v4-track-pagination{display:flex;align-items:center;justify-content:center;gap:10px;margin:10px 0;color:#173e48;font-size:13px}
+.v4-track-pagination[hidden]{display:none}
+.v4-track-pagination button:disabled{cursor:default}
 .v4-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
-.v4-card{border:1px solid #dce6e2;border-radius:8px;overflow:hidden;background:#fff;cursor:pointer;transition:box-shadow .15s,border-color .15s}
+.v4-card{display:flex;flex-direction:column;border:1px solid #dce6e2;border-radius:8px;overflow:hidden;background:#fff;cursor:pointer;transition:box-shadow .15s,border-color .15s}
 .v4-card:hover,.v4-card.active{border-color:#0f5e6e;box-shadow:0 3px 10px rgba(15,94,110,.15)}
-.v4-card img{width:100%;height:132px;object-fit:cover;background:#eef3f1;display:block}
-.v4-card-body{padding:8px 10px;font-size:12px;line-height:1.5}
+.v4-card img{width:100%;height:132px;flex-shrink:0;object-fit:cover;background:#eef3f1;display:block}
+.v4-track-zoom{position:relative;display:block;width:100%;padding:0;border:0;border-radius:0;cursor:zoom-in}
+.v4-track-zoom:focus-visible{outline:3px solid #0c6877;outline-offset:-3px}
+.v4-track-zoom-label{position:absolute;right:6px;bottom:6px;padding:3px 7px;border-radius:4px;background:#16363cf2;color:#fff;font-size:12px;line-height:1.4}
+.v4-track-image-viewer{box-sizing:border-box;width:min(900px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:14px;border:1px solid #b7d4cd;border-radius:10px;background:#fff;color:#173e48}
+.v4-track-image-viewer::backdrop{background:#0c181ed1}
+.v4-track-image-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.v4-track-image-heading strong{margin-right:auto}
+.v4-track-image-viewer img{display:block;width:100%;height:min(72dvh,700px);object-fit:contain;border-radius:6px;background:#edf5f3}
+.v4-card-body{display:flex;flex-direction:column;flex:1;padding:8px 10px;font-size:12px;line-height:1.5}
 .v4-badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;font-weight:700}
 .v4-badge.hit{background:#dcfce7;color:#166534}
 .v4-badge.miss{background:#ffedd5;color:#9a3412}
 </style>
 """
 
+V4_TRACK_PAGER = """
+  <nav class="v4-track-pagination" aria-label="物体轨迹分页" hidden>
+    <button type="button" class="v4r-button" data-track-page="prev" aria-controls="v4-grid">上一页</button>
+    <span data-track-page-current aria-live="polite"></span>
+    <button type="button" class="v4r-button" data-track-page="next" aria-controls="v4-grid">下一页</button>
+  </nav>
+"""
+
 V4_PANEL_HTML = """
 <section id="v4-panel" class="hidden">
   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-    <h2 style="margin:0;font-size:17px;color:#123b47">🤖 实时闭环 v4 识别巡检（08-27 全期 {frames} 帧 · 轨迹对账后 · {total} 条轨迹）</h2>
-    <span style="font-size:12.5px;color:#4a6570">点击任意实体卡片可在上方 2D 地图中高亮其 3D 位置（🟢 命中 08-27 真值 / 🟠 未匹配真值）</span>
+    <h2 style="margin:0;font-size:17px;color:#123b47">v4 巡检结果与人工复核（08-27 {scope}）</h2>
   </div>
+  <nav class="v4-review-nav" aria-label="v4 复核内容">
+    <a href="#v4-track-title">物体轨迹（{total}）</a>
+    <a href="#v4-change-references">已审定变化（{reference_count}）</a>
+    <a href="#v4-review-list">自动变化、人物活动与动态事件</a>
+  </nav>
+  <h3 id="v4-change-references" class="v4-review-section-title">已审定变化对照</h3>
   <div id="v4-changes-box" class="v4-changes"></div>
+  <section id="v4-review-list" aria-label="变化、人物活动与动态事件复核"></section>
+  <h3 id="v4-track-title" class="v4-review-section-title">物体轨迹</h3>
   <div class="v4-toolbar">
     <label>复核范围
       <select id="v4-filter-quality">
-        <option value="selected">优先复核</option>
-        <option value="deferred">保留待查</option>
         <option value="all">全部合并轨迹</option>
+        <option value="selected">优先复核（{selected}）</option>
+        <option value="deferred">保留待查（{deferred}）</option>
+      </select>
+    </label>
+    <label>人工标注
+      <select id="v4-filter-review">
+        <option value="all">全部标注状态</option>
+        <option value="unreviewed">未标注</option>
+        <option value="error">有误</option>
+        <option value="correct">正确</option>
+        <option value="uncertain">待核</option>
       </select>
     </label>
     <label>匹配状态
@@ -261,8 +313,18 @@ V4_PANEL_HTML = """
     <input id="v4-search" type="search" placeholder="搜索类别 / 轨迹ID / GT ID…">
     <span id="v4-count-label" style="font-size:12.5px;color:#0f5e6e;font-weight:700"></span>
   </div>
+  {pager}
   <div id="v4-grid" class="v4-grid"></div>
+  {pager}
 </section>
+<dialog id="v4-track-image-viewer" class="v4-track-image-viewer" aria-labelledby="v4-track-image-title">
+  <form method="dialog" class="v4-track-image-heading">
+    <strong id="v4-track-image-title"></strong>
+    <a id="v4-track-image-original" class="v4r-link" target="_blank" rel="noopener">同帧原图</a>
+    <button id="v4-track-image-close" class="v4r-button" autofocus>关闭</button>
+  </form>
+  <img id="v4-track-image-full" alt="">
+</dialog>
 """
 
 V4_SCRIPT = r"""
@@ -270,8 +332,22 @@ V4_SCRIPT = r"""
 (function(){
   const V4 = window.__V4_DATA__;
   if (!V4) return;
+  const review = window.V4Review;
+  const trackReviewId = t => `${V4.review.track_scope}:${t.track_id}`;
+  const trackImageViewer = document.getElementById('v4-track-image-viewer');
+  const trackImageTitle = document.getElementById('v4-track-image-title');
+  const trackImage = document.getElementById('v4-track-image-full');
+  const trackImageOriginal = document.getElementById('v4-track-image-original');
   window.selectedV4Track = null;
   window.hoveredV4Track = null;
+
+  function openTrackImage(track, label, original) {
+    trackImageTitle.textContent = label;
+    trackImage.alt = label;
+    trackImage.src = track.crop;
+    trackImageOriginal.href = original.url;
+    trackImageViewer.showModal();
+  }
 
   function showV4Sidebar(t, isHover) {
     if (!t) return;
@@ -393,11 +469,30 @@ V4_SCRIPT = r"""
     gt.textContent='审定证据';
     gt.onclick=()=>openEventZoom(eventsById.get(c.gt_event_id));
     el.append(gt);
+    review.attach(el, {
+      kind: 'change',
+      id: `audit:${c.gt_event_id}`,
+      label: c.gt_summary_zh || tLbl,
+      evidence: [
+        {url: c.live.comparison, label: '流式对比图'},
+        {url: c.comparison, label: '期末重放对比图'},
+      ].filter(item => item.url),
+    });
     chgBox.appendChild(el);
   }
+  review.mount(document.getElementById('v4-review-list'), V4.review);
 
-  let visibleTracks=V4.tracks;
-  function renderV4Grid() {
+  const grid = document.getElementById('v4-grid');
+  const trackTitle = document.getElementById('v4-track-title');
+  const search = document.getElementById('v4-search');
+  const pagers = document.querySelectorAll('.v4-track-pagination');
+  const tracksPerPage = 48;
+  let visibleTracks = V4.tracks;
+  let trackPage = 0;
+  let searchTimer;
+
+  function filterV4Tracks(resetPage = true) {
+    clearTimeout(searchTimer);
     const scope=document.getElementById('v4-filter-quality').value;
     for(const t of V4.tracks){
       t.gt_match = scope==='selected' ? t.selected_match : t.full_match;
@@ -408,7 +503,8 @@ V4_SCRIPT = r"""
     const mobF = document.getElementById('v4-filter-mobility').value;
     const clsF = document.getElementById('v4-filter-cls').value;
     const sortF = document.getElementById('v4-sort').value;
-    const q = document.getElementById('v4-search').value.trim().toLowerCase();
+    const reviewF = document.getElementById('v4-filter-review').value;
+    const q = search.value.trim().toLowerCase();
     const filtered = V4.tracks.filter(t => {
       if (scope!=='all' && scope!==t.quality) return false;
       if (partsF==='multi' && t.parts.length < 2 || partsF==='single' && t.parts.length > 1) return;
@@ -416,6 +512,7 @@ V4_SCRIPT = r"""
       if (matchF === 'miss' && t.matched_gt) return false;
       if (mobF !== 'all' && t.mobility !== mobF) return false;
       if (clsF !== 'all' && t.class_name !== clsF) return false;
+      if (reviewF !== 'all' && review.status('track', trackReviewId(t)) !== reviewF) return false;
       if (q) {
         const hay = `${t.parts.join(" ")} ${t.autolink||""} ${t.track_id} ${t.class_name} ${t.class_zh || ''} ${t.gt_match?.gt_entity_id || ''} ${t.gt_match?.gt_desc_zh || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -431,63 +528,130 @@ V4_SCRIPT = r"""
     } else if (sortF === 'frame_asc') {
       filtered.sort((a, b) => a.first_frame - b.first_frame || a.track_id - b.track_id);
     }
-    visibleTracks=filtered;
-    if(!filtered.includes(window.selectedV4Track))window.selectedV4Track=null;
-    window.hoveredV4Track=null;
+    visibleTracks = filtered;
+    if (!filtered.includes(window.selectedV4Track)) window.selectedV4Track = null;
+    window.hoveredV4Track = null;
+    if (resetPage) trackPage = 0;
     scheduleFlat();
-    const total = V4.tracks.length;
-    document.getElementById('v4-count-label').textContent = filtered.length
-      ? `已全部展示 ${filtered.length} / ${total} 个物体（序号 1 ~ ${filtered.length}）`
-      : `共 0 / ${total} 个物体`;
-    const grid = document.getElementById('v4-grid');
-    grid.innerHTML = '';
+    document.getElementById('v4-count-label').textContent = `符合筛选 ${filtered.length} / ${V4.tracks.length} 条轨迹`;
+    renderV4Page();
+  }
+
+  function renderV4Page() {
+    const pages = Math.max(1, Math.ceil(visibleTracks.length / tracksPerPage));
+    trackPage = Math.min(trackPage, pages - 1);
+    for (const pager of pagers) {
+      pager.hidden = pages === 1;
+      pager.querySelector('[data-track-page=prev]').disabled = trackPage === 0;
+      pager.querySelector('[data-track-page=next]').disabled = trackPage === pages - 1;
+      const label = `第 ${trackPage + 1} / ${pages} 页`;
+      const pageCurrent = pager.querySelector('[data-track-page-current]');
+      if (pageCurrent.textContent !== label) pageCurrent.textContent = label;
+    }
+    if (!visibleTracks.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted';
+      empty.textContent = '当前筛选下没有轨迹。';
+      grid.replaceChildren(empty);
+      return;
+    }
     const frag = document.createDocumentFragment();
-    filtered.forEach((t, idx) => {
-      const seqNo = idx + 1;
+    const start = trackPage * tracksPerPage;
+    visibleTracks.slice(start, start + tracksPerPage).forEach((t, idx) => {
+      const seqNo = start + idx + 1;
       const card = document.createElement('div');
       card.className = 'v4-card' + (window.selectedV4Track?.track_id === t.track_id ? ' active' : '');
+      card.dataset.trackId = t.track_id;
       const badge = t.matched_gt
         ? `<span class="v4-badge hit">命中真值 (${t.gt_match.dist_m}m)</span>`
         : `<span class="v4-badge miss">未匹配真值</span>`;
       const mobBadge = `<span style="display:inline-block;padding:1px 6px;border-radius:4px;background:${t.mobility === 'immovable' ? '#f1f5f9' : '#fef3c7'};color:${t.mobility === 'immovable' ? '#475569' : '#92400e'};font-size:11px;font-weight:700">${t.mobility === 'immovable' ? '🔒 不可移动' : '🚚 可移动'}</span>`;
-      const imgHtml = t.crop ? `<img src="${t.crop}" loading="${idx < 12 ? 'eager' : 'lazy'}" alt="${t.class_zh || t.class_name}">` : '';
+      const imgHtml = t.crop ? `<button type="button" class="v4-track-zoom" aria-haspopup="dialog">
+        <img src="${t.crop}" loading="${idx < 12 ? 'eager' : 'lazy'}" alt="${t.class_zh || t.class_name}">
+        <span class="v4-track-zoom-label">放大查看</span>
+      </button>` : '';
       card.innerHTML = `${imgHtml}<div class="v4-card-body">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;gap:4px;flex-wrap:wrap">
-          <span><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:#e6f0f3;color:#0f3b47;font-weight:700;font-size:11px;margin-right:4px">序号 ${seqNo}/${filtered.length}</span><b>#${t.track_id} ${t.class_zh || t.class_name}</b> <span style="color:#64748b;font-size:11px">(${t.class_name})</span></span>
+          <span><span style="display:inline-block;padding:1px 6px;border-radius:4px;background:#e6f0f3;color:#0f3b47;font-weight:700;font-size:11px;margin-right:4px">序号 ${seqNo}/${visibleTracks.length}</span><b>#${t.track_id} ${t.class_zh || t.class_name}</b> <span style="color:#64748b;font-size:11px">(${t.class_name})</span></span>
         </div>
         <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px">${badge}${mobBadge}</div>
         <div style="color:#135a58">${t.parts.length>1?'合并自 #'+t.parts.join('、#'):'单条轨迹'}${t.original_class&&t.original_class!==t.class_name?' · 由 '+t.original_class+' 复核改类':''}</div>
         <div style="font-size:12px">${t.quality==='selected'?'优先复核':'保留待查'} · ${t.why}</div>
         <div>观测 ${t.num_obs} 帧 (f${t.first_frame}~f${t.last_frame}) · ${(t.sources||[]).join('+')}</div>
-        <div style="color:#5b737d">坐标: (${t.position_m[0].toFixed(2)}, ${t.position_m[1].toFixed(2)}, ${t.position_m[2].toFixed(2)})</div>
+        <div style="color:#5b737d;margin-bottom:8px">坐标: (${t.position_m[0].toFixed(2)}, ${t.position_m[1].toFixed(2)}, ${t.position_m[2].toFixed(2)})</div>
       </div>`;
+      const originalFrame = {
+        url: `/frame?session=${encodeURIComponent(V4.review.track_session)}&index=${t.best_frame}`,
+        label: '同帧原图',
+      };
+      const trackLabel = `#${t.track_id} ${t.class_zh || t.class_name} · 最佳帧 f${t.best_frame}`;
+      const zoom = card.querySelector('.v4-track-zoom');
+      if (zoom) {
+        zoom.setAttribute('aria-label', '放大查看 ' + trackLabel);
+        zoom.onclick = event => {
+          event.stopPropagation();
+          openTrackImage(t, trackLabel, originalFrame);
+        };
+      }
+      review.attachTrack(card.querySelector('.v4-card-body'), {
+        kind: 'track',
+        id: trackReviewId(t),
+        label: trackLabel,
+        original: [originalFrame],
+        evidence: t.crop ? [{url: t.crop, label: '带框截图'}, originalFrame] : [originalFrame],
+      });
       card.onclick = () => {
         window.selectedV4Track = t;
+        grid.querySelector('.v4-card.active')?.classList.remove('active');
+        card.classList.add('active');
         document.getElementById('layer-v4').checked = true;
         showV4Sidebar(t, false);
         show2D();
         const [x,y]=rotateWorld(t.position_m);
         flatView=fitView([x-18,x+18,y-18,y+18]);
         scheduleFlat();
-        renderV4Grid();
       };
       frag.appendChild(card);
     });
-    grid.appendChild(frag);
+    grid.replaceChildren(frag);
   }
 
-  document.getElementById('v4-filter-quality').onchange = renderV4Grid;
-  document.getElementById('v4-filter-merge').onchange = renderV4Grid;
-  document.getElementById('v4-filter-match').onchange = renderV4Grid;
-  document.getElementById('v4-filter-mobility').onchange = renderV4Grid;
-  document.getElementById('v4-filter-cls').onchange = renderV4Grid;
-  document.getElementById('v4-sort').onchange = renderV4Grid;
-  document.getElementById('v4-search').oninput = renderV4Grid;
+  for (const pager of pagers) {
+    for (const control of pager.querySelectorAll('[data-track-page]')) {
+      control.onclick = () => {
+        trackPage += control.dataset.trackPage === 'next' ? 1 : -1;
+        renderV4Page();
+        trackTitle.scrollIntoView({block: 'start'});
+      };
+    }
+  }
+  for (const control of document.querySelectorAll('#v4-panel .v4-toolbar select')) {
+    control.onchange = () => filterV4Tracks();
+  }
+  search.oninput = () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(filterV4Tracks, 120);
+  };
   document.getElementById('layer-v4').onchange = () => { if (typeof scheduleFlat === 'function') scheduleFlat(); };
 
   // Hook into tab buttons for v4 tab
   const v4Btn = document.getElementById('v4-tab');
   const v4Panel = document.getElementById('v4-panel');
+  function refreshTrackFilter() {
+    if (!v4Panel.classList.contains('hidden') && document.getElementById('v4-filter-review').value !== 'all') {
+      filterV4Tracks(false);
+    }
+  }
+  window.addEventListener('v4-reviews-loaded', refreshTrackFilter);
+  window.addEventListener('v4-review-updated', event => {
+    if (event.detail?.kind === 'track' && event.detail.statusChanged) refreshTrackFilter();
+  });
+  v4Panel.querySelectorAll('.v4-review-nav a').forEach(link => {
+    link.addEventListener('click', event => {
+      event.preventDefault();
+      document.querySelector(link.hash)?.scrollIntoView({block: 'start'});
+    });
+  });
   const jump = document.getElementById('v4-jump');
   jump.onclick=()=>v4Panel.scrollIntoView({block:'start'});
   const periodBar = document.querySelector('.period-toolbar');
@@ -501,7 +665,7 @@ V4_SCRIPT = r"""
       if (isV4) {
         document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === v4Btn));
         show2D();
-        renderV4Grid();
+        filterV4Tracks(false);
         if (window.selectedV4Track) showV4Sidebar(window.selectedV4Track, false);
         else {
           const intro = document.getElementById('intro');
@@ -640,7 +804,14 @@ V4_SCRIPT = r"""
           if (hit) {
             window.selectedV4Track = hit;
             showV4Sidebar(hit, false);
-            renderV4Grid();
+            const hitPage = Math.floor(visibleTracks.indexOf(hit) / tracksPerPage);
+            if (hitPage === trackPage) {
+              grid.querySelector('.v4-card.active')?.classList.remove('active');
+              grid.querySelector(`[data-track-id="${hit.track_id}"]`)?.classList.add('active');
+            } else {
+              trackPage = hitPage;
+              renderV4Page();
+            }
             if (typeof scheduleFlat === 'function') scheduleFlat();
             return;
           }
@@ -751,8 +922,9 @@ def main():
         ).fetchone()
         if not row or row[0] != fingerprint.hexdigest():
             raise ValueError("Mismatched run and retrieval snapshot")
-    v4 = build_v4_payload(run)
+    v4, crop_assets = build_v4_payload(run, inline_crops=args.preview)
     mem, assets = memory_payload(args.db, v4)
+    assets.update(crop_assets)
     alerts = json.loads((run / "alerts.json").read_text())
     for change in v4["changes"]["gt_change_details"]:
         for alert in alerts["tier2_confirmed"] + alerts["rejected_or_pending"]:
@@ -781,7 +953,7 @@ def main():
                     image.read_bytes()
                 ).decode("ascii")
     obj, rt, chg = v4["obj"], v4["runtime"], v4["changes"]
-    total, hit, frames = len(v4["tracks"]), obj["matched_pairs"], rt["frames"]
+    total, frames = len(v4["tracks"]), rt["frames"]
     banner = f"""<div class="v4-banner">
   <div class="v4-kpis">
     <div class="v4-kpi">当帧定位 / 含回填<b>{rt["live_localized_frames"] / frames:.1%} / {rt["localized_frames"] / frames:.1%}</b></div>
@@ -805,7 +977,9 @@ def main():
 
     title = "园区 4D 记忆巡检 · 08-13 / 08-27"
     html = html.replace(title, "园区 4D 记忆巡检 · v4 · 08-13 / 08-27")
-    inject("</head>", V4_CSS + "</head>")
+    review_css = (HERE / "v4_review_panel.css").read_text(encoding="utf-8")
+    review_js = (HERE / "v4_review_panel.js").read_text(encoding="utf-8")
+    inject("</head>", V4_CSS + '<style id="v4-review-style">' + review_css + "</style></head>")
     inject('<div class="tabs">', banner + '<div class="tabs">')
     event = '<button id="event-tab" data-tab="events">📅 事件记忆巡检</button>'
     inject(
@@ -814,7 +988,7 @@ def main():
         + f"""
   <button id="memory-tab" data-tab="memory">地点与问答（{len(mem)}）</button>
   <button id="v4-tab" data-tab="v4">v4 实时识别巡检（{total}）</button>
-  <button id="v4-jump" type="button" class="hidden">查看变化证据与轨迹 ↓</button>""",
+  <button id="v4-jump" type="button" class="hidden">查看物体、变化与事件 ↓</button>""",
     )
     inject(
         '<div class="period-toolbar">',
@@ -835,6 +1009,13 @@ def main():
     # Put streaming and finalized measurements on separate rows.
     replay = json.loads((run / "replay.json").read_text())
     original = Path(replay["source"]).resolve()
+    review, review_assets = build_review_payload(run, original, REVIEWED_DB, PROJECT, CLASS_ZH)
+    v4["review"] = {
+        **review,
+        "track_scope": hashlib.sha256((run / "tracks.json").read_bytes()).hexdigest()[:16],
+        "track_session": P2_DATASET.name,
+    }
+    assets.update(review_assets)
     live = json.loads((original / "evaluation.json").read_text())
     live_obj, live_chg = live["object_detection"], live["change_detection"]
     if live["runtime"] != rt:
@@ -852,12 +1033,22 @@ def main():
                     "ascii"
                 )
     priority = v4["quality"]
+    scope = f"全期 {frames:,} 帧"
+    if rt.get("source_frames", frames) > frames:
+        scope = f"处理 {frames:,} / {rt['source_frames']:,} 帧"
     summary = f"""<p class="muted">流式输出 {live_obj["pred_tracks"]} 条，召回 {live_obj["recall_overall"]:.1%}，对审定集精确率 {live_obj["precision_vs_gt"]:.1%}，严格变化候选 {live_chg["candidates_hit"]}/{live_chg["gt_changes_total"]}，模型确认 {live_chg["vlm_confirmed_hit"]}/{live_chg["gt_changes_total"]}。
     下方为轨迹合并和重放后的结果，另用 {replay["preparation_s"] + replay["review_queue_s"]:.1f} 秒。模型共确认 {chg["tier2_confirmed_total"]} 条，其中 {chg["vlm_confirmed_hit"]} 条匹配审定变化。
     <a href="/guide/v4-live.md" target="_blank" rel="noopener">流式验收明细</a></p>
-    <p><b>优先复核 {priority["selected"]} 条</b> · 单独一对一匹配 {priority["matched"]}/{obj["gt_objects"]}，召回 {priority["recall"]:.1%}，对审定集精确率 {priority["precision"]:.1%}。其余 {priority["deferred"]} 条可切换到“保留待查”。全部轨迹和待查视图用全量匹配，优先复核视图重新匹配。</p>"""
-    panel = V4_PANEL_HTML.format(total=total, hit=hit, miss=total - hit, frames=f"{frames:,}")
-    panel = panel.replace('<div id="v4-changes-box"', summary + '<div id="v4-changes-box"')
+    <p>当前可标注全部 {total} 条轨迹。优先复核子集 {priority["selected"]} 条，按独立匹配命中 {priority["matched"]}/{obj["gt_objects"]}。</p>"""
+    panel = V4_PANEL_HTML.format(
+        total=total,
+        scope=scope,
+        reference_count=len(chg["gt_change_details"]),
+        selected=priority["selected"],
+        deferred=priority["deferred"],
+        pager=V4_TRACK_PAGER,
+    )
+    panel = panel.replace('<nav class="v4-review-nav"', summary + '<nav class="v4-review-nav"')
 
     def script_data(data):
         return json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).replace(
@@ -872,20 +1063,24 @@ def main():
         + ";window.__PLACE_HISTORY__="
         + script_data(mem)
         + ";</script>"
+        + '<script id="v4-review-script">'
+        + review_js
+        + "</script>"
         + V4_SCRIPT
         + "<script>"
         + (HERE / "memory_panel.js").read_text()
         + "</script></body>",
     )
     target = run / ("preview_showcase.html" if args.preview else "latest_showcase.html")
+    if not args.preview:
+        for name, asset in assets.items():
+            link(asset, name)
     tmp = target.with_suffix(".tmp")
     tmp.write_text(html, encoding="utf-8")
     os.replace(tmp, target)
     print(f"[publish] {target} · {len(assets)} images")
     if args.preview:
         return
-    for name, asset in assets.items():
-        link(asset, name)
     link(HERE / "runs/full-0827-v3/latest_showcase.html", "v3-showcase.html")
     link(run / "验收报告.md", "v4-report.md")
     link(original / "验收报告.md", "v4-live.md")

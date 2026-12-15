@@ -1,4 +1,1 @@
-enable_node_merging: false
-update_functors:
-  buildings:
-    type: UpdateBuildingsFunctor
+../../../../mapping/config/building-only.yaml

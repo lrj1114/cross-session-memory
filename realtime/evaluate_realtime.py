@@ -360,6 +360,12 @@ def evaluate_run(run_dir: Path, reviewed_db: Path, dataset_dir: Path, gt_align_p
             f"- 实际 {runtime['wall_s']} s，{runtime['wall_fps']} FPS，单帧 P50 / P95 / 最大值 {runtime['wall_ms_p50']} / {runtime['wall_ms_p95']} / {runtime['wall_ms_max']} ms，超过 100 ms 共 {runtime['over_100ms']} 帧。",
             "- 含本地读盘和回填，不含加载模型、慢队列排空或额外重放。",
         ]
+        if runtime.get("source_frames", runtime["frames"]) > runtime["frames"]:
+            lines.append(
+                f"- 处理原帧区间 [{runtime['first_processed_frame']}, "
+                f"{runtime['end_processed_frame_exclusive']})，原录像共 {runtime['source_frames']} 帧。"
+                "定位覆盖以保留帧为分母，物体和变化评测沿用整期审定集。"
+            )
         if "wall_with_drain_fps" in runtime:
             lines.append(
                 f"- 加上流式队列排空共 {runtime['wall_with_drain_s']} s，平均 {runtime['wall_with_drain_fps']} FPS。"

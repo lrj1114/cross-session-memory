@@ -9,14 +9,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
 import cv2
 import numpy as np
+from activity_people import write_person_frame
 from online_updater import OnlineMemoryUpdater, init_phase1_only_db
 from perception_tracker import HybridPerceptionTracker
 from relocalizer import OnlineRelocalizer
@@ -29,7 +33,11 @@ def load_frame(dataset_dir: Path, idx: int):
     bgr = cv2.imread(str(rgb_path), cv2.IMREAD_COLOR)
     if bgr is None:
         raise OSError(f"missing RGB frame: {rgb_path}")
-    return bgr, cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), np.load(dataset_dir / "depth" / f"{idx:06d}.npy")
+    return (
+        bgr,
+        cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB),
+        np.load(dataset_dir / "depth" / f"{idx:06d}.npy"),
+    )
 
 
 def iter_frames(dataset_dir: Path, start: int, end: int):
@@ -58,6 +66,7 @@ def run_pipeline(
     start: int = 0,
     limit: int | None = None,
     cache_lost_detections: bool = False,
+    collect_activity: bool = False,
 ):
     session_id = session_id or dataset_dir.name
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -100,14 +109,20 @@ def run_pipeline(
                     "elapsed_ms": item["elapsed_ms"],
                     "method": "unlocalized",
                 }
-        print(f"[realtime] Loaded {len(pre_poses)} online relocalized poses from {reuse_poses}")
+        print(
+            f"[realtime] Loaded {len(pre_poses)} online relocalized poses from {reuse_poses}"
+        )
     else:
-        reloc = OnlineRelocalizer(map_index_dir, device_str=device_str)
+        reloc = OnlineRelocalizer(
+            map_index_dir, device_str=device_str, query_camera=cam
+        )
 
     # 2. Initialize isolated Phase-1-only SQLite copy
     db_path = out_dir / "memory.sqlite3"
     captured_at = datetime.fromtimestamp(float(timestamps[0]), timezone.utc).isoformat()
-    con = init_phase1_only_db(reviewed_db, db_path, session_id=session_id, captured_at=captured_at)
+    con = init_phase1_only_db(
+        reviewed_db, db_path, session_id=session_id, captured_at=captured_at
+    )
     db_lock = threading.Lock()
 
     # 3. Start async SlowWorker (VLM + Chinese archiving + Tier-2 alerts)
@@ -121,7 +136,11 @@ def run_pipeline(
     )
     # 4. Initialize Mid-channel perception + online updater
     tracker = HybridPerceptionTracker(
-        camera_k=k, img_w=w, img_h=h, device_str=device_str, gdino_interval=gdino_interval
+        camera_k=k,
+        img_w=w,
+        img_h=h,
+        device_str=device_str,
+        gdino_interval=gdino_interval,
     )
     updater = OnlineMemoryUpdater(
         con=con,
@@ -142,12 +161,28 @@ def run_pipeline(
     min_track_obs = 4 if gdino_interval == 0 else 2
     departure_candidates = []
     cached = {}
+    activity_dir = out_dir / "activity"
+    people_log = activity_dir / "humans-detected.jsonl"
+    people_temp = people_log.with_suffix(".tmp")
+    if collect_activity:
+        activity_dir.mkdir(exist_ok=True)
 
     t_wall0 = t_previous = time.perf_counter()
-    with (out_dir / "poses_live.ndjson").open("w", encoding="utf-8") as pfh:
+    with (
+        (out_dir / "poses_live.ndjson").open("w", encoding="utf-8") as pfh,
+        (
+            people_temp.open("w", encoding="utf-8")
+            if collect_activity
+            else nullcontext()
+        ) as people_stream,
+    ):
         for fidx, frame in iter_frames(dataset_dir, start, end):
-            _bgr, rgb, depth = frame
-            rec = pre_poses[fidx] if pre_poses is not None else reloc.localize_frame(fidx, rgb, depth)
+            bgr, rgb, depth = frame
+            rec = (
+                pre_poses[fidx]
+                if pre_poses is not None
+                else reloc.localize_frame(fidx, rgb, depth)
+            )
             recovered = rec.pop("backfilled", [])
             records[fidx] = rec
             pfh.write(json.dumps(rec, separators=(",", ":")) + "\n")
@@ -159,6 +194,15 @@ def run_pipeline(
                 t_p = time.perf_counter()
                 cached[fidx] = tracker.prepare_detections(*frame)
                 perc_ms = (time.perf_counter() - t_p) * 1000.0
+            if people_stream is not None and rec["status"] != "localized":
+                t_p = time.perf_counter()
+                people = (
+                    cached[fidx]["people"]
+                    if fidx in cached
+                    else tracker.detect_people(bgr)
+                )
+                write_person_frame(people_stream, fidx, people)
+                perc_ms += (time.perf_counter() - t_p) * 1000.0
             for item in [*recovered, rec]:
                 if item["status"] != "localized":
                     continue
@@ -176,6 +220,8 @@ def run_pipeline(
                 else:
                     images = frame if idx == fidx else load_frame(dataset_dir, idx)
                     pres = tracker.process_frame(idx, *images, pose)
+                if people_stream is not None and idx == fidx:
+                    write_person_frame(people_stream, idx, pres["people"])
                 t_u = time.perf_counter()
                 perc_ms += (t_u - t_p) * 1000.0
                 localized_frames += 1
@@ -184,7 +230,9 @@ def run_pipeline(
                     for tr in tracker.ready_tracks(idx, min_obs=min_track_obs):
                         updater.update_from_track(tr, fidx)
                     if localized_frames % 10 == 0 and idx == fidx:
-                        departure_candidates.extend(updater.active_frustum_check(idx, pose, depth, pres["obs"]))
+                        departure_candidates.extend(
+                            updater.active_frustum_check(idx, pose, depth, pres["obs"])
+                        )
                     if localized_frames % 50 == 0:
                         con.commit()
                 upd_ms += (time.perf_counter() - t_u) * 1000.0
@@ -219,16 +267,23 @@ def run_pipeline(
         if hasattr(updater, "finalize_departures"):
             updater.finalize_departures()
         con.commit()
+    if collect_activity:
+        people_temp.replace(people_log)
     wall_s = time.perf_counter() - t_wall0
     wall_times = np.asarray([t["wall_ms"] for t in timings])
     lost = {i for i, item in records.items() if item["status"] != "localized"}
     lost_frames = len(lost)
-    lost_pollution = len(lost.intersection(i for tr in tracker.tracks.values() for i in tr.frames))
+    lost_pollution = len(
+        lost.intersection(i for tr in tracker.tracks.values() for i in tr.frames)
+    )
     with poses_out_path.open("w", encoding="utf-8") as fh:
         for item in records.values():
             fh.write(json.dumps(item, separators=(",", ":")) + "\n")
     runtime = {
         "frames": len(records),
+        "source_frames": len(timestamps),
+        "first_processed_frame": start,
+        "end_processed_frame_exclusive": end,
         "session_id": session_id,
         "captured_at": captured_at,
         "cache_lost_detections": cache_lost_detections,
@@ -247,15 +302,19 @@ def run_pipeline(
         "over_100ms": int((wall_times > 100).sum()),
     }
     print("[realtime] Draining async SlowWorker queue...")
-    slow.stop_and_drain(timeout_s=max(180., 30. * max_vlm_calls))
+    slow.stop_and_drain(timeout_s=max(180.0, 30.0 * max_vlm_calls))
     for review in [*slow.confirmed_alerts, *slow.rejected_candidates]:
         track = tracker.tracks.get(review.get("track_id"))
         linked = review.get("new_entity_id") or review.get("continued_entity_id")
         if track is not None and linked:
             track.matched_entity_id = linked
     runtime["wall_with_drain_s"] = round(time.perf_counter() - t_wall0, 3)
-    runtime["wall_with_drain_fps"] = round(len(records) / max(runtime["wall_with_drain_s"], .001), 2)
-    (out_dir / "runtime.json").write_text(json.dumps(runtime, indent=2), encoding="utf-8")
+    runtime["wall_with_drain_fps"] = round(
+        len(records) / max(runtime["wall_with_drain_s"], 0.001), 2
+    )
+    (out_dir / "runtime.json").write_text(
+        json.dumps(runtime, indent=2), encoding="utf-8"
+    )
     with db_lock:
         con.commit()
     con.close()
@@ -291,9 +350,15 @@ def run_pipeline(
             }
         )
 
-    (out_dir / "tentative_tracks.json").write_text(json.dumps(candidates, ensure_ascii=False), encoding="utf-8")
-    (out_dir / "tracks.json").write_text(json.dumps(tracks_dump, indent=2, ensure_ascii=False), encoding="utf-8")
-    (out_dir / "timings.json").write_text(json.dumps(timings, separators=(",", ":")), encoding="utf-8")
+    (out_dir / "tentative_tracks.json").write_text(
+        json.dumps(candidates, ensure_ascii=False), encoding="utf-8"
+    )
+    (out_dir / "tracks.json").write_text(
+        json.dumps(tracks_dump, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    (out_dir / "timings.json").write_text(
+        json.dumps(timings, separators=(",", ":")), encoding="utf-8"
+    )
     (out_dir / "alerts.json").write_text(
         json.dumps(
             {
@@ -317,16 +382,142 @@ def run_pipeline(
     )
 
 
+def replay_activity(dataset: Path, out_dir: Path, session_id: str, device: str) -> dict:
+    """Complete activity classification and mask evidence for a full recording."""
+    started = time.perf_counter()
+    activity = out_dir / "activity"
+    motion = activity / "motion-gates"
+    motion_cmd = [
+        sys.executable,
+        "-u",
+        str(PROJECT / "mapping/scripts/prepare_fullres_motion.py"),
+        "--dataset",
+        str(dataset),
+        "--v4-poses",
+        str(out_dir / "poses.ndjson"),
+        "--output",
+        str(motion),
+    ]
+    print(
+        "[activity] Replaying person, interaction and dynamic vehicle events",
+        flush=True,
+    )
+    with subprocess.Popen(motion_cmd) as motion_process:
+        event_started = time.perf_counter()
+        subprocess.run(
+            [
+                sys.executable,
+                "-u",
+                str(HERE / "run_activity_events.py"),
+                "--run-dir",
+                str(out_dir),
+                "--dataset",
+                str(dataset),
+                "--session-id",
+                session_id,
+                "--device",
+                device,
+            ],
+            check=True,
+        )
+        event_s = time.perf_counter() - event_started
+        code = motion_process.wait()
+        if code:
+            raise subprocess.CalledProcessError(code, motion_cmd)
+    mask_started = time.perf_counter()
+    subprocess.run(
+        [
+            sys.executable,
+            "-u",
+            str(HERE / "activity_masks.py"),
+            "--dataset",
+            str(dataset),
+            "--events",
+            str(activity / "events.json"),
+            "--human-review",
+            str(activity / "human-review.json"),
+            "--humans-log",
+            str(activity / "humans-detected.jsonl"),
+            "--vehicle-review",
+            str(activity / "vehicle-events.json"),
+            "--motion-masks",
+            str(motion),
+            "--output",
+            str(activity / "activity-masks"),
+            "--device",
+            device,
+        ],
+        check=True,
+    )
+    finished = time.perf_counter()
+    motion_report = json.loads((motion / "report.json").read_text(encoding="utf-8"))
+    return {
+        "wall_s": round(finished - started, 3),
+        "event_branches_wall_s": round(event_s, 3),
+        "motion_compute_s": round(motion_report["elapsed_s"], 3),
+        "evidence_masks_wall_s": round(finished - mask_started, 3),
+    }
+
+
+def plan_frames(args, timestamps):
+    frame_count = len(timestamps)
+    requested_end = (
+        frame_count if args.limit is None else min(frame_count, args.start + args.limit)
+    )
+    if not 0 <= args.start < requested_end <= frame_count:
+        raise ValueError("Requested frame range is empty or outside the dataset")
+    complete = args.start == 0 and requested_end == frame_count
+    if args.outdoor_range is not None:
+        start, end = args.outdoor_range
+        if not 0 <= start < end <= frame_count:
+            raise ValueError("Outdoor range is empty or outside the dataset")
+        plan = {"mode": "manual", "start_frame": start, "end_frame_exclusive": end}
+    elif complete and not args.keep_indoor:
+        from indoor_trim import detect_outdoor_range
+
+        plan = detect_outdoor_range(args.dataset, timestamps, args.device)
+        plan["mode"] = "auto"
+    else:
+        plan = {
+            "mode": "off" if args.keep_indoor else "explicit_window",
+            "start_frame": args.start,
+            "end_frame_exclusive": requested_end,
+        }
+    start, end = plan["start_frame"], plan["end_frame_exclusive"]
+    if not args.start <= start < end <= requested_end:
+        raise ValueError(
+            "Outdoor selection returned a range outside the requested frames"
+        )
+    plan.update(
+        source_frames=frame_count,
+        requested_start_frame=args.start,
+        requested_end_frame_exclusive=requested_end,
+        processed_frames=end - start,
+        removed_head_frames=start - args.start,
+        removed_tail_frames=requested_end - end,
+        first_frame_time_s=round(timestamps[start] - timestamps[0], 3),
+        last_frame_time_s=round(timestamps[end - 1] - timestamps[0], 3),
+    )
+    return plan, complete
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
         "--dataset",
         type=Path,
-        default=PROJECT / "daaam-runtime/multi-session-20261031/datasets/20260827_151638",
+        default=PROJECT
+        / "daaam-runtime/multi-session-20261031/datasets/20260827_151638",
     )
-    p.add_argument("--phase1", type=Path, default=PROJECT / "new-system/261130/dataset-1280x720")
+    p.add_argument(
+        "--phase1", type=Path, default=PROJECT / "new-system/261130/dataset-1280x720"
+    )
     p.add_argument("--map-index", type=Path, default=HERE / "map_index")
-    p.add_argument("--reviewed-db", type=Path, default=HERE / "backup/master_memory-reviewed.sqlite3")
+    p.add_argument(
+        "--reviewed-db",
+        type=Path,
+        default=HERE / "backup/master_memory-reviewed.sqlite3",
+    )
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--session-id", default=None)
     p.add_argument("--device", type=str, default="cuda:0")
@@ -338,11 +529,59 @@ def main():
     )
     p.add_argument("--reuse-poses", type=Path, default=None)
     p.add_argument("--no-vlm", action="store_true")
+    p.add_argument(
+        "--skip-activity",
+        action="store_true",
+        help="Skip the full-recording activity and mask replay",
+    )
     p.add_argument("--max-vlm-calls", type=int, default=60)
     p.add_argument("--start", type=int, default=0)
     p.add_argument("--limit", type=int, default=None)
+    trim = p.add_mutually_exclusive_group()
+    trim.add_argument(
+        "--keep-indoor",
+        action="store_true",
+        help="Keep all requested frames instead of automatically trimming indoor ends",
+    )
+    trim.add_argument(
+        "--outdoor-range",
+        nargs=2,
+        type=int,
+        metavar=("START", "END_EXCLUSIVE"),
+        help="Select the outdoor interval explicitly, by original frame index",
+    )
+    p.add_argument(
+        "--trim-only",
+        action="store_true",
+        help="Plan the frame interval and write trim.json without running perception",
+    )
     args = p.parse_args()
+    if args.outdoor_range is not None and (args.start != 0 or args.limit is not None):
+        p.error("--outdoor-range cannot be combined with --start or --limit")
+    started = time.perf_counter()
+    timestamps = json.loads(
+        (args.dataset / "timestamps.json").read_text(encoding="utf-8")
+    )
+    plan, complete = plan_frames(args, timestamps)
+    start, end = plan["start_frame"], plan["end_frame_exclusive"]
+    args.out.mkdir(parents=True, exist_ok=True)
+    report = args.out / "trim.json"
+    temporary = report.with_suffix(".tmp")
+    temporary.write_text(
+        json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    temporary.replace(report)
+    decision = f" ({plan['status']})" if "status" in plan else ""
+    print(
+        f"[trim] {plan['mode']}{decision}: keeping source frames [{start}, {end}) "
+        f"of {len(timestamps)}; details in {report}",
+        flush=True,
+    )
+    if args.trim_only:
+        return
+    activity_enabled = not args.skip_activity and not args.no_vlm and complete
 
+    front_started = time.perf_counter()
     run_pipeline(
         dataset_dir=args.dataset,
         session_id=args.session_id,
@@ -356,9 +595,24 @@ def main():
         cache_lost_detections=args.cache_lost_detections,
         enable_vlm=not args.no_vlm,
         max_vlm_calls=args.max_vlm_calls,
-        start=args.start,
-        limit=args.limit,
+        start=start,
+        limit=end - start,
+        collect_activity=activity_enabled,
     )
+    if activity_enabled:
+        front_s = time.perf_counter() - front_started
+        timing = replay_activity(
+            args.dataset, args.out, args.session_id or args.dataset.name, args.device
+        )
+        timing.update(
+            front_with_startup_and_drain_wall_s=round(front_s, 3),
+            input_planning_wall_s=round(front_started - started, 3),
+            full_run_wall_s=round(time.perf_counter() - started, 3),
+        )
+        target = args.out / "activity/timing.json"
+        temporary = target.with_suffix(".tmp")
+        temporary.write_text(json.dumps(timing, indent=2) + "\n", encoding="utf-8")
+        temporary.replace(target)
 
 
 if __name__ == "__main__":
