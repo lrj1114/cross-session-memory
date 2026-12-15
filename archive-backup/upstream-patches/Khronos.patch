@@ -1,0 +1,215 @@
+diff --git a/khronos/include/khronos/active_window/active_window.h b/khronos/include/khronos/active_window/active_window.h
+index ae6aa252d74e1ad77f4a8667de601d46b475ab95..d78b31124d4bc29fdee62f137cd7541a8a77338a 100644
+--- a/khronos/include/khronos/active_window/active_window.h
++++ b/khronos/include/khronos/active_window/active_window.h
+@@ -106,6 +106,8 @@ class ActiveWindow : public hydra::ActiveWindowModule {
+   const VolumetricMap& getMap() const { return map_; }
+   const FrameData& getLatestFrameData() const { return frame_data_buffer_.getLatestData(); }
+   const Tracks& getTracks() const { return tracker_->getTracks(); }
++  size_t processedInputCount() const override { return num_frames_processed_; }
++  void flushOutput() override;
+ 
+   // Module setup.
+   /**
+diff --git a/khronos/include/khronos/active_window/motion_detection/free_space_motion_detector.h b/khronos/include/khronos/active_window/motion_detection/free_space_motion_detector.h
+index 403bc1da5d881c7b466182d072e5579635dc8b8f..6bf8dcb4ae9ee88eff49ed83d5df3ffc39521d59 100644
+--- a/khronos/include/khronos/active_window/motion_detection/free_space_motion_detector.h
++++ b/khronos/include/khronos/active_window/motion_detection/free_space_motion_detector.h
+@@ -92,6 +92,10 @@ class FreeSpaceMotionDetector : public MotionDetector {
+     // form of ground plane removal.
+     float min_z_coordinate = -10000.f;
+ 
++    // Optional RGB-D scene-flow evidence, prepared from the same input and poses.
++    // Empty preserves the native detector. Non-empty fails closed on missing data.
++    std::string verification_mask_dir;
++
+     // Number of threads to use.
+     int num_threads = hydra::GlobalInfo::instance().getConfig().default_num_threads;
+   } const config;
+@@ -117,6 +121,8 @@ class FreeSpaceMotionDetector : public MotionDetector {
+    */
+   void processInput(const VolumetricMap& map, FrameData& data) override;
+ 
++  Image verification_mask_;
++
+   // Processing functions.
+ 
+   /**
+diff --git a/khronos/include/khronos/active_window/tracking/max_iou_tracker.h b/khronos/include/khronos/active_window/tracking/max_iou_tracker.h
+index 4a3045955b1f60658e9fbbb9d9d651420b820dde..a26bf5462669d3cfb699b9fdb0a3a8540975a66d 100644
+--- a/khronos/include/khronos/active_window/tracking/max_iou_tracker.h
++++ b/khronos/include/khronos/active_window/tracking/max_iou_tracker.h
+@@ -82,6 +82,11 @@ class MaxIoUTracker : public Tracker {
+     // Allows the dynamic object to move at mostthis distance [m] between frames.
+     float max_dynamic_distance = 1.f;
+ 
++    // Optional time-aware association guards. Zero preserves the native behavior.
++    float max_dynamic_gap_s = 0.f;
++    float max_dynamic_speed_mps = 0.f;
++    float dynamic_position_tolerance_m = 0.1f;
++
+     // Duration [s] until tracks become deactivated, leaving the active window.
+     float temporal_window = 3.f;
+ 
+diff --git a/khronos/src/active_window/active_window.cpp b/khronos/src/active_window/active_window.cpp
+index 52516710b101abc9369d33eb6fd3e10a26df948e..a2a3a3a7e6823d35592e0cae94b0749882de7623 100644
+--- a/khronos/src/active_window/active_window.cpp
++++ b/khronos/src/active_window/active_window.cpp
+@@ -173,6 +173,21 @@ hydra::ActiveWindowOutput::Ptr ActiveWindow::spinOnce(const hydra::InputPacket&
+   return output;
+ }
+ 
++void ActiveWindow::flushOutput() {
++  std::lock_guard<std::mutex> lock(mutex_);
++  if (!num_frames_processed_ || last_full_upated_ == latest_stamp_) {
++    return;
++  }
++  const auto& data = frame_data_buffer_.getLatestData();
++  auto output = extractOutputData(data, false);
++  output->sensor_data = std::make_shared<hydra::InputData>(data.input);
++  last_full_upated_ = latest_stamp_;
++  for (const auto& block : map_.getTsdfLayer()) {
++    block.clearUpdated();
++  }
++  output_queue_->push(output);
++}
++
+ void ActiveWindow::finishMapping() {
+   std::lock_guard<std::mutex> lock(mutex_);
+ 
+diff --git a/khronos/src/active_window/motion_detection/free_space_motion_detector.cpp b/khronos/src/active_window/motion_detection/free_space_motion_detector.cpp
+index 7bd8a3680d003d85cec027a6d643081dba989384..b4f0920855f1e9cedf2ba155f2eef5a96c9555c6 100644
+--- a/khronos/src/active_window/motion_detection/free_space_motion_detector.cpp
++++ b/khronos/src/active_window/motion_detection/free_space_motion_detector.cpp
+@@ -38,6 +38,8 @@
+ #include "khronos/active_window/motion_detection/free_space_motion_detector.h"
+ 
+ #include <future>
++#include <fstream>
++#include <stdexcept>
+ #include <string>
+ #include <vector>
+ 
+@@ -58,6 +60,7 @@ void declare_config(FreeSpaceMotionDetector::Config& config) {
+   field(config.min_separation_distance, "min_separation_distance", "voxels");
+   field(config.max_range, "max_range", "m");
+   field(config.min_z_coordinate, "min_z_coordinate", "m");
++  field(config.verification_mask_dir, "verification_mask_dir");
+   field<ThreadNumConversion>(config.num_threads, "num_threads");
+ 
+   check(config.num_threads, GT, 0, "num_threads");
+@@ -74,6 +77,21 @@ void FreeSpaceMotionDetector::processInput(const VolumetricMap& map, FrameData&
+   processing_stamp_ = data.input.timestamp_ns;
+   Timer timer("motion_detection/all", processing_stamp_);
+ 
++  verification_mask_ = Image();
++  if (!config.verification_mask_dir.empty()) {
++    const auto path = config.verification_mask_dir + "/" + std::to_string(processing_stamp_) + ".bin";
++    std::ifstream stream(path, std::ios::binary | std::ios::ate);
++    const auto bytes = static_cast<std::streamoff>(data.input.vertex_map.rows * data.input.vertex_map.cols);
++    if (!stream || stream.tellg() != bytes) {
++      throw std::runtime_error("Missing or invalid RGB-D motion evidence: " + path);
++    }
++    verification_mask_ = Image(data.input.vertex_map.rows, data.input.vertex_map.cols, CV_8UC1);
++    stream.seekg(0);
++    if (!stream.read(reinterpret_cast<char*>(verification_mask_.data), bytes)) {
++      throw std::runtime_error("Cannot read RGB-D motion evidence: " + path);
++    }
++  }
++
+   // Detect all moving object seeds.
+   GlobalIndexSet voxel_seeds;
+   BlockToPointsMap point_map;
+@@ -166,6 +184,11 @@ void FreeSpaceMotionDetector::setUpPointMapPart(const FrameData& data,
+   // fall into the block.
+   for (int v = 0; v < data.input.vertex_map.rows; v++) {
+     for (int u = u_start; u < u_stop; u++) {
++      // Gate both seeds and growing cluster support; otherwise static boundary
++      // pixels can still be absorbed into a verified seed's centroid.
++      if (!verification_mask_.empty() && verification_mask_.at<unsigned char>(v, u) == 0) {
++        continue;
++      }
+       const float range = data.input.range_image.at<InputData::RangeType>(v, u);
+       if (range <= 0.f || range > config.max_range) {
+         continue;
+diff --git a/khronos/src/active_window/object_extraction/object_worker_pool.cpp b/khronos/src/active_window/object_extraction/object_worker_pool.cpp
+index 262ef86794a2d641a033acb206e7108e0f34fc81..edb4351e298db87749ef53f46eb1fc517561a336 100644
+--- a/khronos/src/active_window/object_extraction/object_worker_pool.cpp
++++ b/khronos/src/active_window/object_extraction/object_worker_pool.cpp
+@@ -75,11 +75,14 @@ void ObjectWorkerPool::stop() {
+   }
+ 
+   spin_thread_.reset();
++  // Detached extraction tasks still access extractor_, output_mutex_ and output_.
++  // Their final decrement must precede destruction of any of those members.
++  join();
+ }
+ 
+ void ObjectWorkerPool::join() {
+   CLOG(5) << "Joining " << curr_workers_ << " extraction threads!";
+-  while (curr_workers_ > 0) {
++  while (!work_queue_.empty() || curr_workers_ > 0) {
+     CLOG(10) << "Waiting on " << curr_workers_ << " extraction threads to finish!";
+     std::this_thread::sleep_for(10ms);
+   }
+@@ -117,7 +120,7 @@ void ObjectWorkerPool::spin() {
+     return;
+   }
+ 
+-  while (!should_shutdown_) {
++  while (!should_shutdown_ || !work_queue_.empty()) {
+     if (!work_queue_.poll(config.poll_time_us)) {
+       continue;
+     }
+@@ -138,11 +141,12 @@ void ObjectWorkerPool::runOnce(Request::Ptr req) const {
+ 
+   ElapsedTimeRecorder::instance().record("active_window/extract_object", req->stamp, start - stop);
+ 
+-  curr_workers_--;
+   if (attrs) {
+     std::lock_guard<std::mutex> lock(output_mutex_);
+     output_.emplace_back(std::move(attrs));
+   }
++  // Last access to this: join() may return immediately after this decrement.
++  curr_workers_--;
+ }
+ 
+ }  // namespace khronos
+diff --git a/khronos/src/active_window/tracking/max_iou_tracker.cpp b/khronos/src/active_window/tracking/max_iou_tracker.cpp
+index c5278163f2cce673b216b27f96627d20e91e7596..1a128963335ee8821da4e528c864ac04a5c20f6f 100644
+--- a/khronos/src/active_window/tracking/max_iou_tracker.cpp
++++ b/khronos/src/active_window/tracking/max_iou_tracker.cpp
+@@ -143,6 +143,9 @@ void declare_config(MaxIoUTracker::Config& config) {
+   field(config.min_cosine_sim, "min_cosine_sim");
+   field(config.min_cross_iou, "min_cross_iou");
+   field(config.max_dynamic_distance, "max_dynamic_distance", "m");
++  field(config.max_dynamic_gap_s, "max_dynamic_gap_s", "s");
++  field(config.max_dynamic_speed_mps, "max_dynamic_speed_mps", "m/s");
++  field(config.dynamic_position_tolerance_m, "dynamic_position_tolerance_m", "m");
+   field(config.temporal_window, "temporal_window", "s");
+   field(config.min_num_observations, "min_num_observations", "frames");
+   field(config.voxel_size, "voxel_size", "m");
+@@ -238,6 +241,23 @@ void MaxIoUTracker::associateDynamicTracks(const FrameData& data) {
+       continue;
+     }
+     float best_distance = config.max_dynamic_distance;
++    if (config.max_dynamic_gap_s > 0.f || config.max_dynamic_speed_mps > 0.f) {
++      auto last_dynamic = track.observations.rend();
++      for (auto it = track.observations.rbegin(); it != track.observations.rend(); ++it) {
++        if (it->dynamic_cluster_id != -1) { last_dynamic = it; break; }
++      }
++      if (last_dynamic == track.observations.rend() || processing_stamp_ <= last_dynamic->stamp) {
++        continue;
++      }
++      const float dt = toSeconds(processing_stamp_ - last_dynamic->stamp);
++      if (config.max_dynamic_gap_s > 0.f && dt > config.max_dynamic_gap_s) {
++        continue;
++      }
++      if (config.max_dynamic_speed_mps > 0.f) {
++        best_distance = std::min(best_distance,
++                                config.dynamic_position_tolerance_m + config.max_dynamic_speed_mps * dt);
++      }
++    }
+     const MeasurementCluster* best_cluster = nullptr;
+     Point best_centroid = Point::Zero();
+ 

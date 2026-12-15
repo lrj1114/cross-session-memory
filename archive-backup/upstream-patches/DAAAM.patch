@@ -1,0 +1,1035 @@
+diff --git a/scripts/postprocess_scene_graph.py b/scripts/postprocess_scene_graph.py
+index 36d954b75bfcef042662ff60ed74bd39f204b4c6..01caec8b3189ed14654d158e1535c26ace304217 100644
+--- a/scripts/postprocess_scene_graph.py
++++ b/scripts/postprocess_scene_graph.py
+@@ -107,7 +107,7 @@ def main(data_dir: str, sentence_model_name: str):
+                 descriptions[sem_id] = {"description": label}
+ 
+     # Compute embeddings
+-    embeddings = handler.extract_text_embeddings(list(descriptions.values()))
++    embeddings = handler.extract_text_embeddings([item['description'] for item in descriptions.values()])
+ 
+     for sem_idx, embedding in zip(descriptions.keys(), embeddings):
+         print(f"Description: {descriptions[sem_idx]['description']}, Embedding norm: {np.linalg.norm(embedding):.4f}")
+@@ -167,4 +167,4 @@ def main(data_dir: str, sentence_model_name: str):
+ 
+ 
+ if __name__ == '__main__':
+-    main()
+\ No newline at end of file
++    main()
+diff --git a/src/daaam/assignment/interfaces.py b/src/daaam/assignment/interfaces.py
+index d32c98b4e966f43435fb67bcaf3f06b2c4e62946..d4d85b4f78313cc9529c56215819738b3d7d1ba3 100644
+--- a/src/daaam/assignment/interfaces.py
++++ b/src/daaam/assignment/interfaces.py
+@@ -11,7 +11,7 @@ import json
+ import traceback
+ 
+ from daaam.interfaces import QueueWorkerProcessInterface
+-from daaam.assignment.models import AssignmentTask
++from daaam.assignment.models import AssignmentTask, AssignmentResult
+ from daaam.assignment.schemas import json_to_assignment_task
+ from daaam.utils.logging import setup_worker_logging, get_default_logger
+ 
+@@ -99,7 +99,12 @@ class AssignmentWorkerInterface(QueueWorkerProcessInterface):
+ 			self.worker_logger.debug(f"Deserialized AssignmentTask with {len(assignment_task.track_history)} frames")
+ 			
+ 			# call implementation-specific processing method
+-			return self.process_assignment_task(assignment_task)
++			try:
++				groups = self.process_assignment_task(assignment_task)
++				return AssignmentResult(assignment_task.start_frame_count, groups or [])
++			except Exception as exc:
++				self.worker_logger.exception("Assignment selection failed")
++				return AssignmentResult(assignment_task.start_frame_count, [], str(exc))
+ 			
+ 		except json.JSONDecodeError as e:
+ 			self.worker_logger.error(f"ERROR decoding JSON data: {e}")
+diff --git a/src/daaam/assignment/models.py b/src/daaam/assignment/models.py
+index dace8bc28cbc69c3ddf9ed8c379e25563e508caf..fd1d6e0bce7c8cb480b360e9c3d1b07fc7b5a316 100644
+--- a/src/daaam/assignment/models.py
++++ b/src/daaam/assignment/models.py
+@@ -28,4 +28,11 @@ class SelectedGroup:
+ 		track_ids: List[int]	# IDs of the tracks in this group
+ 	"""
+ 	global_frame_id: int
+-	track_ids: List[int]
+\ No newline at end of file
++	track_ids: List[int]
++
++@dataclass
++class AssignmentResult:
++    """Completion acknowledgement, including tasks selecting no groups."""
++    start_frame_count: int
++    groups: List[SelectedGroup]
++    error: str = ""
+diff --git a/src/daaam/assignment/schemas.py b/src/daaam/assignment/schemas.py
+index a4c2f476acf6e64b6d128638ba4dd4291228cbe3..da94ee504f261df6ba07bfea4057a9052187a0ac 100644
+--- a/src/daaam/assignment/schemas.py
++++ b/src/daaam/assignment/schemas.py
+@@ -66,9 +66,9 @@ def json_to_assignment_task(json_str: str) -> AssignmentTask:
+ 	return AssignmentTask(
+ 		track_history=track_history,
+ 		frame_dims=tuple(data["frame_dims"]),
+-		object_labels=data["object_labels"],
++		object_labels={int(k): int(v) for k, v in data["object_labels"].items()},
+ 		corrections={
+-			idx: MinimalCorrection(**correction) if 'embedding' not in correction
++			int(idx): MinimalCorrection(**correction) if 'embedding' not in correction
+ 			else annotation_from_dict(correction)
+ 			for idx, correction in data["corrections"].items()
+ 		},
+diff --git a/src/daaam/config.py b/src/daaam/config.py
+index 8e591586b14af5a88205b90b6f484d1f517c055d..ee3795a7de2764dc9d3f1c841ba1ad1531bc68ae 100644
+--- a/src/daaam/config.py
++++ b/src/daaam/config.py
+@@ -36,6 +36,7 @@ class GroundingConfig:
+ 	perframe_clip_model_name: str = "ViT-B-16"
+ 	perframe_clip_model_dataset: str = "openai"
+ 	cuda_device: Optional[str] = None  # null = inherit env. "0", "1", etc. to pin GPU for grounding workers.
++	cuda_devices: Optional[Tuple[str, ...]] = None  # Optional explicit per-worker physical GPUs.
+ 
+ 
+ @dataclass
+@@ -60,7 +61,10 @@ class DAMGroundingWorkerConfig:
+ 	dam_prompt_mode: str = "focal_prompt"
+ 	multi_image_min_n_masks: Optional[int] = None
+ 	sentence_embedding_model_name: Optional[str] = None
++	sentence_embedding_dtype: str = "float32"
++	dam_inference_batch_size: Optional[int] = None
+ 	compute_full_image_description: bool = False
++	max_new_tokens: int = 512
+ 	save_grounding_images: bool = False
+ 	save_plain_grounding_images: bool = False
+ 	save_object_images: bool = False
+@@ -249,4 +253,4 @@ class PipelineConfig:
+ 
+ 		data = convert_tuples_to_lists(self.to_dict())
+ 		with open(output_path, 'w') as f:
+-			yaml.dump(data, f, default_flow_style=False)
+\ No newline at end of file
++			yaml.dump(data, f, default_flow_style=False)
+diff --git a/src/daaam/datasets/loaders/image_sequence.py b/src/daaam/datasets/loaders/image_sequence.py
+index cb24f7d9cab60d5b22596c37c728a36810a987fd..3d7afcdb1e10e60eca6d864c80d7071d79d225e4 100644
+--- a/src/daaam/datasets/loaders/image_sequence.py
++++ b/src/daaam/datasets/loaders/image_sequence.py
+@@ -64,6 +64,19 @@ class ImageSequenceDataset(BaseDataset):
+ 			
+ 		# Load file lists
+ 		self._load_file_lists()
++		self.timestamps = None
++		timestamps_file = self.data_path / "timestamps.json"
++		if timestamps_file.exists():
++			with timestamps_file.open() as f:
++				values = json.load(f)
++			self.timestamps = np.asarray([
++				float(value['timestamp_ms']) / 1000.0 if isinstance(value, dict) else float(value)
++				for value in values
++			], dtype=np.float64)
++			if len(self.timestamps) != len(self.rgb_files) or not np.isfinite(self.timestamps).all():
++				raise ValueError("timestamps.json must contain one finite timestamp per RGB frame")
++			if np.any(np.diff(self.timestamps) <= 0):
++				raise ValueError("timestamps.json must be strictly increasing")
+ 		
+ 		# Load camera info if available
+ 		self._load_camera_info()
+@@ -224,7 +237,7 @@ class ImageSequenceDataset(BaseDataset):
+ 			transform = self.poses[idx]
+ 			
+ 		# Compute timestamp (assume uniform spacing or use file modification time)
+-		timestamp = idx / self.fps  # Simple uniform spacing
++		timestamp = float(self.timestamps[idx]) if self.timestamps is not None else idx / self.fps
+ 		
+ 		# Compute velocities if requested
+ 		lin_vel, ang_vel = np.zeros(3), np.zeros(3)
+@@ -298,4 +311,4 @@ class ImageSequenceDataset(BaseDataset):
+ 		# Default to 30 FPS if not specified
+ 		if self.config and "fps" in self.config:
+ 			return self.config["fps"]
+-		return 30.0
+\ No newline at end of file
++		return 30.0
+diff --git a/src/daaam/grounding/models.py b/src/daaam/grounding/models.py
+index 536b6bbc3e375c9206187d2cde351a8267c14839..598b942cdbadde1160ba379bd982cc0d6ec9dfc7 100644
+--- a/src/daaam/grounding/models.py
++++ b/src/daaam/grounding/models.py
+@@ -17,6 +17,9 @@ class Annotation(BaseModel):
+ 	embedding: Optional[List[float]] = Field(default=None, description="Embedding vector of the annotation.")
+ 
+ class ObjectAnnotation(Annotation):
++	failure_reason: Optional[str] = None
++	request_id: str = ""
++	grounding_latency_s: Optional[float] = None
+ 	semantic_id: int = Field(
+ 		..., description="Semantic ID of the object displayed in the image."
+ 	)
+@@ -45,4 +48,4 @@ class ImageAnnotation(Annotation):
+ 	transform: Optional[List[float]] = Field(
+ 		default=None,
+ 		description="Transformation vector for the image (x, y, z, qx, qy, qz, qw).",
+-	)
+\ No newline at end of file
++	)
+diff --git a/src/daaam/grounding/services.py b/src/daaam/grounding/services.py
+index 8510860dea3b79bd56314fb7f488ecc416f0f2d5..fc26ba60d500dc45e4806ce31e196b39d080b279 100644
+--- a/src/daaam/grounding/services.py
++++ b/src/daaam/grounding/services.py
+@@ -61,6 +61,7 @@ class GroundingService:
+ 		# is too late, because torch caches the visible devices during the module
+ 		# imports that run before __init__, and the worker then binds to whatever
+ 		# device the parent's environment happened to name.
++		previous_visibility = os.environ.get('CUDA_VISIBLE_DEVICES')
+ 		if hasattr(pipeline_config, 'grounding') and pipeline_config.grounding.cuda_device is not None:
+ 			worker_config['cuda_device'] = str(pipeline_config.grounding.cuda_device)
+ 			os.environ['CUDA_VISIBLE_DEVICES'] = worker_config['cuda_device']
+@@ -70,20 +71,27 @@ class GroundingService:
+ 			worker_config['color_map'] = color_map
+ 		
+ 		# Start grounding worker processes
++		devices = getattr(pipeline_config.grounding, 'cuda_devices', None)
+ 		for i in range(self.config.num_grounding_workers):
++			process_config = dict(worker_config)
++			if devices:
++				process_config['cuda_device'] = str(devices[i % len(devices)])
++				os.environ['CUDA_VISIBLE_DEVICES'] = process_config['cuda_device']
+ 			worker = mp.Process(
+ 				target=self._get_grounding_worker_process(),
+ 				args=(
+ 					self.query_group_queue,
+ 					self.correction_queue,
+ 					self.stop_event,
+-					worker_config,
++					process_config,
+ 					self.worker_ready_queue,
+ 				),
+ 				name=f"GroundingWorker-{i}"
+ 			)
+ 			worker.start()
+ 			self.workers.append(worker)
++		if previous_visibility is None:os.environ.pop('CUDA_VISIBLE_DEVICES', None)
++		else:os.environ['CUDA_VISIBLE_DEVICES'] = previous_visibility
+ 		
+ 		self._running = True
+ 		self.logger.info(f"Started {self.config.num_grounding_workers} {self.config.grounding_worker} grounding workers")
+@@ -176,4 +184,4 @@ class GroundingService:
+ 		for name in ready_workers:
+ 			self.worker_ready_queue.put(name)
+ 			
+-		return worker_name in ready_workers
+\ No newline at end of file
++		return worker_name in ready_workers
+diff --git a/src/daaam/grounding/workers/dam_grounding.py b/src/daaam/grounding/workers/dam_grounding.py
+index 7b61abcbaa2acaa795cf43a5b86230c4cd646858..c848af2b475f96b7ace8c627be5b47ab9dfd474f 100644
+--- a/src/daaam/grounding/workers/dam_grounding.py
++++ b/src/daaam/grounding/workers/dam_grounding.py
+@@ -3,6 +3,7 @@ from typing import Dict, List, Set, Any, Optional, Tuple
+ from PIL import Image as PILImage
+ import torch
+ import traceback
++import time
+ from sentence_transformers import SentenceTransformer
+ from abc import ABC, abstractmethod
+ import re
+@@ -53,6 +54,7 @@ class DAMGroundingWorkerBase(GroundingWorkerInterface):
+ 			self.sentence_embedding_handler = SentenceEmbeddingHandler(
+ 				model_name=sentence_embedding_model_name,
+ 				device=device,
++				model_kwargs={'torch_dtype': torch.float16} if self.config.get('sentence_embedding_dtype') == 'float16' else {},
+ 				logger=self.worker_logger
+ 			)
+ 			self.worker_logger.info(f"[Worker {self.worker_id}] Initialized sentence embedding: {sentence_embedding_model_name}")
+@@ -402,6 +404,8 @@ class DAMGroundingWorkerMultiImage(DAMGroundingWorkerBase):
+ 			return None
+ 		
+ 		# add to aggregation
++		if not self.aggregated_records:
++			self._batch_started_monotonic = time.monotonic()
+ 		self.aggregated_records.append(prompt_record)
+ 		self.total_masks += len(valid_tracks)
+ 		
+@@ -417,6 +421,11 @@ class DAMGroundingWorkerMultiImage(DAMGroundingWorkerBase):
+ 		# continue aggregating
+ 		return None
+ 	
++	def on_idle(self):
++		if self.aggregated_records and time.monotonic()-self._batch_started_monotonic >= 2.0:
++			return self._process_aggregated_batch()
++		return None
++
+ 	def _process_aggregated_batch(self) -> Optional[List[ObjectAnnotation]]:
+ 		"""Process the aggregated batch of records."""
+ 		if not self.aggregated_records:
+@@ -492,11 +501,12 @@ class DAMGroundingWorkerMultiImage(DAMGroundingWorkerBase):
+ 			
+ 			# DAM Agent
+ 			# Use smaller max_new_tokens if full image description is included to prevent repetition
+-			max_tokens = 196 if self.compute_full_image_description else 512
++			max_tokens = min(196, self.config.get('max_new_tokens', 512)) if self.compute_full_image_description else self.config.get('max_new_tokens', 512)
+ 			with performance_measure(f"DAMGroundingWorker {self.worker_id}: dam_agent.query_multi_image_multi_mask", self.worker_logger.debug):
+ 				descriptions_by_image = self.dam_agent.query_multi_image_multi_mask(
+ 					image_mask_pairs=image_mask_pairs,
+ 					query="Describe what you see in this region.",
++					batch_size=self.config.get('dam_inference_batch_size'),
+ 					temperature=0.2, 
+ 					top_p=0.9,
+ 					max_new_tokens=max_tokens
+@@ -525,6 +535,10 @@ class DAMGroundingWorkerMultiImage(DAMGroundingWorkerBase):
+ 					
+ 					# Attach CLIP features to corrections
+ 					for correction in record_corrections:
++						correction.request_id = getattr(self.aggregated_records[img_idx], "request_id", "")
++						submitted = self.aggregated_records[img_idx].submitted_monotonic
++						if submitted:
++							correction.grounding_latency_s = time.monotonic()-submitted
+ 						if hasattr(correction, 'semantic_id') and correction.semantic_id in clip_features:
+ 							correction.selectframe_clip_feature = clip_features[correction.semantic_id]
+ 							self.worker_logger.debug(
+@@ -554,6 +568,34 @@ class DAMGroundingWorkerMultiImage(DAMGroundingWorkerBase):
+ 				self.worker_logger.warning(f"[Worker {self.worker_id}] Received no valid corrections from DAM agent.")
+ 				return None
+ 			
++		except torch.cuda.OutOfMemoryError as exc:
++			# Retry smaller groups instead of silently losing every semantic request.
++			from dataclasses import replace
++			records = list(self.aggregated_records)
++			torch.cuda.empty_cache()
++			depth = getattr(self, '_oom_retry_depth', 0)
++			if depth < 8 and (len(records) > 1 or len(records[0].tracks) > 1):
++				if len(records) > 1:
++					mid = len(records) // 2
++					groups = [records[:mid], records[mid:]]
++				else:
++					mid = len(records[0].tracks) // 2
++					groups = [[replace(records[0], tracks=records[0].tracks[:mid])],
++						[replace(records[0], tracks=records[0].tracks[mid:])]]
++				self.worker_logger.warning(f"CUDA OOM: retrying {len(records)} records as smaller groups at depth {depth}")
++				results = []
++				try:
++					self._oom_retry_depth = depth + 1
++					for group in groups:
++						self.aggregated_records = group
++						results.extend(self._process_aggregated_batch() or [])
++				finally:
++					self._oom_retry_depth = depth
++				return results
++			self.worker_logger.error(f"Single-mask CUDA OOM cannot be retried: {exc}")
++			return [ObjectAnnotation(semantic_id=int(record.object_labels[t.id]), semantic_label='unknown',
++				request_id=record.request_id, failure_reason='single_mask_cuda_oom')
++				for record in records for t in record.tracks if t.id in record.object_labels]
+ 		except Exception as e:
+ 			self.worker_logger.error(f"[Worker {self.worker_id}] ERROR processing multi-image batch: {e}")
+ 
+diff --git a/src/daaam/hydra/integration.py b/src/daaam/hydra/integration.py
+index 09240241e5a243f7f1ce1acf6e7f9517ab5cd9bb..7640a6c37aac0eca1cd1397a718db0f69a7478e3 100644
+--- a/src/daaam/hydra/integration.py
++++ b/src/daaam/hydra/integration.py
+@@ -1,6 +1,7 @@
+ """Hydra integration module for proper pipeline execution with scene graph updates."""
+ 
+ import time
++import os
+ import numpy as np
+ from pathlib import Path
+ from typing import Optional, Dict, Any, Tuple
+@@ -66,6 +67,7 @@ class HydraIntegration:
+ 			set_glog_dir(str(glog_dir))
+ 		
+ 		self.pipeline = None
++		self.parallel_mode = False
+ 		self.camera = None
+ 		self.dsg = DynamicSceneGraph()
+ 		
+@@ -155,22 +157,43 @@ class HydraIntegration:
+ 			if self.output_dir:
+ 				configs["log_path"] = str(self.output_dir)
+ 			
+-			with hydra_python.external_plugins("khronos"):
+-				try:
+-					self.pipeline = HydraPipeline.from_config(
+-						yaml.safe_dump(configs),
+-						self.camera,
+-						robot_id=0,
+-						config_verbosity=2,
+-						use_step_mode=True,
+-						zmq_url="" if self.zmq_url is None else self.zmq_url
+-					)
+-				except Exception as e:
+-					self.logger.error(f"Error creating Hydra pipeline: {e}")
++			# Plugin factories and their instantiated objects must share a lifetime.
++			# Keep the native plugin loaded until process exit; unloading directly
++			# after from_config leaves live ActiveWindow objects with invalid code.
++			if not getattr(self, '_plugins_initialized', False):
++				self._plugin_config = hydra_python.ExternalPluginConfig()
++				plugin_path = os.environ.get('DAAAM_KHRONOS_PLUGIN_PATH', 'khronos')
++				self._plugin_config.paths = [plugin_path]
++				hydra_python.init_plugins(self._plugin_config)
++				if plugin_path != 'khronos':
++					import hashlib
++					resolved_plugin = str(Path(plugin_path).resolve())
++					maps = Path('/proc/self/maps').read_text()
++					if resolved_plugin not in maps:
++						raise RuntimeError('Requested Khronos plugin was not mapped: ' + resolved_plugin)
++					import json
++					(self.output_dir / 'native-plugin.json').write_text(json.dumps({
++						'path': resolved_plugin,
++						'sha256': hashlib.sha256(Path(resolved_plugin).read_bytes()).hexdigest(),
++						'mapped_in_process': True}, indent=2))
++				self._plugins_initialized = True
++			try:
++				self.pipeline = HydraPipeline.from_config(
++					yaml.safe_dump(configs),
++					self.camera,
++					robot_id=0,
++					config_verbosity=0,
++					use_step_mode=True,
++					zmq_url="" if self.zmq_url is None else self.zmq_url
++				)
++			except Exception as e:
++				self.logger.error(f"Error creating Hydra pipeline: {e}")
+ 
+ 			if not self.pipeline:
+ 				self.logger.error("Failed to create Hydra pipeline")
+ 				return False
++			if self.parallel_mode:
++				self.pipeline.enable_parallel(2)
+ 			
+ 			self.logger.info("Hydra pipeline initialized successfully")
+ 			if self.zmq_url:
+@@ -237,6 +260,8 @@ class HydraIntegration:
+ 			
+ 			if success:
+ 				self.stats["frames_processed"] += 1
++				if hasattr(self.pipeline, 'processed_input_frames'):
++					self.stats['native_fused_inputs'] = self.pipeline.processed_input_frames
+ 				elapsed = time.time() - start_time
+ 				self.stats["processing_times"].append(elapsed)
+ 				
+@@ -280,6 +305,8 @@ class HydraIntegration:
+ 			if not self.pipeline:
+ 				self.logger.warning("No pipeline to save")
+ 				return False
++			if self.parallel_mode:
++				self.pipeline.finish_parallel()
+ 			
+ 			save_path = output_path or self.output_dir
+ 			save_path.mkdir(parents=True, exist_ok=True)
+@@ -326,4 +353,4 @@ class HydraIntegration:
+ 				self.pipeline = None
+ 			self.logger.info("Hydra integration shutdown complete")
+ 		except Exception as e:
+-			self.logger.error(f"Error during Hydra shutdown: {e}")
+\ No newline at end of file
++			self.logger.error(f"Error during Hydra shutdown: {e}")
+diff --git a/src/daaam/hydra/runner.py b/src/daaam/hydra/runner.py
+index 2a06295690c488c9ac390fd58292a23d35c1e5e0..32af8a6bb0509aefb7781c4a3d3f01f34de2c3b8 100644
+--- a/src/daaam/hydra/runner.py
++++ b/src/daaam/hydra/runner.py
+@@ -8,6 +8,7 @@ import numpy as np
+ from tqdm import tqdm
+ from datetime import datetime
+ import math
++from concurrent.futures import ThreadPoolExecutor
+ 
+ from daaam.pipeline import PipelineOrchestrator, PipelineConfig
+ from daaam.hydra.integration import HydraIntegration, HYDRA_AVAILABLE
+@@ -312,10 +313,25 @@ class HydraPipelineRunner:
+ 			# Add a small delay to ensure workers are fully settled
+ 			time.sleep(2.0)
+ 		
++		executor = None
++		pending_hydra = None
++		loader = None
++		prefetched = {}
++		if getattr(self, 'overlap_hydra', False):
++			executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='HydraFeed')
++		def feed_hydra(frame, labels):
++			started = time.perf_counter()
++			ok = self.hydra.process_frame(timestamp=frame.timestamp,
++				rgb_image=frame.rgb_image, depth_image=frame.depth_image,
++				semantic_labels=labels, transform=frame.transform)
++			return ok, time.perf_counter()-started
+ 		try:
+ 			# Process frames
+ 			num_frames = min(max_frames, len(self.dataset)) if max_frames else len(self.dataset)
+ 			
++			if getattr(self, 'prefetch_frames', False):
++				loader = ThreadPoolExecutor(max_workers=1, thread_name_prefix='RGBDRead')
++				prefetched = {j: loader.submit(self.dataset.__getitem__, j) for j in range(min(2,num_frames))}
+ 			# Calculate frame timing for throttling
+ 			if self.target_fps:
+ 				frame_period = 1.0 / self.target_fps
+@@ -332,7 +348,12 @@ class HydraPipelineRunner:
+ 				frame_start_time = time.time()
+ 				
+ 				# Get frame from dataset
+-				dataset_frame = self.dataset[i]
++				if loader:
++					dataset_frame = prefetched.pop(i).result()
++					if i+2 < num_frames:
++						prefetched[i+2] = loader.submit(self.dataset.__getitem__, i+2)
++				else:
++					dataset_frame = self.dataset[i]
+ 				
+ 				# Convert to pipeline frame
+ 				frame = dataset_frame.to_pipeline_frame()
+@@ -346,25 +367,33 @@ class HydraPipelineRunner:
+ 				# Process through Hydra pipeline
+ 				hydra_elapsed = 0
+ 				if self.hydra:
+-					hydra_start = time.time()
+-					# Process frame with semantic labels from daaam
+-					success = self.hydra.process_frame(
+-						timestamp=frame.timestamp,
+-						rgb_image=frame.rgb_image,
+-						depth_image=frame.depth_image,
+-						semantic_labels=label_image,
+-						transform=frame.transform
+-					)
+-					hydra_elapsed = time.time() - hydra_start
+-					
+-					if not success:
+-						self.logger.warning(f"Hydra failed to process frame {i}")
++					if executor:
++						if pending_hydra is not None:
++							ok, elapsed = pending_hydra.result()
++							if not ok: raise RuntimeError('Hydra rejected queued frame')
++							self.stats['hydra_processing_times'].append(elapsed)
++						pending_hydra = executor.submit(feed_hydra, frame, label_image)
++					else:
++						hydra_start = time.time()
++						# Process frame with semantic labels from daaam
++						success = self.hydra.process_frame(
++							timestamp=frame.timestamp,
++							rgb_image=frame.rgb_image,
++							depth_image=frame.depth_image,
++							semantic_labels=label_image,
++							transform=frame.transform
++						)
++						hydra_elapsed = time.time() - hydra_start
++
++						if not success:
++							self.logger.warning(f"Hydra failed to process frame {i}")
+ 				
+ 				
+ 				# Update statistics
+ 				self.stats["frames_processed"] += 1
+ 				self.stats["cv_processing_times"].append(cv_elapsed)
+-				self.stats["hydra_processing_times"].append(hydra_elapsed)
++				if not executor:
++					self.stats["hydra_processing_times"].append(hydra_elapsed)
+ 				if hasattr(frame, 'tracks'):
+ 					self.stats["tracks_created"] = len(frame.tracks)
+ 				
+@@ -375,6 +404,11 @@ class HydraPipelineRunner:
+ 					self.stats["dsg_edges"] = hydra_stats.get("dsg_edges", 0)
+ 				
+ 				# Call callback if provided
++				if executor and i == num_frames-1 and pending_hydra is not None:
++					ok, elapsed = pending_hydra.result()
++					if not ok: raise RuntimeError('Hydra rejected final queued frame')
++					self.stats['hydra_processing_times'].append(elapsed)
++					pending_hydra = None
+ 				if frame_callback:
+ 					frame_callback(
+ 						frame_id=i,
+@@ -410,6 +444,10 @@ class HydraPipelineRunner:
+ 						time.sleep(sleep_time)
+ 						self.logger.debug(f"Throttled: slept {sleep_time:.3f}s to maintain {self.target_fps} FPS")
+ 					
++			if pending_hydra is not None:
++				ok, elapsed = pending_hydra.result()
++				if not ok: raise RuntimeError('Hydra rejected final queued frame')
++				self.stats['hydra_processing_times'].append(elapsed)
+ 			if pbar:
+ 				pbar.close()
+ 				
+@@ -422,6 +460,10 @@ class HydraPipelineRunner:
+ 			self.logger.info(f"Dual pipeline processing complete. Results saved to {self.output_dir}")
+ 			
+ 		finally:
++			if loader:
++				loader.shutdown(wait=True)
++			if executor:
++				executor.shutdown(wait=True)
+ 			# Stop the daaam pipeline
+ 			self.orchestrator.stop()
+ 			
+@@ -527,4 +569,4 @@ class HydraPipelineRunner:
+ 		
+ 		# Save Hydra results
+ 		if self.hydra:
+-			self.hydra.save_results()
+\ No newline at end of file
++			self.hydra.save_results()
+diff --git a/src/daaam/interfaces.py b/src/daaam/interfaces.py
+index 4d0066bda6f2878e9afb63ccdd4e32747a7bde58..a8937608e524792b32fb2fd64d8db77bd0de635d 100644
+--- a/src/daaam/interfaces.py
++++ b/src/daaam/interfaces.py
+@@ -112,7 +112,12 @@ class QueueWorkerProcessInterface(mp.Process, ABC):
+ 						self.logger.error(f"Error processing item: {e}", exc_info=True)
+ 						
+ 				except queue.Empty:
+-					# continue loop
++					# Some workers aggregate records. Let them flush a bounded-age
++					# partial batch even when no new input arrives.
++					result = self.on_idle()
++					if result is not None:
++						for res in result if isinstance(result,list) else [result]:
++							self.output_queue.put(res)
+ 					continue
+ 					
+ 		except KeyboardInterrupt:
+@@ -124,3 +129,6 @@ class QueueWorkerProcessInterface(mp.Process, ABC):
+ 		"""Signal the process to stop."""
+ 		self.stop_event.set()
+ 
++	def on_idle(self):
++		return None
++
+diff --git a/src/daaam/pipeline/__init__.py b/src/daaam/pipeline/__init__.py
+index c32926edf88e82d440b52486fd324697e27cee90..b97f9dbac5e6c713dec3c87f11d157e19b23be32 100644
+--- a/src/daaam/pipeline/__init__.py
++++ b/src/daaam/pipeline/__init__.py
+@@ -1,4 +1,12 @@
+-from .orchestrator import PipelineOrchestrator
+ from daaam.config import PipelineConfig
+ 
+-__all__ = ["PipelineOrchestrator", "PipelineConfig"]
+\ No newline at end of file
++__all__ = ["PipelineOrchestrator", "PipelineConfig"]
++
++
++def __getattr__(name):
++    # Spawned assignment workers import pipeline.models while their schemas
++    # are still being initialized. Avoid importing the orchestrator eagerly.
++    if name == "PipelineOrchestrator":
++        from .orchestrator import PipelineOrchestrator
++        return PipelineOrchestrator
++    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+diff --git a/src/daaam/pipeline/models.py b/src/daaam/pipeline/models.py
+index 00b7199925b388d96b9c078b1f5df06b6ef3fff0..76ebc78bd2d20e4088ee032e730d948c4e6a7676 100644
+--- a/src/daaam/pipeline/models.py
++++ b/src/daaam/pipeline/models.py
+@@ -37,6 +37,8 @@ class PromptRecord:
+ 	object_labels: Dict[int, int]  # Mapping from track_id to semantic_id
+ 	frame_id: int = -1  # Frame identifier, default -1 if unknown
+ 	timestamp: float = 0.0  # Observation timestamp in seconds
++	request_id: str = ""
++	submitted_monotonic: float = 0.0  # Local queue submission clock, not sensor time.
+ 
+ 
+ class MinimalCorrection(BaseModel):
+diff --git a/src/daaam/pipeline/orchestrator.py b/src/daaam/pipeline/orchestrator.py
+index 6ca57684390fd3b4ccdb99a1a98ced5963ff7f35..6516c63f3abd316e717d9b0dd33ed90d4308f55e 100644
+--- a/src/daaam/pipeline/orchestrator.py
++++ b/src/daaam/pipeline/orchestrator.py
+@@ -5,7 +5,7 @@ import queue
+ import threading
+ import time
+ import json
+-from collections import deque
++from collections import deque, Counter
+ from pathlib import Path
+ import torch
+ import pickle
+@@ -34,7 +34,7 @@ from daaam.grounding.models import ObjectAnnotation
+ from daaam.pipeline.models import PromptRecord, Frame, MinimalCorrection
+ from daaam.scene_graph.models import SemanticUpdate, TemporalObservation, SemanticFeatures
+ from daaam.tracking.models import Track, SimplifiedTrack
+-from daaam.assignment.models import AssignmentTask, SelectedGroup
++from daaam.assignment.models import AssignmentTask, SelectedGroup, AssignmentResult
+ from daaam.assignment.schemas import assignment_task_to_json
+ 
+ class PipelineOrchestrator:
+@@ -181,6 +181,21 @@ class PipelineOrchestrator:
+ 		self.query_group_queue = mp.Queue(maxsize=50)
+ 		self.correction_queue = mp.Queue(maxsize=200)
+ 		self._corrections_stored = 0
++		self._assignment_inflight = {}
++		self._request_audit_lock = threading.Lock()
++
++	def _semantic_event(self, event: str, **data) -> None:
++		"""Append evidence of request transitions; wall clock is not sensor time."""
++		output = getattr(self, 'output_dir', None)
++		if not output:
++			return
++		try:
++			path = Path(output) / 'semantic-lifecycle.jsonl'
++			path.parent.mkdir(parents=True, exist_ok=True)
++			with self._request_audit_lock, path.open('a') as f:
++				f.write(json.dumps(dict(event=event, wall_unix_s=time.time(), **data)) + '\n')
++		except Exception as exc:
++			self.logger.error(f"Semantic audit write failed: {exc}")
+ 
+ 	def _initialize_clip_model(self) -> None:
+ 		"""Initialize CLIP model for CLIP-features if enabled."""
+@@ -376,6 +391,8 @@ class PipelineOrchestrator:
+ 
+ 				correction = self._enrich_correction_with_temporal_data(correction)
+ 				self.scene_graph_service.store_correction(correction)
++				self._semantic_event('correction_stored', request_id=getattr(correction, 'request_id', ''),
++					semantic_id=int(correction.semantic_id), failure_reason=getattr(correction, 'failure_reason', None), valid=correction.semantic_label.strip().lower() not in ('', 'unknown'))
+ 				self._corrections_stored += 1
+ 				count += 1
+ 			except queue.Empty:
+@@ -432,6 +449,8 @@ class PipelineOrchestrator:
+ 		"""
+ 		self.frame_count += 1
+ 		frame.frame_id = self.frame_count  # Assign frame ID
++		if getattr(self, 'collect_latency', False):
++			self.frame_wall_times[frame.frame_id] = time.monotonic()
+ 		
+ 		# 1: segmentation
+ 		with performance_measure("segment_frame", self.logger.debug, self.performance_tracker):
+@@ -503,12 +522,16 @@ class PipelineOrchestrator:
+ 			mask_idx = int(track[7])
+ 			
+ 			if mask_idx < len(masks):
++				bbox = bounding_box_from_mask(masks[mask_idx])
++				x0, y0, x1, y1 = map(int, bbox)
++				mask_roi = masks[mask_idx][y0:y1, x0:x1]
+ 				
+ 				# depth validation (default to valid if no depth image)
+ 				track_is_depth_valid = True
++				median_depth = 0.0
+ 				if frame.depth_image is not None:
+ 					median_depth, track_is_depth_valid = self._validate_track_depth(
+-						track_id, masks[mask_idx], frame.depth_image
++						track_id, mask_roi, frame.depth_image[y0:y1, x0:x1]
+ 					)
+ 
+ 				track_masks[track_id] = masks[mask_idx]
+@@ -516,8 +539,8 @@ class PipelineOrchestrator:
+ 				# Create track using polygon-based storage
+ 				track_data = Track.from_mask(
+ 					id=track_id,
+-					mask=masks[mask_idx].astype(bool),
+-					bbox=bounding_box_from_mask(masks[mask_idx]),
++					mask=masks[mask_idx],
++					bbox=bbox,
+ 					epsilon_factor=self.config.segmentation.polygon_epsilon_factor,
+ 					depth_valid=track_is_depth_valid,
+ 					median_depth=median_depth,
+@@ -547,9 +570,10 @@ class PipelineOrchestrator:
+ 				if track_is_depth_valid and frame.camera_intrinsics and median_depth > 0:
+ 
+ 					# mask centroid (default: median)
+-					centroid = compute_mask_centroid(masks[mask_idx])
++					centroid = compute_mask_centroid(mask_roi)
+ 					if centroid:
+-						u, v = centroid
++						u, v = centroid[0] + x0, centroid[1] + y0
++						centroid = (u, v)
+ 
+ 						# 3D camera coordinates
+ 						point_camera = unproject_pixel_to_3d(
+@@ -731,15 +755,17 @@ class PipelineOrchestrator:
+ 			# update prompted track ids to avoid re-prompting:
+ 			additional_ids = set()
+ 
+-			for track in [t for frame_tracks in track_history_for_worker for t in frame_tracks]:
+-				tid = track.id
++			all_tracks = [t for frame_tracks in track_history_for_worker for t in frame_tracks]
++			observation_counts = Counter(t.id for t in all_tracks)
++			depth_valid_tracks = {t.id: t for t in all_tracks if t.depth_valid}
++			for tid, track in depth_valid_tracks.items():
+ 				if tid in prompted_track_ids_copy:
+ 					continue
+ 
+ 				if not track.depth_valid:
+ 					continue
+ 
+-				obs_count = sum(1 for f in track_history_for_worker for t in f if t.id == tid)
++				obs_count = observation_counts[tid]
+ 				if obs_count < self.config.workers.assignment_config.min_obs_per_track:
+ 					continue
+ 
+@@ -753,21 +779,29 @@ class PipelineOrchestrator:
+ 
+ 			with self._state_lock:
+ 				self.pending_track_ids |= additional_ids
++				self._assignment_inflight[start_frame_id] = dict(
++					frame_ids=set(frame_id_mapping.values()), track_ids=additional_ids.copy())
+ 
+ 			try:
+ 				json_data = assignment_task_to_json(assignment_task)
+ 				self.assignment_task_queue.put_nowait(json_data)
++				self._semantic_event('assignment_submitted', start_frame_id=start_frame_id, track_ids=sorted(additional_ids))
+ 				self.logger.info("Sent JSON data package to assignment worker queue")
+ 			except TypeError as e:
+ 				self.logger.error(f"Failed to serialize data to JSON: {e}")
++				with self._state_lock:
++					self.pending_track_ids.difference_update(additional_ids)
++					self._assignment_inflight.pop(start_frame_id, None)
+ 			except queue.Full:
+ 				self.logger.warning("Assignment worker queue is full, skipping this interval")
+ 				with self._state_lock:
+ 					self.pending_track_ids.difference_update(additional_ids)  # rollback
++					self._assignment_inflight.pop(start_frame_id, None)
+ 			except Exception as e:
+ 				self.logger.error(f"Error putting data on assignment queue: {e}")
+ 				with self._state_lock:
+ 					self.pending_track_ids.difference_update(additional_ids)  # rollback
++					self._assignment_inflight.pop(start_frame_id, None)
+ 				
+ 		except Exception as e:
+ 			self.logger.error(f"Error triggering assignment: {e}")
+@@ -842,9 +876,17 @@ class PipelineOrchestrator:
+ 
+ 				# Enrich correction with temporal data
+ 				correction = self._enrich_correction_with_temporal_data(correction)
++				if getattr(self, 'collect_latency', False) and correction.frame_ids and correction.semantic_label.lower() != 'unknown':
++					first = self.frame_wall_times.get(min(correction.frame_ids))
++					if first is not None:
++						self.caption_latency_samples.append(dict(semantic_id=correction.semantic_id,
++							first_observation_to_caption_wall_s=time.monotonic()-first,
++							request_to_caption_wall_s=correction.grounding_latency_s))
+ 
+ 				# Store enriched correction
+ 				self.scene_graph_service.store_correction(correction)
++				self._semantic_event('correction_stored', request_id=getattr(correction, 'request_id', ''),
++					semantic_id=int(correction.semantic_id), failure_reason=getattr(correction, 'failure_reason', None), valid=correction.semantic_label.strip().lower() not in ('', 'unknown'))
+ 				self._corrections_stored += 1
+ 
+ 				# Trigger semantic update callback if set
+@@ -965,7 +1007,8 @@ class PipelineOrchestrator:
+ 			stale = [fid for fid in self.frame_snapshots
+ 					if fid < safety_threshold and fid not in self._processed_snapshot_ids]
+ 
+-			to_remove = set(processed) | set(stale)
++			pinned = set().union(*(item['frame_ids'] for item in self._assignment_inflight.values())) if self._assignment_inflight else set()
++			to_remove = (set(processed) | set(stale)) - pinned
+ 			for fid in to_remove:
+ 				del self.frame_snapshots[fid]
+ 				self.frame_snapshot_assignments.pop(fid, None)
+@@ -1039,6 +1082,19 @@ class PipelineOrchestrator:
+ 				# get selected groups from assignment workers
+ 				selected_group_list = self.selected_groups_queue.get(timeout=0.1) # 10Hz
+ 				
++				if isinstance(selected_group_list, AssignmentResult):
++					result = selected_group_list
++					try:
++						for group_info in result.groups:
++							self._process_single_group(group_info)
++					finally:
++						with self._state_lock:
++							entry = self._assignment_inflight.pop(result.start_frame_count, {})
++							self.pending_track_ids.difference_update(entry.get('track_ids', set()))
++						self._semantic_event('assignment_completed', start_frame_id=result.start_frame_count,
++							groups=len(result.groups), error=result.error)
++					continue
++
+ 				if isinstance(selected_group_list, SelectedGroup):
+ 					selected_group_list = [selected_group_list]
+ 
+@@ -1075,6 +1131,7 @@ class PipelineOrchestrator:
+ 				object_labels = self.object_labels.copy()
+ 			
+ 			if frame_obj is None:
++				self._semantic_event("prompt_rejected", frame_id=global_frame_id, track_ids=track_ids, reason="snapshot_missing")
+ 				self.logger.error(f"Frame {global_frame_id} not found in snapshots! May have been cleaned up.")
+ 				return
+ 			
+@@ -1098,6 +1155,14 @@ class PipelineOrchestrator:
+ 			if not selected_tracks:
+ 				self.logger.warning(f"No matching tracks found for IDs {track_ids} in frame {global_frame_id}")
+ 				return
++			# The selector can return tracks that disappeared from the chosen frame.
++			# Track completion only for masks that are actually sent to the model.
++			selected_tracks = [t for t in selected_tracks if
++				object_labels.get(t.id) is not None and
++				isinstance(t.segmentation, np.ndarray)]
++			if not selected_tracks:
++				return
++			track_ids = [t.id for t in selected_tracks]
+ 			
+ 			# prepare prompt record for grounding workers
+ 			prompt_record = PromptRecord(
+@@ -1110,7 +1175,12 @@ class PipelineOrchestrator:
+ 			
+ 			# send to grounding workers
+ 			try:
++				prompt_record.submitted_monotonic = time.monotonic()
++				prompt_record.request_id = f"frame-{global_frame_id}-{time.monotonic_ns()}"
+ 				self.query_group_queue.put_nowait(prompt_record)
++				self._semantic_event('prompt_submitted', request_id=prompt_record.request_id,
++					frame_id=global_frame_id, timestamp=frame_obj.timestamp,
++					track_semantic_pairs=[[int(tid), int(object_labels[tid])] for tid in track_ids])
+ 				self.logger.info(f"Successfully sent prompt record for frame {global_frame_id} to grounding workers")
+ 				
+ 				# update prompted track IDs
+@@ -1127,6 +1197,7 @@ class PipelineOrchestrator:
+ 					self._processed_snapshot_ids.add(global_frame_id)
+ 							
+ 			except queue.Full:
++				self._semantic_event("prompt_rejected", frame_id=global_frame_id, track_ids=track_ids, reason="queue_full")
+ 				self.logger.warning("Grounding worker queue is full! Discarding prompt record.")
+ 			except Exception as e:
+ 				self.logger.error(f"Error sending prompt record to grounding workers: {e}")
+@@ -1343,4 +1414,4 @@ class WorkerHealthMonitor:
+ 		return {
+ 			"monitoring": self.monitoring,
+ 			"num_services": len(self.services)
+-		}
+\ No newline at end of file
++		}
+diff --git a/src/daaam/scene_understanding/tools/get_matching_subjects.py b/src/daaam/scene_understanding/tools/get_matching_subjects.py
+index a371b967638e00742d38d0e0a29d1302895eab2b..8b80fdc3fda341702c377ac116e5cc44836cb4e4 100644
+--- a/src/daaam/scene_understanding/tools/get_matching_subjects.py
++++ b/src/daaam/scene_understanding/tools/get_matching_subjects.py
+@@ -245,12 +245,12 @@ class GetMatchingSubjects(Tool):
+ 			Normalized embedding vector or None if no model available.
+ 		"""
+ 		# Lazy initialization fallback (for standalone usage)
+-		if self.sentence_handler is None:
++		if self.sentence_handler is None and self.config.sentence_weight > 0:
+ 			self.sentence_handler = SentenceEmbeddingHandler(
+ 				model_name=self.config.sentence_embedding_model_name,
+ 				device="cuda" if torch.cuda.is_available() else "cpu"
+ 			)
+-		if self.clip_handler is None and self.config.clip_model_name:
++		if self.clip_handler is None and self.config.clip_model_name and self.config.clip_weight > 0:
+ 			self.clip_handler = CLIPHandler(model_name=self.config.clip_model_name)
+ 
+ 		clip_embedding = None
+diff --git a/src/daaam/scene_understanding/tools/utils.py b/src/daaam/scene_understanding/tools/utils.py
+index ebcb260e7949c9ed2b01a22f99534bf20b210f06..c79c7caee8022ac540ebc8c2ec89374bdb8d8f15 100644
+--- a/src/daaam/scene_understanding/tools/utils.py
++++ b/src/daaam/scene_understanding/tools/utils.py
+@@ -157,13 +157,15 @@ def precompute_unified_embeddings(
+ 		clip_feature = features.get('clip_feature')
+ 		sentence_feature = features.get('sentence_embedding_feature')
+ 
+-		if not clip_feature or not sentence_feature:
++		use_clip = bool(config.clip_model_name) and config.clip_weight > 0
++		use_sentence = config.sentence_weight > 0
++		if (use_clip and not clip_feature) or (use_sentence and not sentence_feature):
+ 			continue
+ 
+ 		# Combine embeddings
+ 		embedding = get_combined_embedding(
+-			clip_embedding=np.array(clip_feature),
+-			sentence_embedding=np.array(sentence_feature),
++			clip_embedding=np.array(clip_feature) if use_clip else None,
++			sentence_embedding=np.array(sentence_feature) if use_sentence else None,
+ 			clip_weight=config.clip_weight,
+ 			sentence_weight=config.sentence_weight
+ 		)
+diff --git a/src/daaam/tracking/models.py b/src/daaam/tracking/models.py
+index 01dc04027d4c5eb52b89f91eb30f40c4249f6952..e19f4f82c8d0cc85eb1f7a6da0e78b61c968ab93 100644
+--- a/src/daaam/tracking/models.py
++++ b/src/daaam/tracking/models.py
+@@ -109,7 +109,13 @@ class Track:
+ 		from daaam.utils.vision import mask_to_polygons, compute_polygon_area
+ 
+ 		# Convert mask to polygons
+-		contours = mask_to_polygons(mask, epsilon_factor)
++		# Bounding box comes from this mask. Restrict contour extraction to its
++		# occupied rectangle, then restore original image coordinates.
++		x0, y0, x1, y1 = map(int, bbox)
++		roi = mask[y0:y1, x0:x1]
++		contours = mask_to_polygons(roi, epsilon_factor)
++		offset = np.array([x0, y0])
++		contours = [contour + offset for contour in contours]
+ 
+ 		# Compute area from polygons
+ 		region_area = compute_polygon_area(contours)
+@@ -121,4 +127,4 @@ class Track:
+ 			image_shape=mask.shape,
+ 			region_area=region_area,
+ 			**kwargs
+-		)
+\ No newline at end of file
++		)
+diff --git a/src/daaam/tracking/services.py b/src/daaam/tracking/services.py
+index 73ecdb51be0333c814b85e9ee04479d5a6988527..0bf18dd88c1dda5fc75ef1ff769002cb04f9e47a 100644
+--- a/src/daaam/tracking/services.py
++++ b/src/daaam/tracking/services.py
+@@ -8,6 +8,22 @@ from daaam.utils.logging import PipelineLogger, get_default_logger
+ from daaam.config import TrackingConfig
+ from daaam import ROOT_DIR
+ 
++def _batched_reid_crops(backend, boxes, image):
++	"""Preserve BoxMot crop geometry, but upload all crops in one transfer."""
++	import cv2
++	import torch
++	h, w = image.shape[:2]
++	crops = np.empty((len(boxes), 256, 128, 3), dtype=np.uint8)
++	for i, box in enumerate(boxes):
++		x0, y0, x1, y1 = box.astype(int)
++		x0, y0, x1, y1 = max(0,x0), max(0,y0), min(w-1,x1), min(h-1,y1)
++		crop = cv2.resize(image[y0:y1,x0:x1], (128,256), interpolation=cv2.INTER_LINEAR)
++		crops[i] = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
++	batch = torch.from_numpy(crops).to(backend.device, dtype=torch.float32).permute(0,3,1,2)
++	mean = torch.tensor([0.485,0.456,0.406], device=backend.device).view(1,3,1,1)
++	std = torch.tensor([0.229,0.224,0.225], device=backend.device).view(1,3,1,1)
++	return (batch/255.0-mean)/std
++
+ class TrackingService:
+ 	"""Service for handling object tracking operations."""
+ 	
+@@ -114,13 +130,26 @@ class BotSortAdapter(TrackerInterface):
+ 		reid_half: bool = False,
+ 	):
+ 		self.device = device or "cpu"
++		device_spec = str(self.device)
++		tracker_device = (device_spec.partition(':')[2] or '0') if device_spec.startswith('cuda') else device_spec
+ 		self.tracker = BotSort(
+ 			reid_weights=ROOT_DIR / Path(reid_weights),
+-			device=0 if self.device == "cuda" else "cpu",
++			device=tracker_device,
+ 			half=reid_half,
+ 			track_buffer=track_buffer,
+ 			with_reid=with_reid,
+ 		)
++		if with_reid:
++			from types import MethodType
++			self.tracker.model.get_crops = MethodType(_batched_reid_crops, self.tracker.model)
++		if reid_half and with_reid:
++			# CLIP's custom LayerNorm casts activations to float32 internally.
++			# BoxMot casts every parameter to half, including those norms; keep
++			# their weights float32 to avoid a mixed-dtype runtime failure.
++			import torch
++			for module in self.tracker.model.model.modules():
++				if isinstance(module, torch.nn.LayerNorm):
++					module.float()
+ 	
+ 	def update(self, detections: np.ndarray, frame: np.ndarray) -> np.ndarray:
+ 		"""Update tracker with new detections."""
+@@ -129,4 +158,4 @@ class BotSortAdapter(TrackerInterface):
+ 	def initialize(self, config: dict = None) -> None:
+ 		"""Initialize method for interface compliance."""
+ 		# BotSort doesn't require additional initialization
+-		pass
+\ No newline at end of file
++		pass
+diff --git a/src/daaam/utils/embedding.py b/src/daaam/utils/embedding.py
+index ffbbfaaf66264080be8c3beb77f1b1392f76b0dc..7f58b87ec268987305632b21bf0052eba514a291 100644
+--- a/src/daaam/utils/embedding.py
++++ b/src/daaam/utils/embedding.py
+@@ -257,11 +257,10 @@ class SentenceEmbeddingHandler:
+ 		self.logger.info(f"Loading sentence embedding model {model_name}...")
+ 		self.sentence_embedding_model = SentenceTransformer(
+ 			model_name,
++			device=device,
+ 			model_kwargs=model_kwargs,
+ 			tokenizer_kwargs=tokenizer_kwargs
+ 		)
+-		if device == "cuda" and torch.cuda.is_available():
+-			self.sentence_embedding_model = self.sentence_embedding_model.cuda()
+ 		self.logger.info(f"Sentence embedding model loaded successfully on {device}")
+ 
+ 	@property
+diff --git a/src/daaam/utils/segmentation.py b/src/daaam/utils/segmentation.py
+index 7a2354b664b9c84f5754aad4978f4939f1fe1b1e..9ea4fe5a6e948955131cdffaf3838df22ea66581 100644
+--- a/src/daaam/utils/segmentation.py
++++ b/src/daaam/utils/segmentation.py
+@@ -367,6 +367,8 @@ class UniversalSegmenter:
+             "iou": current_kwargs.get("fastsam_iou", current_kwargs.get("iou", 0.5)),
+             "verbose": False
+         }
++        if "fastsam_half" in current_kwargs:
++            fastsam_params["half"] = bool(current_kwargs["fastsam_half"])
+ 
+         # Add imgsz parameter if specified
+         if "fastsam_imgsz" in current_kwargs:

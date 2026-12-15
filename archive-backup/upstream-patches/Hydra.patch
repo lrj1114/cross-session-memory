@@ -1,0 +1,119 @@
+diff --git a/include/hydra/active_window/active_window_module.h b/include/hydra/active_window/active_window_module.h
+index 6eb1fc6d1c5835bc4a8050f3000cf5280d668549..33a9304606b963fcef59830e7ec6c0a4a6af565f 100644
+--- a/include/hydra/active_window/active_window_module.h
++++ b/include/hydra/active_window/active_window_module.h
+@@ -82,6 +82,10 @@ class ActiveWindowModule : public Module {
+ 
+   bool step(const InputPacket::Ptr& input);
+ 
++  // Optional hooks for frontends that fuse every input but publish less often.
++  virtual size_t processedInputCount() const { return 0; }
++  virtual void flushOutput() {}
++
+   void addSink(const Sink::Ptr& sink);
+ 
+   // Extract objects remaining in the active window at shutdown.
+diff --git a/python/bindings/src/python_pipeline.cpp b/python/bindings/src/python_pipeline.cpp
+index 222800213bad84f2c249bcfe698eabca0e39cd56..988681339f0886a0fd68636976d526b215173fd3 100644
+--- a/python/bindings/src/python_pipeline.cpp
++++ b/python/bindings/src/python_pipeline.cpp
+@@ -105,13 +105,18 @@ class PythonPipeline : public HydraPipeline {
+ 
+   bool step(const InputPacket::Ptr& input);
+ 
++  void enableParallel(size_t max_queue_size);
++  void finishParallel();
++
+   DynamicSceneGraph::Ptr getSceneGraph() const;
++  size_t processedInputCount() const { return active_window_->processedInputCount(); }
+ 
+   const std::string sensor_name;
+   const std::string zmq_url;
+ 
+  protected:
+   bool step_mode_only_;
++  bool parallel_enabled_ = false;
+   std::shared_ptr<ActiveWindowModule> active_window_;
+   std::shared_ptr<GraphBuilder> frontend_;
+   std::shared_ptr<BackendModule> backend_;
+@@ -187,6 +192,10 @@ void PythonPipeline::initModules() {
+ }
+ 
+ void PythonPipeline::stop() {
++  if (parallel_enabled_) {
++    finishParallel();
++    return;
++  }
+   if (step_mode_only_) {
+     return;
+   }
+@@ -228,8 +237,16 @@ void PythonPipeline::reset() {
+ }
+ 
+ bool PythonPipeline::step(const InputPacket::Ptr& input) {
++  const auto before = active_window_->processedInputCount();
+   if (!active_window_->step(input)) {
+-    return false;
++    // Khronos can integrate a valid frame without emitting a mesh/graph update.
++    // Check its actual integration counter, rather than treating null output as
++    // a dropped frame or marking every attempted input successful.
++    return parallel_enabled_ && active_window_->processedInputCount() > before;
++  }
++
++  if (parallel_enabled_) {
++    return true;
+   }
+ 
+   if (!frontend_->spinOnce()) {
+@@ -241,6 +258,32 @@ bool PythonPipeline::step(const InputPacket::Ptr& input) {
+   return true;
+ }
+ 
++void PythonPipeline::enableParallel(size_t max_queue_size) {
++  if (!step_mode_only_ || parallel_enabled_ || !max_queue_size) {
++    throw std::runtime_error("Parallel Python feed requires idle step mode and a bounded queue");
++  }
++  // Keep sensor integration on the caller and use Hydra's existing threaded
++  // frontend/backend. Queues provide backpressure rather than dropping frames.
++  frontend_->queue()->max_size = max_queue_size;
++  PipelineQueues::instance().backend_queue.max_size = max_queue_size;
++  parallel_enabled_ = true;
++  backend_->start();
++  frontend_->start();
++}
++
++void PythonPipeline::finishParallel() {
++  if (!parallel_enabled_) {
++    return;
++  }
++  active_window_->flushOutput();
++  // Stop drains queued messages; join producer before stopping its consumer.
++  frontend_->stop();
++  backend_->stop();
++  parallel_enabled_ = false;
++  frontend_->queue()->max_size = 0;
++  PipelineQueues::instance().backend_queue.max_size = 0;
++}
++
+ DynamicSceneGraph::Ptr PythonPipeline::getSceneGraph() const {
+   return backend_dsg_->graph->clone();
+ }
+@@ -355,6 +398,10 @@ void addBindings(pybind11::module_& m) {
+           "path"_a,
+           "include_mesh"_a = true)
+       .def("reset", &PythonPipeline::reset)
++      .def("enable_parallel", &PythonPipeline::enableParallel,
++           "max_queue_size"_a = 2)
++      .def("finish_parallel", &PythonPipeline::finishParallel,
++           py::call_guard<py::gil_scoped_release>())
+       .def(
+           "step",
+           [](PythonPipeline& pipeline,
+@@ -411,6 +458,7 @@ void addBindings(pybind11::module_& m) {
+           "labels"_a,
+           "colors"_a,
+           "feature"_a = FeatureVector())
++      .def_property_readonly("processed_input_frames", &PythonPipeline::processedInputCount)
+       .def_property_readonly("graph", &PythonPipeline::getSceneGraph);
+ }
+ 

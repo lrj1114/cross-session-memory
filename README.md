@@ -4,6 +4,8 @@
 
 新检出可运行 `python realtime/smoke_demo.py`，用合成数据验证建索引和检索。真实录制回放所需的数据、权重和启动步骤见 [从源码运行](docs/current/v4/从源码运行.md)。历史全尺寸建图的 C++ 插件源码和编译步骤见 [原生插件编译](docs/history/261130-full-resolution/原生插件编译.md)。
 
+DAAAM、Hydra 和 Khronos 继续生成原生 3D 场景图。v4 使用已有底图和审定账本做跨期定位、物体关联、事件记录及检索。两条入口、上游增量补丁和实采 `dsg.json` 的位置见 [DAAAM 原生建图与 v4](docs/current/v4/DAAAM原生建图与v4.md)。
+
 ## 查看效果
 
 - [地点与问答](http://localhost:8766/guide/latest.html#memory) 可以点地图或输入“这里有什么物体”“这里发生过什么”“哪里有变化”。[地点 12 的大巴](http://localhost:8766/guide/latest.html?place_id=place%3Amap_v1%3A012#memory) 可查看跨期图像证据。

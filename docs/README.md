@@ -6,6 +6,7 @@
 
 - [v4 实施与验收](current/v4/v4实施与验收.md)
 - [从源码运行](current/v4/从源码运行.md)
+- [DAAAM 原生建图与 v4](current/v4/DAAAM原生建图与v4.md)
 - [当前进展与使用说明](current/v4/当前进展与使用说明.md)
 - [实时前端](current/v4/v4实时前端.md)、[跨期对账](current/v4/v4跨期对账.md)、[地区聚类](current/v4/v4地区聚类.md)
 - [记忆检索](current/v4/v4记忆检索.md)、[检索工具设计](current/v4/机器人记忆检索工具与技能重规划.md)、[存储压测](current/v4/v4存储压测.md)
