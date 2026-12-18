@@ -19,17 +19,18 @@ from workspace_paths import CROSS_SESSION, HERE
 MANIFEST = HERE / "map_index/manifest.json"
 FREE_SPACE = CROSS_SESSION / "viewer-backup/web-gdino-sam2/map-evidence-gdino-sam2.json"
 REVIEWED = HERE / "backup/master_memory-reviewed.sqlite3"
-SEED_RADIUS_M = 16.0
+SEED_RADIUS_M = 28.0
+TARGET_PLACES = 9
 FREE_MARGIN_M = 6.0
 BORDER_M = 1.5
 HEIGHT_M = 3.0
 ANCHORS = {"reference_keyframe", "map_local_anchor", "map_global_reloc"}
 
-# Nearby landmarks bias seed choice. A dense sign cluster cannot dominate
-# placement because the bonus is capped in _cluster().
+# Nearby landmarks bias seed choice. Secondary background objects like trees
+# and lamp posts are excluded so they cannot pull centers off main facilities.
 WEIGHTS = {"door": 4, "bench": 3, "car": 2, "sign": 1, "temporary_sign": 1,
            "railing": 1.5, "fire_cabinet": 1.75, "electrical_box": 2,
-           "lamp_post": .5, "tree": .5, "barrier": 1}
+           "barrier": 1}
 
 
 def _distance(a, b):
@@ -45,28 +46,78 @@ def _valid_position(p):
             and all(type(v) in (int, float) and math.isfinite(v) for v in p))
 
 
-def _cluster(route, landmarks):
-    """Farthest-first on the route, then snap Lloyd means to real keyframes."""
+def _corner_seeds(route):
+    """Detect the 4 extreme corners of a loop route via 2D PCA principal axes."""
+    if len(route) < 8:
+        return []
+    mx = sum(p[0] for p in route) / len(route)
+    my = sum(p[1] for p in route) / len(route)
+    sxx = sum((p[0] - mx) ** 2 for p in route)
+    syy = sum((p[1] - my) ** 2 for p in route)
+    sxy = sum((p[0] - mx) * (p[1] - my) for p in route)
+    theta = 0.5 * math.atan2(2.0 * sxy, sxx - syy)
+    ca, sa = math.cos(theta), math.sin(theta)
+    uv = [((p[0] - mx) * ca + (p[1] - my) * sa,
+           -(p[0] - mx) * sa + (p[1] - my) * ca) for p in route]
+    u_min, u_max = min(x for x, _ in uv), max(x for x, _ in uv)
+    v_min, v_max = min(y for _, y in uv), max(y for _, y in uv)
+    if (u_max - u_min) < 20.0 or (v_max - v_min) < 20.0:
+        return []
+    corners = []
+    for cu, cv in ((u_min, v_min), (u_max, v_min), (u_max, v_max), (u_min, v_max)):
+        idx = min(range(len(route)), key=lambda i: math.hypot(uv[i][0] - cu, uv[i][1] - cv))
+        if all(_distance(route[idx], route[c]) > 10.0 for c in corners):
+            corners.append(idx)
+    return corners
+
+
+def _split_groups(route, seeds, object_groups):
+    if not object_groups:
+        return 0
+    centers = [route[i] for i in seeds]
+    splits = 0
+    for pts in object_groups:
+        if len(pts) < 2:
+            continue
+        assigned = {min(range(len(centers)), key=lambda c: _distance(centers[c], p)) for p in pts}
+        if len(assigned) > 1:
+            splits += 1
+    return splits
+
+
+def _cluster(route, landmarks, object_groups=()):
+    """Anchor entrance + 4 loop corners, fill to TARGET_PLACES, and avoid splitting object groups."""
     weight = [sum(WEIGHTS.get(kind, 0) * max(0, 1 - _distance(p, xy) / 10)
                   for xy, kind, _, _ in landmarks) for p in route]
-    seeds = [0]
-    while True:
+    fixed = [0]
+    for c in _corner_seeds(route):
+        if all(_distance(route[c], route[f]) > 10.0 for f in fixed):
+            fixed.append(c)
+    seeds = list(fixed)
+    while len(seeds) < TARGET_PLACES:
         nearest = [min(_distance(p, route[j]) for j in seeds) for p in route]
-        if max(nearest) <= SEED_RADIUS_M:
+        if max(nearest) <= (10.0 if len(fixed) >= 4 else SEED_RADIUS_M):
             break
         seeds.append(max(range(len(route)),
-                         key=lambda j: nearest[j] * (1 + min(.1 * weight[j], .45))))
+                         key=lambda j: nearest[j] * (1 + min(.1 * weight[j], .35))))
 
-    for _ in range(12):
+    for _ in range(15):
         groups = defaultdict(list)
         for i, p in enumerate(route):
             groups[min(seeds, key=lambda j: _distance(route[j], p))].append(i)
         updated = []
-        for seed in seeds:
+        for idx_s, seed in enumerate(seeds):
+            if idx_s < len(fixed):
+                updated.append(seed)
+                continue
             group = groups[seed]
             mean = [sum(route[j][k] for j in group) / len(group) for k in (0, 1)]
-            updated.append(min(group, key=lambda j: _distance(route[j], mean)
-                               - min(2.0, .25 * weight[j])))
+            updated.append(min(
+                group,
+                key=lambda j: _distance(route[j], mean)
+                - min(1.5, .20 * weight[j])
+                + 50.0 * _split_groups(route, seeds[:idx_s] + [j] + seeds[idx_s + 1:], object_groups),
+            ))
         if updated == seeds:
             break
         seeds = updated
@@ -154,12 +205,12 @@ def _describe(group):
 
     # Prefer a distinctive pair of landmarks to invented street names.
     kinds = [
-        ("bench", "长椅", ["长椅", "座椅"], ["parking_sign", "tree", "traffic_cone", "trash_can"]),
-        ("car", "停车", ["停车区", "车位"], ["barrier", "building", "electrical_box", "lamp_post", "sign"]),
-        ("parking_sign", "停车标牌", ["停车标牌"], ["lamp_post", "electrical_box"]),
+        ("bench", "长椅", ["长椅", "座椅"], ["parking_sign", "traffic_cone", "trash_can"]),
+        ("car", "停车", ["停车区", "车位"], ["barrier", "building", "electrical_box", "sign"]),
+        ("parking_sign", "停车标牌", ["停车标牌"], ["electrical_box", "sign"]),
         ("fire_cabinet", "消防柜", ["消防柜"], ["railing", "sign"]),
-        ("traffic_cone", "路锥", ["路锥"], ["tree", "lamp_post"]),
-        ("sign", "标牌", ["标牌"], ["electrical_box", "lamp_post"]),
+        ("traffic_cone", "路锥", ["路锥"], ["bench", "sign"]),
+        ("sign", "标牌", ["标牌"], ["electrical_box", "barrier"]),
         ("drain_grate", "排水格栅", ["排水沟", "格栅"], []),
     ]
     prefix = {"parking_sign": "停车标牌", "tree": "树木", "trash_can": "垃圾桶",
@@ -233,8 +284,16 @@ class PlaceIndex:
                 ORDER BY o.obs_id
             """, (session,))
             landmarks = [(json.loads(pos), kind, desc, obs) for pos, kind, desc, obs in rows]
+            grp_map = defaultdict(list)
+            for gid, pos in db.execute("""
+                SELECT ge.dst_id, eo.position_m FROM graph_edges ge
+                JOIN entity_observations eo ON eo.entity_id = ge.src_id
+                WHERE ge.edge_type='IN_GROUP' AND eo.session_id=? AND eo.observation_kind='seen'
+            """, (session,)):
+                grp_map[gid].append(json.loads(pos)[:2])
+            object_groups = [pts for pts in grp_map.values() if len(pts) >= 2]
 
-        seeds = _cluster(route, landmarks)
+        seeds = _cluster(route, landmarks, object_groups)
         centers = [route[i] for i in seeds]
         groups = [[c] for c in centers]
         for point in nodes:

@@ -180,7 +180,10 @@ class TestTracker(unittest.TestCase):
         }
         self.tracker._detect_yolo = lambda _: [dict(person)]
         result = self.process(0, [dict(sign)])
-        self.assertEqual([row["cls"] for row in result["obs"]], ["sign"])
+        # The sign and person occupy exactly the same pixels at the same
+        # depth. Keep an occlusion record and wait for a clean view.
+        self.assertEqual(result["obs"], [])
+        self.assertEqual(result["rejected"][0]["reason"], "human_occlusion")
         self.assertEqual(
             result["people"],
             [
@@ -192,7 +195,11 @@ class TestTracker(unittest.TestCase):
                 }
             ],
         )
-        self.assertEqual(len(self.tracker.tracks), 1)
+        self.assertEqual(len(self.tracker.tracks), 0)
+        self.tracker._detect_yolo = lambda _: []
+        clear = self.process(1, [dict(sign)])
+        self.assertEqual([row["cls"] for row in clear["obs"]], ["sign"])
+        self.assertEqual(self.tracker.tracks[1].frames, [1])
 
     def test_fragment_merge_does_not_chain_or_collapse_neighbors(self):
         def track(tid, x, first):
@@ -284,7 +291,7 @@ class TestRun(unittest.TestCase):
             (dataset / "timestamps.json").write_text(json.dumps(list(range(10))))
             output = Path(tmp) / "output"
             (output / "activity").mkdir(parents=True)
-            argv = ["run_realtime.py", "--dataset", str(dataset), "--out", str(output)]
+            argv = ["run_realtime.py", "--auto-trim-indoor", "--dataset", str(dataset), "--out", str(output)]
             with (
                 patch.object(run_realtime.sys, "argv", argv),
                 patch(
@@ -295,11 +302,13 @@ class TestRun(unittest.TestCase):
                     },
                 ) as detect,
                 patch.object(run_realtime, "run_pipeline") as pipeline,
+                patch.object(run_realtime, "finalize_instances") as finalize,
                 patch.object(
                     run_realtime, "replay_activity", return_value={}
                 ) as activity,
             ):
                 run_realtime.main()
+            finalize.assert_called_once()
             self.assertEqual(detect.call_args.args[:2], (dataset, list(range(10))))
             self.assertEqual(pipeline.call_args.kwargs["start"], 2)
             self.assertEqual(pipeline.call_args.kwargs["limit"], 6)
@@ -315,7 +324,7 @@ class TestRun(unittest.TestCase):
         pending = {"status": "unlocalized", "elapsed_ms": 11.0, "pose": None}
         localized = {"status": "localized", "elapsed_ms": 20.0, "pose": identity}
         with TemporaryDirectory() as tmp, ExitStack() as stack:
-            init = stack.enter_context(patch("run_realtime.init_phase1_only_db"))
+            init = stack.enter_context(patch("run_realtime.init_memory_db"))
             reloc = stack.enter_context(patch("run_realtime.OnlineRelocalizer"))
             slow = stack.enter_context(patch("run_realtime.AsyncSlowWorker"))
             tracker = stack.enter_context(patch("run_realtime.HybridPerceptionTracker"))
@@ -333,6 +342,7 @@ class TestRun(unittest.TestCase):
             ) = []
             slow.return_value.vlm_calls = 0
             updater.return_value.tier1_alerts = []
+            updater.return_value.record_groups.return_value = []
             people = [
                 {"bbox_xyxy": [1, 1, 5, 9], "class_name": "person", "confidence": 0.9}
             ]
@@ -355,9 +365,11 @@ class TestRun(unittest.TestCase):
                 folder,
                 folder,
                 enable_vlm=False,
+                semantic_gate=False,
                 collect_activity=True,
             )
             self.assertEqual(init.call_args.kwargs["session_id"], folder.name)
+            self.assertEqual(init.call_args.kwargs["prior_seq"], 1)
             self.assertEqual(reloc.call_args.kwargs["query_camera"]["width"], 10)
             self.assertEqual(
                 init.call_args.kwargs["captured_at"], "1970-01-01T00:00:01+00:00"
@@ -401,6 +413,7 @@ class TestRun(unittest.TestCase):
                 limit=2,
                 cache_lost_detections=True,
                 enable_vlm=False,
+                semantic_gate=False,
                 collect_activity=True,
             )
             self.assertEqual(tracker.return_value.prepare_detections.call_count, 2)

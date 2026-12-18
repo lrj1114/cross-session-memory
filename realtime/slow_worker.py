@@ -39,9 +39,44 @@ def _draw_box_or_point(img: np.ndarray, box=None, uv=None, color=(0, 255, 0), la
     return out
 
 
+def _cabinet_comparison(cand, out_path):
+    """One historical and two independent current views, preserving context."""
+    history = cand.get("history_views") or []
+    current = cand.get("query_views") or []
+    if not history or len(current) < 2:
+        return None
+    tiles = []
+    for view in [history[0], *current[:2]]:
+        img = cv2.imread(view["rgb_path"])
+        if img is None:
+            return None
+        x, y, r, b = view["box"]
+        side = min(*img.shape[:2], round(2.4 * max(r-x, b-y)))
+        if side <= 0:
+            return None
+        u = min(img.shape[1]-side, max(0, (x+r-side)//2))
+        v = min(img.shape[0]-side, max(0, (y+b-side)//2))
+        detail = img[y:b, x:r].copy()
+        if "depth_m" in view:
+            path = Path(view["rgb_path"]).parent.parent / "depth" / f"{view['frame_idx']:06d}.npy"
+            depth = np.load(path, mmap_mode="r")[y:b, x:r]
+            z = view["depth_m"]
+            mask = (depth > .3) & (depth < z - max(.60, .10 * z))
+            detail[mask] = .7 * detail[mask] + np.array([0, 65, 0])
+        cv2.rectangle(img, (x, y), (r, b), (0, 220, 255), 2)
+        tiles.append(np.vstack([cv2.resize(img[v:v+side, u:u+side], (392, 392)),
+                                cv2.resize(detail, (392, 448))]))
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    if not cv2.imwrite(str(out_path), np.hstack(tiles)):
+        raise OSError(f"Failed to write comparison image {out_path}")
+    return out_path
+
+
 def make_comparison_image(cand: dict, out_path: Path) -> Path | None:
     """Show history vs query in columns, including independent visibility probes."""
     ctype = cand["change_type"]
+    if ctype == "occluded":
+        return _cabinet_comparison(cand, out_path)
     hviews = cand.get("history_views") or []
     left_path = hviews[0].get("rgb_path") if hviews else None
     if ctype == "departed":
@@ -146,6 +181,16 @@ def call_qwen_vlm(endpoint: str, img_path: Path, prompt: str, timeout: float = 2
 def build_prompt(cand: dict) -> str:
     ctype = cand["change_type"]
     cls = cand.get("target_hint") or cand["class_name"]
+    if ctype == "occluded":
+        return (
+            "第一列是历史画面，第二、三列是本期两个视角。上排黄框是待核位置，下排是对应框的局部放大。"
+            "本期下排绿色半透明区域是实测深度比历史箱体更近的前景，需核实是否真的挡住了箱体。"
+            "核对周边地标。历史框内是否清楚可见贴红色说明的银灰金属灭火器箱？"
+            "中、右两列是否都有前景物体挡住箱体或箱门的一部分？贴纸可见时也要检查柜门下半部。"
+            "仅在旁边、未挡住箱体不算。无法确认填 low。仅输出 JSON："
+            '{"summary_zh":"简述灭火器箱可见性与遮挡物","same_place":true/false,'
+            '"cabinet_visible_before":true/false,"foreground_blocks":true/false,"confidence":"high"/"medium"/"low"}'
+        )
     if ctype == "appeared":
         return (
             f"右列为本期画面和放大图，检查绿框内是否为 {cls}。左列为两个历史视角。"
@@ -184,7 +229,7 @@ class AsyncSlowWorker:
         self.db_lock = db_lock
         self.session_id = session_id
         self.out_dir = out_dir
-        self.img_dir = out_dir / "alert_images"
+        self.img_dir = out_dir.resolve() / "alert_images"
         self.vlm_endpoint = vlm_endpoint
         self.enable_vlm = enable_vlm
         self.max_vlm_calls = max_vlm_calls
@@ -232,6 +277,8 @@ class AsyncSlowWorker:
             )
         if ctype == "replaced":
             return verdict.get("same_slot") is True and verdict.get("same_object") is False
+        if ctype == "occluded":
+            return verdict.get("cabinet_visible_before") is True and verdict.get("foreground_blocks") is True
         if ctype == "departed":
             return verdict.get("position_clear") is True and verdict.get("object_gone") is True
         return False

@@ -44,7 +44,9 @@ def select_tracks(rows: list[dict], poses: dict[int, np.ndarray]) -> tuple[list[
         kind = row["class_name"]
         neighbors = by_class.setdefault(kind, [])
         reason = None
-        if not priority:
+        if row.get("group_observation"):
+            reason = "组的全景证据，查看成员轨迹核对单体"
+        elif not priority:
             if row["best_truncated"]:
                 reason = "最佳证据框触及图像边界"
             elif row["num_obs"] < 8 or row["max_conf"] < 0.50:

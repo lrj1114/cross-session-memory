@@ -3,6 +3,9 @@
 
 Hybrid 10 FPS strategy:
   - Every localized frame (10 FPS): YOLO11n (~4 ms) for fast COCO targets (car, bus, bench, bicycle, etc.)
+  - Furniture: retain COCO chair/table proposals and, when indicated, query the local
+    GroundingDINO-tiny on CUDA at most once per 8 detection frames. Pixel masks and
+    multi-view furniture reconstruction run separately at the end of the recording.
   - Optional every Nth localized frame (disabled by default): GroundingDINO-tiny FP16 (640x360, no SAM2)
     for full park vocabulary (sign, temporary_sign, traffic_cone, barrier, drain_grate,
     fire_cabinet, electrical_box, trash_can, pillar, lamp_post, door, charging_station, etc.)
@@ -17,11 +20,16 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import cv2
 import numpy as np
 import torch
 from activity_people import PERSON_CLASS, person_boxes
+from furniture_detection import COCO_ROLES, FurnitureDetector
 from PIL import Image
 from workspace_paths import HERE, PROJECT
+from static_observations import (
+    HUMAN, MOTION, STEP, VEHICLES, MotionGate, area, evidence, grid_input, motion_state, overlap, possible_fire_label, separate_parts,
+)
 
 MODELS_DIR = PROJECT / "daaam-runtime/models"
 
@@ -32,18 +40,18 @@ os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 YOLO_COCO_MAP = {
     1: "bicycle",
     2: "car",
-    3: "bicycle",  # motorcycle -> bicycle
+    3: "motorcycle",
     5: "bus",
     7: "car",  # truck -> car
-    10: "fire_cabinet",  # fire hydrant
+    # COCO 10 is a hydrant, not evidence of an extinguisher cabinet.
     11: "sign",  # stop sign
     13: "bench",
 }
 
 # GroundingDINO prompt & phrase -> canonical park class
 GDINO_PROMPT = (
-    "car . bus . bicycle . bench . traffic cone . temporary sign . warning sign . "
-    "signboard . barrier . drain grate . manhole cover . fire cabinet . electrical box . "
+    "car . bus . bicycle . motorcycle . bench . traffic cone . temporary sign . warning sign . "
+    "signboard . barrier . road drain grate . manhole cover . fire extinguisher cabinet . electrical box . "
     "trash can . pillar . lamp post . glass door . charging station . railing ."
 )
 
@@ -55,6 +63,7 @@ PHRASE_TO_CLASS = [
     ("signboard", "sign"),
     ("drain grate", "drain_grate"),
     ("manhole cover", "drain_grate"),
+    ("fire extinguisher cabinet", "fire_cabinet"),
     ("fire cabinet", "fire_cabinet"),
     ("electrical box", "electrical_box"),
     ("trash can", "trash_can"),
@@ -64,6 +73,7 @@ PHRASE_TO_CLASS = [
     ("railing", "railing"),
     ("pillar", "pillar"),
     ("bicycle", "bicycle"),
+    ("motorcycle", "motorcycle"),
     ("bench", "bench"),
     ("bus", "bus"),
     ("car", "car"),
@@ -74,6 +84,7 @@ MOVABLE_CLASSES = {
     "car",
     "bus",
     "bicycle",
+    "motorcycle",
     "cart",
     "trash_can",
     "traffic_cone",
@@ -116,13 +127,8 @@ def is_truncated(box: list[float], w: int, h: int, margin: int = 8) -> bool:
     return x1 <= margin or y1 <= margin or x2 >= (w - margin) or y2 >= (h - margin)
 
 
-def sample_box_cloud(
-    box: list[float],
-    depth: np.ndarray,
-    k: np.ndarray,
-    cls: str,
-) -> tuple[np.ndarray, float] | None:
-    """Return only small foreground samples in camera coordinates."""
+def _depth_samples(box, depth):
+    """Copy a sparse depth patch for delayed masking, not a full RGB-D frame."""
     h, w = depth.shape
     x1, y1, x2, y2 = [float(v) for v in box]
     bw, bh = x2 - x1, y2 - y1
@@ -140,12 +146,38 @@ def sample_box_cloud(
         return None
 
     patch = depth[iy1:iy2, ix1:ix2]
-    max_d = MAX_DEPTH_BY_CLASS.get(cls, 13.0)
     # Stride for speed
     step_y = max(1, (iy2 - iy1) // 24)
     step_x = max(1, (ix2 - ix1) // 24)
-    sub = patch[::step_y, ::step_x]
+    return patch[::step_y, ::step_x].copy(), ix1, iy1, step_x, step_y
+
+
+def sample_box_cloud(
+    box: list[float],
+    depth: np.ndarray,
+    k: np.ndarray,
+    cls: str,
+) -> tuple[np.ndarray, float] | None:
+    return _lift_samples(_depth_samples(box, depth), k, cls)
+
+
+def _lift_samples(samples, k, cls, mask=None, detection=None):
+    if samples is None:
+        return None
+    sub, ix1, iy1, step_x, step_y = samples
+    max_d = MAX_DEPTH_BY_CLASS.get(cls, 13.0)
     valid_mask = np.isfinite(sub) & (sub > 0.45) & (sub < max_d)
+    if mask is not None:
+        rows = (iy1 + np.arange(sub.shape[0]) * step_y) // STEP
+        cols = (ix1 + np.arange(sub.shape[1]) * step_x) // STEP
+        labels = mask[rows[:,None], cols]
+        detection["occlusion"] = round(float(np.mean((labels & HUMAN) != 0)), 4)
+        detection["motion_ratio"] = round(float(np.mean((labels & MOTION) != 0)), 4)
+        # Compute neither depth percentile nor world points from moving pixels.
+        valid_mask &= labels == 0
+        if float(np.mean(labels != 0)) >= .48:
+            detection["blocked"] = "human_occlusion" if detection["occlusion"] > detection["motion_ratio"] else "motion"
+            return None
     if int(valid_mask.sum()) < 10:
         return None
 
@@ -209,6 +241,9 @@ class OnlineTrack:
     committed: bool = False
     matched_entity_id: str | None = None
 
+    observations: list[dict] = field(default_factory=list)
+    motion_state: str = "static"
+    instance_type: str | None = None
     class_votes: dict[str, float] = field(default_factory=dict)
     last_box: list[float] = field(default_factory=list)
     max_conf: float = 0.0
@@ -225,6 +260,14 @@ class OnlineTrack:
         # Weak or clipped detections require sustained support before publishing.
         if len(self.frames) < min_obs:
             return False
+        if self.cls in VEHICLES and self.motion_state != "parked":
+            return False
+        if self.cls == "furniture":
+            # The park detector also predicts individual legs and casters.
+            # Only typed, repeatedly visible subjects can trigger a live update.
+            if self.instance_type is None or self.best_truncated or len(self.frames) < 4:
+                return False
+            return self.max_conf >= (.50 if self.instance_type == "chair" else .34)
         if "gdino_tiny" in self.sources:
             return True
         if self.max_conf < 0.4 or self.best_truncated:
@@ -248,6 +291,7 @@ class OnlineTrack:
         truncated: bool,
         source: str,
         observed_class: str | None = None,
+        detection: dict | None = None,
     ):
         if self.frames and self.frames[-1] >= frame_idx:
             raise ValueError("track observations must be unique and chronological")
@@ -267,7 +311,29 @@ class OnlineTrack:
         self.sources.add(source)
         # Prefer non-truncated, closer, higher-confidence views
         quality = conf + (0.35 if not truncated else 0.0) - 0.015 * depth_m
-        if quality > self.best_score:
+        det = detection or {}
+        blocked = det.get("occlusion", 0.)
+        moving = det.get("motion_ratio", 0.)
+        sharpness = det.get("sharpness", 0.)
+        # Prefer sharp, sufficiently large crops and avoid person-overlapped evidence.
+        quality += .06 * min(1., math.sqrt(area(box))/100) + .04 * min(1., sharpness/150)
+        quality -= 1.5 * blocked + .8 * moving
+        self.observations.append({
+            "frame_idx": frame_idx, "box": [round(v) for v in box], "conf": round(float(conf),5),
+            "source": source, "class_name": label, "position_m": [round(float(v),4) for v in pos],
+            "depth_m": round(float(depth_m),4), "truncated": truncated, "occlusion": blocked,
+            "motion_ratio": moving, "quality": round(quality,5), "sharpness": sharpness,
+            "parts": det.get("parts", []),
+        })
+        if label == "furniture":
+            self.instance_type = det.get("instance_type")
+            self.observations[-1].update(
+                instance_type=self.instance_type, phrase=det.get("phrase"),
+                dimensions_m=[round(float(v), 4) for v in dims]
+            )
+        if self.cls in VEHICLES and not self.committed and self.motion_state != "moving":
+            self.motion_state = motion_state(self.frames, self.positions, self.observations)
+        if self.best_frame < 0 or quality > self.best_score:
             self.best_score = quality
             self.best_frame = frame_idx
             self.best_box = [int(round(v)) for v in box]
@@ -306,12 +372,16 @@ class HybridPerceptionTracker:
         self.grid: dict[tuple[int, int], set[int]] = {}
         self.next_track_id = 1
         self.localized_count = 0
+        self.motion_gate = MotionGate(self.k)
 
     def _load_models(self):
         from ultralytics import YOLO
 
         self.yolo_coco = YOLO(str(MODELS_DIR / "yolo11n.pt"))
         self.yolo_coco.to(self.device)
+        self.furniture_detector = None
+        if self.device.type == "cuda" and (MODELS_DIR / "grounding-dino-tiny").is_dir():
+            self.furniture_detector = FurnitureDetector(MODELS_DIR, self.device)
 
         self.yolo_park = None
         if self.park_yolo_weights is not None and self.park_yolo_weights.is_file():
@@ -330,6 +400,12 @@ class HybridPerceptionTracker:
                 .to(self.device)
                 .eval()
             )
+        if self.furniture_detector is not None:
+            if self.gdino_model is None:
+                self.furniture_detector.load()
+            else:
+                self.furniture_detector.processor = self.gdino_proc
+                self.furniture_detector.model = self.gdino_model
 
     @torch.no_grad()
     def _detect_yolo_park(self, bgr: np.ndarray) -> list[dict]:
@@ -364,6 +440,10 @@ class HybridPerceptionTracker:
             if cid == PERSON_CLASS:
                 dets.append({"cls": "person", "box": box.tolist(), "conf": float(conf), "source": "yolo11n"})
                 continue
+            if int(cid) in COCO_ROLES:
+                dets.append({"cls":"furniture", "instance_type":COCO_ROLES[int(cid)], "box":box.tolist(),
+                             "conf":float(conf), "source":"yolo11n"})
+                continue
             if int(cid) not in coco_allow or (int(cid) in (2, 13) and self.yolo_park is not None and conf < 0.50):
                 continue
             cls = YOLO_COCO_MAP.get(int(cid))
@@ -396,26 +476,33 @@ class HybridPerceptionTracker:
             dets.append({"cls": cls, "box": box.tolist(), "conf": float(score), "source": "gdino_tiny"})
         return dets
 
-    def _nms_merge(self, dets: list[dict], iou_thr: float = 0.55) -> list[dict]:
-        if len(dets) <= 1:
-            return dets
-        dets = sorted(dets, key=lambda d: d["conf"], reverse=True)
+    def _nms_merge(self, dets: list[dict], iou_thr: float = 0.55, rejected=None) -> list[dict]:
         kept = []
-        for d in dets:
-            b1 = d["box"]
-            a1 = max(1.0, (b1[2] - b1[0]) * (b1[3] - b1[1]))
-            suppressed = False
-            for k in kept:
-                b2 = k["box"]
-                ix1, iy1 = max(b1[0], b2[0]), max(b1[1], b2[1])
-                ix2, iy2 = min(b1[2], b2[2]), min(b1[3], b2[3])
-                inter = max(0.0, ix2 - ix1) * max(0.0, iy2 - iy1)
-                a2 = max(1.0, (b2[2] - b2[0]) * (b2[3] - b2[1]))
-                iou = inter / max(1.0, a1 + a2 - inter)
-                if iou >= iou_thr:
-                    suppressed = True
-                    break
-            if not suppressed:
+        for d in sorted(dets, key=lambda r: -r["conf"]):
+            a = area(d["box"])
+            for other in kept:
+                if "furniture" in (d["cls"], other["cls"]) and (
+                    d["cls"] != other["cls"] or d.get("instance_type") != other.get("instance_type")
+                ):
+                    continue
+                b = area(other["box"])
+                intersection = overlap(d["box"], other["box"])
+                if not intersection:
+                    continue
+                iou = intersection / (a+b-intersection)
+                same = self._compatible(d["cls"], other["cls"])
+                if iou < (iou_thr if same else .82) and not (
+                    same and intersection/min(a,b) >= .90 and min(a,b)/max(a,b) >= .45
+                ):
+                    continue
+                if d.get("cloud") is not None and other.get("cloud") is not None:
+                    if abs(d["cloud"][1]-other["cloud"][1]) > .65:
+                        continue
+                if rejected is not None:
+                    rejected.append(evidence(d, "duplicate_box", other))
+                other.setdefault("also_detected_by", set()).add(d["source"])
+                break
+            else:
                 kept.append(d)
         return kept
 
@@ -424,25 +511,31 @@ class HybridPerceptionTracker:
             return True
         pair = frozenset((c1, c2))
         return pair in (
+            frozenset(("bicycle", "motorcycle")),
             frozenset(("sign", "temporary_sign")),
-            frozenset(("fire_cabinet", "electrical_box")),
         )
 
     @staticmethod
     def _cell(pos: np.ndarray) -> tuple[int, int]:
         return math.floor(pos[0] / 5), math.floor(pos[1] / 5)
 
-    def _match(self, cls: str, pos: np.ndarray, frame_idx: int, box: list[float]) -> OnlineTrack | None:
+    def _match(self, cls: str, pos: np.ndarray, frame_idx: int, box: list[float], instance_type=None) -> OnlineTrack | None:
         # 5 m grid covers all class gates. Preserve one-to-one assignments per
         # frame and use 2D overlap only for recent views (never across revisits).
         x, y = self._cell(pos)
         radius = TRACK_MERGE_RADIUS.get(cls, 1.8)
+        if cls == "furniture" and instance_type:
+            radius = .58 if instance_type == "chair" else .85
         choices = []
         for i in range(x - 1, x + 2):
             for j in range(y - 1, y + 2):
                 for tid in self.grid.get((i, j), ()):
                     tr = self.tracks[tid]
-                    if tr.last_frame >= frame_idx or not self._compatible(tr.cls, cls):
+                    if tr.last_frame >= frame_idx or not self._compatible(getattr(tr, "detector_class", tr.cls), cls):
+                        continue
+                    if cls == "furniture" and tr.instance_type != instance_type:
+                        continue
+                    if cls in VEHICLES and tr.motion_state == "moving" and frame_idx - tr.last_frame > 3:
                         continue
                     delta = tr.center - pos
                     d = math.hypot(delta[0], delta[1])
@@ -467,14 +560,26 @@ class HybridPerceptionTracker:
         dets.extend(self._detect_yolo(bgr))
         people = person_boxes(dets)
         dets = [d for d in dets if d["cls"] != "person"]
+        if getattr(self, "furniture_detector", None) is not None:
+            dets.extend(self.furniture_detector.online(rgb, dets))
         ran_gdino = False
         if self.gdino_interval > 0 and self.gdino_model is not None and self.localized_count % self.gdino_interval == 0:
             dets.extend(self._detect_gdino(rgb))
             ran_gdino = True
-        dets = self._nms_merge(dets)
-        for d in dets:
-            d["cloud"] = sample_box_cloud(d["box"], depth, self.k, d["cls"])
-        return {"dets": dets, "ran_gdino": ran_gdino, "people": people}
+        # Pose can arrive later. Keep sparse sensor samples and delay all
+        # foreground selection and world-coordinate lifting until then.
+        grid = grid_input(bgr, depth)
+        candidates = []
+        for row in dets:
+            d = dict(row)
+            if d["cls"] == "sign" and possible_fire_label(bgr, d["box"]):
+                d["possible_fire_label"] = True
+            d["samples"] = _depth_samples(d["box"], depth)
+            x1,y1,x2,y2 = [max(0,round(x / STEP)) for x in d["box"]]
+            patch = grid[1][y1:y2,x1:x2]
+            d["sharpness"] = round(float(cv2.Laplacian(patch, cv2.CV_32F).var()),2) if patch.size else 0.
+            candidates.append(d)
+        return {"dets": candidates, "ran_gdino": ran_gdino, "people": people, "grid": grid}
 
     def process_frame(
         self, frame_idx: int, bgr: np.ndarray, rgb: np.ndarray, depth: np.ndarray, pose: np.ndarray
@@ -488,7 +593,16 @@ class HybridPerceptionTracker:
     def track_prepared(self, frame_idx: int, pose: np.ndarray, prepared: dict) -> dict:
         t0 = time.perf_counter()
         self.localized_count += 1
-        dets = prepared["dets"]
+        mask = self.motion_gate.mask(frame_idx, pose, prepared["grid"], prepared["people"])
+        candidates, rejected = [], []
+        for d in prepared["dets"]:
+            d["cloud"] = _lift_samples(d["samples"], self.k, d["cls"], mask, d)
+            if d["cloud"] is None:
+                if d.get("blocked") or d.get("occlusion") or d.get("motion_ratio"):
+                    rejected.append(evidence(d, d.get("blocked", "insufficient_clean_depth")))
+                continue
+            candidates.append(d)
+        dets = separate_parts(self._nms_merge(candidates, rejected=rejected), rejected)
         ran_gdino = prepared["ran_gdino"]
         frame_obs = []
         updated_track_ids = []
@@ -496,8 +610,14 @@ class HybridPerceptionTracker:
             if d["cloud"] is None:
                 continue
             pos, dims, z_ref = _map_box(d["cloud"], pose)
+            if d["cls"] in {"car", "bus"}:
+                x1, y1, x2, y2 = d["box"]
+                extent = z_ref * max((x2-x1) / self.k[0,0], (y2-y1) / self.k[1,1])
+                if extent < .95:
+                    rejected.append(evidence(d, "vehicle_fragment"))
+                    continue
             trunc = is_truncated(d["box"], self.w, self.h)
-            tr = self._match(d["cls"], pos, frame_idx, d["box"])
+            tr = self._match(d["cls"], pos, frame_idx, d["box"], d.get("instance_type"))
             if tr is None:
                 tid = self.next_track_id
                 self.next_track_id += 1
@@ -505,7 +625,12 @@ class HybridPerceptionTracker:
                 self.tracks[tid] = tr
             else:
                 self.grid[self._cell(tr.center)].discard(tr.track_id)
-            tr.add_obs(frame_idx, pos, dims, d["box"], d["conf"], z_ref, trunc, d["source"], d["cls"])
+            tr.add_obs(frame_idx, pos, dims, d["box"], d["conf"], z_ref, trunc, d["source"], d["cls"], d)
+            if d.get("possible_fire_label"):
+                tr.observations[-1]["possible_fire_label"] = True
+            if d["cls"] == "drain_grate":
+                tr.observations[-1]["camera_relative_height_m"] = round(float(pos[2] - pose[2, 3]), 4)
+            tr.sources.update(d.get("also_detected_by", ()))
             self.grid.setdefault(self._cell(tr.center), set()).add(tr.track_id)
             updated_track_ids.append(tr.track_id)
 
@@ -520,6 +645,8 @@ class HybridPerceptionTracker:
             "obs": frame_obs,
             "updated_track_ids": updated_track_ids,
             "people": prepared.get("people", []),
+            "static_mask": mask,
+            "rejected": rejected,
             "elapsed_ms": round(elapsed_ms, 2),
         }
 
@@ -534,9 +661,13 @@ class HybridPerceptionTracker:
 def consolidate_tracks(raw: list[dict]) -> list[dict]:
     """Join spatial fragments after a pass, preserving all frame and crop provenance.
 
-    Complete-link gating prevents A-B-C chains from merging A and C when
-    their separation is excessive. Co-visible objects are never joined.
+    New streams have frame-level RGB-D evidence. Retain the v4 fallback
+    below only for archives without it, where a shared frame is a veto.
     """
+    if any(row.get("observations") or row.get("part_of_class") for row in raw):
+        from instance_fusion import fuse_instances
+
+        return fuse_instances(raw)[0]
     if not all(row.get("frames") for row in raw):
         return [dict(row) for row in raw]
 

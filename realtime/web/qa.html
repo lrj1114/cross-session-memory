@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>园区记忆问答</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.65 system-ui,"Microsoft Yahei",sans-serif;color:#183841;background:#f6f8f6;--ink:#143941;--accent:#096957;--line:#dce5e1;--soft:#e9f3ee}
+body,h1,h2,h3,p{margin:0}
+a{color:var(--accent);text-underline-offset:3px}
+button,input,textarea,select{font:inherit;color:inherit}
+button,a{touch-action:manipulation}
+button{background:white;border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:#85b8a7;background:#f3faf6}
+button:disabled{cursor:wait;opacity:.5}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+button.primary:hover{background:#11594d}
+:focus-visible{outline:3px solid #62bba8;outline-offset:2px}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:18px;padding:0 3vw;height:64px;background:#163942;color:white}
+header a{color:#f2ffff;text-decoration:none;font-size:14px}
+header strong{letter-spacing:.04em;font-size:18px}
+header strong:before{content:"";display:inline-block;height:16px;width:1px;background:#658487;margin-right:18px;vertical-align:-2px}
+header small{margin-left:auto;color:#c8dcd9}
+header button{color:white;background:#27505a;border-color:#66828a}
+header button:hover{background:#30616b}
+main{display:grid;grid-template-columns:minmax(240px,21%) 1fr;height:calc(100dvh - 64px);max-width:1680px;margin:auto}
+aside{padding:24px 18px;background:#edf2ef;border-right:1px solid var(--line);overflow:auto}
+aside h3{font-size:13px;color:#5f7477;margin:24px 8px 9px}
+aside button{text-align:left;width:100%;margin-bottom:5px;border-color:transparent;overflow-wrap:anywhere;background:transparent;font-size:14px}
+aside button.nav{display:flex;justify-content:space-between;background:white;border:1px solid var(--line);padding:10px 12px;font-weight:600}
+aside button.on{background:#d9ede3;color:#075648}
+aside small,.sub,small{color:#617779;font-size:13px}
+#badge{color:#ae411f}
+#tools{display:grid;gap:4px;font-size:13px;padding:6px 8px}
+#tools span{display:flex;gap:14px}
+#tools b{font:12px/23px ui-monospace,monospace;color:#297968}
+#tools em{font-style:normal;color:#5d7378;font-size:12px}
+aside details{margin:22px 0 10px}
+summary{cursor:pointer;color:#255750;font-weight:600;font-size:14px}
+#chat{display:flex;min-width:0;min-height:0;flex-direction:column;background:#fcfdfc}
+#scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable}
+.wrap{max-width:960px;margin:0 auto;padding:28px 36px}
+#intro{padding:22px 0 28px}
+.eyebrow{display:flex;align-items:center;gap:10px;color:#0d7560;font-weight:650;font-size:13px}
+.eyebrow::before{content:"";display:block;width:22px;height:3px;background:#19a178}
+h1{font-size:clamp(23px,2.5vw,35px);font-weight:640;line-height:1.45;margin:14px 0 8px}
+#intro p{max-width:42em;color:#516c70}
+#groups{display:grid;grid-template-columns:1fr 1fr;gap:28px 34px}
+.group h2{font-size:16px;display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px solid #afc5bf}
+.group h2 b{font:12px ui-monospace,monospace;color:#347362}
+.group button{padding:10px 0;text-align:left;display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;border:0;background:none;border-bottom:1px solid #e5ebe8;border-radius:0;font-size:14px}
+.group button:hover{color:#06735d;background:#f0f7f4}
+.group button:after{content:"↗";color:#538c80}
+#composer{padding:14px 36px 15px;max-width:960px;width:100%;margin:auto;border-top:1px solid #f3f6f4;background:#fcfdfc}
+#ask{border:1px solid #a2bfb8;background:white;display:flex;align-items:flex-end;border-radius:15px;padding:12px;gap:10px;box-shadow:0 3px 15px #102d2910}
+#ask:focus-within{border-color:#0c8870;box-shadow:0 0 0 2px #0a7a6015}
+#question{padding:7px 5px;border:none;outline:none;resize:none;background:none;width:100%;height:53px;min-height:42px}
+#ask button{flex:none;padding:10px 20px}
+#composer small{display:block;margin:8px 0 0;font-size:12px}
+#scope{display:flex;justify-content:space-between;align-items:center;background:var(--soft);color:var(--accent);border-radius:6px;margin-bottom:8px;padding:5px 10px}
+#scope button{font-size:13px;background:none;border:none}
+#status{color:#995324;margin-bottom:5px;font-size:14px}
+.turn{padding:6px 0 28px;border-bottom:1px solid var(--line);margin-bottom:28px}
+.user{background:#e0f1e9;color:#113f37;white-space:pre-wrap;max-width:85%;padding:11px 17px;border-radius:14px 14px 3px 14px;margin:0 0 26px auto;width:fit-content;overflow-wrap:anywhere}
+.answer{line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 14px}
+.answer button{padding:0 5px;color:#0b6e5b;font:13px/22px ui-monospace,monospace;background:var(--soft);border:0;border-radius:4px}
+.sheet{border:1px solid var(--line);border-radius:8px;background:#fff;margin:10px 0}
+.sheet summary{padding:10px 13px}
+.proof{border-top:1px solid var(--line);display:grid;grid-template-columns:104px 1fr;align-items:center;padding:12px;gap:13px}
+.proof img{width:100%;height:64px;object-fit:cover;border-radius:6px;display:block}
+.proof button{padding:0;overflow:hidden;color:var(--accent);font-weight:600;background:#eef5f3}
+.proof p{font-size:14px;line-height:1.55}
+.proof small{display:block;line-height:1.7;margin:4px 0}
+.proof:target,.proof.focus{background:#eef7f2}
+.step{font-size:13px;padding:4px 12px 8px;color:#456367}
+.choices,.actions,.label-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:13px 0 0}
+.actions button,.choices button,.label-row button{font-size:13px;padding:5px 10px}
+.choices button{color:#106450}
+.actions button.sel{border-color:#14735c;background:var(--soft);color:#0c6152}
+.actions button.bad,.bad{color:#ae411f}
+.actions button.bad.sel{border-color:#cf8366;background:#fff2ed}
+.suggestion,.issue{background:#fff5e9;border:1px solid #f1d5b4;padding:12px;border-radius:8px;font-size:14px;overflow-wrap:anywhere}
+.issue{margin:12px 0;padding:18px;background:white;border-color:#e1e8e4}
+.issue b{color:#ae411f;font-size:13px}
+.issue h3{font-size:16px;margin:7px 0}
+.issue p{margin:5px 0}
+dialog{max-height:90vh;max-width:min(94vw,1120px);width:100%;padding:20px;border:none;border-radius:14px;color:var(--ink)}
+dialog::backdrop{background:#0f272ec9}
+dialog .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:13px}
+dialog h2{font-size:18px}
+#editor{max-width:min(94vw,490px)}
+#editor label{display:block;font-size:14px;font-weight:600;margin-top:14px}
+#editor :is(textarea,select){width:100%;display:block;resize:vertical;padding:9px;font-weight:400;border:1px solid #a6beb6;border-radius:7px;margin-top:6px;background:#fff}
+#editor .label-row{justify-content:flex-end}
+#pictures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:13px}
+#pictures a{position:relative;display:block}
+#pictures img{width:100%;display:block;max-height:65vh;object-fit:contain}
+#pictures i{position:absolute;border:3px solid #ffd442;box-shadow:0 0 0 1px #222}
+@media(max-width:800px){header{height:56px;gap:9px}header small{display:none}header strong{font-size:16px}header button{margin-left:auto;font-size:13px}header strong:before{margin-right:9px}
+main{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:calc(100dvh - 56px)}
+aside{display:flex;padding:7px 10px;gap:5px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto;align-items:center}
+aside h3,aside #recent{display:none}aside button.nav{margin:0;padding:6px 10px;font-size:13px;white-space:nowrap;width:auto}
+aside details{margin:0}aside summary{white-space:nowrap}#tools{position:absolute;background:white;z-index:3;left:6%;width:88%;padding:15px;box-shadow:0 4px 15px #18384130}
+#intro{padding:8px 0 18px}.wrap{padding:20px 16px}#composer{padding:9px 14px}#ask{padding:7px}
+#ask button{padding:8px 12px}.proof{grid-template-columns:78px 1fr}#groups{grid-template-columns:1fr;gap:21px}}
+</style>
+<header><a href="/guide/latest.html">← 巡检地图</a><strong>园区记忆问答</strong><small>08-13 和 08-27　·　两期巡检记录</small><button id="new">＋ 新对话</button></header>
+<main>
+<aside>
+<button class="nav on" id="samples">示例问题 <span id="example-count"></span></button>
+<button class="nav" id="errors">错答复查 <span id="badge"></span></button>
+<button class="nav" id="back" hidden>返回对话</button>
+<details open id="tools-box"><summary>检索工具 · 11 项</summary><div id="tools"></div></details>
+<h3>最近的问题</h3><div id="recent"></div>
+</aside>
+<section id="chat">
+<div id="scroll"><div class="wrap">
+<section id="welcome"><div id="intro"><div class="eyebrow">根据巡检记录回答</div><h1>想回看园区里的哪件事？</h1>
+<p>输入地点、物体或事件，也可以点选下方示例。回答中的编号能打开原始证据，追问时可直接引用编号。</p></div><div id="groups"></div></section>
+<section id="thread" aria-live="polite" hidden></section>
+<section id="queue" hidden></section>
+</div></div>
+<div id="composer"><div id="scope" hidden><span></span><button id="unscope">清除范围 ×</button></div><div id="status" role="status"></div>
+<form id="ask"><textarea id="question" rows="2" maxlength="512" aria-label="输入问题" placeholder="例如，大巴新增之前和之后发生了什么？" required></textarea><button class="primary" id="send">提问 ↑</button></form>
+<small>回车发送，Shift + 回车换行。问题、回答和标注保存在本机。待核记录仍需核实。</small></div>
+</section>
+</main>
+<dialog id="editor"><form id="feedback"><div class="top"><h2>标注回答</h2><button type="button" class="close">关闭</button></div>
+<p id="original"></p><label>评价<select id="rating"><option value="error">回答有误</option><option value="uncertain">待核实</option><option value="correct">回答正确</option></select></label>
+<label id="cause">问题类型<select id="category"></select></label>
+<label>哪里有问题或需要补充？<textarea rows="3" maxlength="2000" id="note"></textarea></label>
+<label>建议的正确回答或证据<textarea rows="3" maxlength="2000" id="correction"></textarea></label>
+<div class="label-row"><span class="bad" id="review-error"></span><button type="submit" class="primary">保存标注</button></div></form></dialog>
+<dialog id="evidence"><div class="top"><h2 id="proof-title"></h2><button class="close">关闭</button></div><p id="proof-text"></p><div id="pictures"></div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const make=(p,tag,text,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;p.append(n);return n};
+const button=(p,label,click,cls='')=>{const n=make(p,'button',label,cls);n.type='button';n.onclick=click;return n};
+let newest=null,editing=null,details={},pending=false,view='welcome',threadNo=0;
+const params=new URLSearchParams(location.search),scope={};
+for(const k of ['place_id','session_id'])if(params.has(k))scope[k]=params.get(k);
+function showScope(){
+  $('scope').hidden=!Object.keys(scope).length;
+  $('scope').firstElementChild.textContent=(scope.place_id?'区域 '+Number(scope.place_id.split(':').at(-1)):'园区')+(scope.session_id?' · '+scope.session_id.slice(4,6)+'-'+scope.session_id.slice(6,8):' · 两期记录');
+  if(scope.place_id)$('question').placeholder='这里发生过什么事件？';
+}
+function change(id){
+  view=id;for(const x of ['welcome','thread','queue'])$(x).hidden=id!==x;
+  $('samples').classList.toggle('on',id==='welcome');$('errors').classList.toggle('on',id==='queue');
+  $('back').hidden=!newest||id==='thread';$('scroll').scrollTop=id==='thread'?$('scroll').scrollHeight:0;
+}
+function reset(){
+  threadNo++;newest=null;$('thread').replaceChildren();$('question').value='';$('status').textContent='';
+  change('welcome');$('question').focus();
+}
+async function api(endpoint,data){
+  const res=await fetch('/api/qa/'+endpoint,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
+  const val=await res.json();if(!res.ok)throw Error(val.error||'服务不可用');return val;
+}
+function safe(fn){return async()=>{try{await fn()}catch(e){$('status').textContent=e.message}}}
+function recent(add){
+  let items=[];try{items=JSON.parse(localStorage.getItem('park.questions')||'[]');
+  if(add){items=[{id:add.id,q:add.question},...items.filter(t=>t.id!==add.id)].slice(0,12);localStorage.setItem('park.questions',JSON.stringify(items))}}catch{}
+  $('recent').replaceChildren();
+  for(const x of items)button($('recent'),x.q,safe(()=>load(x.id)));
+}
+async function load(id){
+  const row=await api('answer?id='+encodeURIComponent(id));
+  reset();addTurn(row);change('thread');$('scroll').scrollTop=0;
+}
+function url(r,i,j){return '/api/qa/evidence?id='+encodeURIComponent(r.id)+'&citation='+i+'&frame='+j}
+function evidence(r,i){
+  const x=r.citations[i];$('proof-title').textContent=x.title+' · '+x.time_label+' · '+x.status_label;
+  $('proof-text').textContent=x.text;$('pictures').replaceChildren();
+  x.evidence_refs.forEach((ref,j)=>{
+    const holder=make($('pictures'),'div',''),a=make(holder,'a','');
+    a.href=url(r,i,j);a.target='_blank';a.rel='noopener';
+    const img=make(a,'img','');img.alt=x.title+' 证据 '+(j+1);
+    img.onload=()=>{
+      const b=x.attributes?.bbox_2d;
+      if(!b||x.kind!=='Observation')return;
+      const marker=make(a,'i','');
+      const [l,t,right,bottom]=b.map((v,k)=>100*v/(k%2?img.naturalHeight:img.naturalWidth));
+      Object.assign(marker.style,{left:l+'%',top:t+'%',width:(right-l)+'%',height:(bottom-t)+'%'});
+    };
+    img.src=a.href;
+    make(holder,'small',(ref.includes('261130/')?'08-13':ref.includes('20260827_151638/')?'08-27':'原帧')+' · '+ref.split('/').at(-1)+'　点图查看原始分辨率');
+  });
+  $('evidence').showModal();
+}
+function controls(r,bar){
+  bar.replaceChildren();make(bar,'small','这条回答');
+  for(const [status,label] of [['correct','正确'],['error','有误'],['uncertain','待核']]){
+    button(bar,label,()=>{
+      editing={r,bar};$('original').textContent=r.question;$('rating').value=status;
+      $('category').value=r.review?.category||'intent';$('note').value=r.review?.note||'';
+      $('correction').value=r.review?.correction||'';$('rating').onchange();$('review-error').textContent='';
+      $('editor').showModal();
+    },(status==='error'?'bad ':'')+(r.review?.status===status?'sel':''));
+  }
+  if(r.review)make(bar,'small',r.review.status==='resolved'?'已关闭':'标注已保存');
+}
+function addTurn(r){
+  newest=r;
+  const root=make($('thread'),'article','','turn');
+  make(root,'div',r.question,'user');
+  make(root,'div',({ambiguous:'请选择要查询的记录',empty:'检索范围内未找到记录',unsupported:'还需要补充信息'})[r.status]||'园区记忆','eyebrow');
+  const content=make(root,'div','','answer');
+  for(const s of r.answer.split(/(\b[EO]\d{2,4}\b)/)){
+    const i=r.citations.findIndex(c=>c.code===s);
+    if(i<0)content.append(document.createTextNode(s));else button(content,s,()=>evidence(r,i));
+  }
+  if(r.human_suggestion)make(root,'p','上次标注建议（尚未写入事实）　'+r.human_suggestion,'suggestion');
+  if(r.choices.length){const choices=make(root,'div','','choices');for(const o of r.choices)button(choices,o.label,()=>submit(o.question,{parent:r.id}))}
+  if(r.citations.length){
+    const box=make(root,'details','','sheet');box.open=r.citations.length<=4;
+    make(box,'summary','记录与原图 · '+r.citations.length);
+    r.citations.forEach((x,i)=>{
+      const el=make(box,'div','','proof'),b=button(el,x.evidence_refs.length?'':'无原图',()=>evidence(r,i));
+      if(x.evidence_refs.length){const im=make(b,'img','');im.alt=x.title;im.loading='lazy';im.src=url(r,i,0)}
+      const copy=make(el,'div','');make(copy,'b',x.title+'　'+(x.relation||''));make(copy,'p',x.text);
+      make(copy,'small',x.time_label+' · '+x.status_label+' · '+x.evidence_refs.length+' 张原图');
+      if(x.place_id){const a=make(copy,'a',x.place_name+' ↗');a.href='/guide/latest.html?place_id='+encodeURIComponent(x.place_id)+'&session_id='+x.session_id+'#areas';a.target='_blank';a.rel='noopener'}
+    });
+  }
+  const steps=make(root,'details','','sheet');make(steps,'summary','检索过程 · '+r.actions.length+' 步');
+  for(const s of r.actions)make(steps,'div',s.tool+'　'+s.detail+'　·　'+s.count+' 条','step');
+  controls(r,make(root,'div','','actions'));
+  const more=make(root,'div','','choices');
+  for(const prompt of r.followups)if(prompt!==r.question)button(more,prompt,()=>submit(prompt,{parent:r.id}));
+  recent(r);return root;
+}
+async function submit(q,extra={}){
+  if(pending||!q.trim())return;
+  pending=true;$('send').disabled=true;$('status').textContent='正在查询巡检记录…';
+  const id=threadNo;
+  try{
+    const r=await api('ask',{question:q, ...(newest?{parent:newest.id}:scope), ...extra});
+    if(id!==threadNo)return;
+    $('question').value='';$('status').textContent='';
+    const root=addTurn(r);change('thread');$('scroll').scrollTop+=root.getBoundingClientRect().top-$('scroll').getBoundingClientRect().top-16;
+  }catch(e){$('status').textContent=e.message}
+  finally{pending=false;$('send').disabled=false}
+}
+async function issues(open){
+  const {items}=await api('errors');$('badge').textContent=items.length;
+  if(!open)return;
+  const panel=$('queue');panel.replaceChildren();make(panel,'h2','待复查的错答 · '+items.length);
+  make(panel,'p','重新检索会沿用原始问题和上下文。核对新答案后再关闭记录，原始标注将保留。','sub');
+  for(const x of items){
+    const el=make(panel,'article','','issue');make(el,'b',details.categories[x.category]+' · '+new Date(x.saved).toLocaleString('zh-CN'));
+    make(el,'h3',x.question);if(x.note)make(el,'p',x.note);if(x.correction)make(el,'p','建议回答　'+x.correction);
+    make(el,'p',x.guidance,'sub');
+    const row=make(el,'div','','label-row');
+    button(row,'查看原回答',safe(()=>load(x.answer_id)));
+    button(row,'重新检索并对照',safe(async()=>{await load(x.answer_id);await submit(x.question,{replay:x.answer_id})}),'primary');
+    button(row,'标记已解决',safe(async()=>{await api('review',{id:x.answer_id,status:'resolved'});await issues(true)}));
+  }
+  change('queue');
+}
+$('samples').onclick=()=>change('welcome');$('errors').onclick=safe(()=>issues(true));$('back').onclick=()=>change('thread');
+$('rating').onchange=()=>{$('cause').hidden=$('rating').value!=='error'};
+$('feedback').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    const {r,bar}=editing;
+    r.review=await api('review',{id:r.id,status:$('rating').value,category:$('rating').value==='error'?$('category').value:'',note:$('note').value,correction:$('correction').value});
+    controls(r,bar);$('editor').close();await issues(false);
+  }catch(e){$('review-error').textContent=e.message}
+};
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('new').onclick=reset;$('unscope').onclick=()=>{for(const key of Object.keys(scope))delete scope[key];history.replaceState(null,'','/guide/qa.html');showScope();$('question').placeholder='输入地点、事件或物体';reset()};
+$('ask').onsubmit=e=>{e.preventDefault();submit($('question').value)};
+$('question').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('ask').requestSubmit()}};
+const tools=['读取记录','字段筛选','半径搜索','区域几何','视角定位','时间范围','文本检索','图文语义','物体以图搜图','场景以图搜图','关系查询'];
+tools.forEach((name,i)=>{
+  const el=make($('tools'),'span','');make(el,'b','P'+String(i+1).padStart(2,'0'));make(el,'div',name);
+  if([3,4,7,8,9].includes(i))make(el,'em','接口');
+});
+make($('tools'),'small','标有“接口”的能力可从 Python 调用。每次回答都会列出实际执行的工具。');
+$('tools-box').open=innerWidth>800;
+showScope();recent();
+if(scope.place_id){
+  $('intro').querySelector('h1').textContent='想了解这里的什么情况？';
+  const scoped=make($('intro'),'div','','choices');for(const q of ['这里发生过什么事件？','这里有哪些物体？'])button(scoped,q,()=>submit(q));
+}
+safe(async()=>{
+  details=await api('catalog');$('example-count').textContent=details.examples.length;
+  for(const [k,v] of Object.entries(details.categories))$('category').add(new Option(v,k));
+  const groups=new Map();
+  for(const {category,question} of details.examples){
+    if(!groups.has(category)){
+      const group=make($('groups'),'section','','group'),h=make(group,'h2','');
+      make(h,'b',String(groups.size+1).padStart(2,'0'));make(h,'span',category);groups.set(category,group);
+    }
+    button(groups.get(category),question,()=>{$('unscope').click();submit(question)});
+  }
+  await issues(false);
+})()
+</script>
+</html>

@@ -81,6 +81,13 @@
       gap: 16px;
       padding: 16px 20px;
     }
+    .grid.single-view {
+      grid-template-columns: minmax(0, 960px);
+      justify-content: center;
+    }
+    .grid.single-view .card:nth-child(2) {
+      display: none;
+    }
     @media (max-width: 1000px) {
       .grid { grid-template-columns: 1fr; }
     }
@@ -206,6 +213,18 @@
       <button id="btnLockOffset" title="先分别拖到同一场景，再点此锁定时间差">🔓 锁定当前时间差</button>
       <span id="offsetLabel" class="mono hint">未锁定 (可自由分别拖动)</span>
     </div>
+    <div class="group">
+      <label class="hint" for="qualitySel">画质</label>
+      <select id="qualitySel" title="流畅预览体积约 1/12 且每秒有关键帧，拖动和倍速更丝滑">
+        <option value="proxy" selected>流畅预览 (480p · 推荐)</option>
+        <option value="raw">原始画质 (720p · 13Mbps)</option>
+      </select>
+      <label class="hint" for="layoutSel">视图</label>
+      <select id="layoutSel">
+        <option value="dual" selected>双屏对比</option>
+        <option value="single">单屏省流</option>
+      </select>
+    </div>
     <button id="btnLegacyPair" type="button">查看旧版 08-13 / 08-14 书签</button>
   </div>
 
@@ -293,6 +312,9 @@
     const scrub1 = document.getElementById('scrub1');
     const scrub2 = document.getElementById('scrub2');
     const speedSel = document.getElementById('speedSel');
+    const qualitySel = document.getElementById('qualitySel');
+    const layoutSel = document.getElementById('layoutSel');
+    const mainGrid = document.querySelector('main.grid');
     const btnLock = document.getElementById('btnLockOffset');
     const offsetLabel = document.getElementById('offsetLabel');
     const players = [
@@ -365,8 +387,16 @@
       video.currentTime = next / recording.fps;
     }
 
+    function isSingleView() {
+      return layoutSel.value === 'single';
+    }
+
+    function activePlayers() {
+      return isSingleView() ? [players[0]] : players;
+    }
+
     function playBoth() {
-      for (const {video} of players) {
+      for (const {video} of activePlayers()) {
         if (video.src) video.play().catch(() => {});
       }
     }
@@ -375,13 +405,42 @@
       for (const {video} of players) video.pause();
     }
 
-    function loadRecording(player) {
+    function videoUrlFor(id) {
+      return qualitySel.value === 'proxy'
+        ? `/recording-video/proxy/${id}.mp4`
+        : `/recording-video/${id}.mp4`;
+    }
+
+    function unloadVideo(player) {
+      const {video, status, scrub} = player;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      scrub.disabled = true;
+      status.textContent = '单屏模式已暂停加载';
+    }
+
+    function loadRecording(player, preserveTime = false) {
       const {video, select, status} = player;
+      if (isSingleView() && player === players[1]) {
+        unloadVideo(player);
+        return;
+      }
       const recording = recordings.get(select.value);
       if (!recording) return;
+      const savedTime = preserveTime && Number.isFinite(video.currentTime) ? video.currentTime : 0;
+      const wasPlaying = preserveTime && !video.paused;
       video.pause();
-      video.src = `/recording-video/${recording.id}.mp4`;
-      status.textContent = '正在读取视频…';
+      video.src = videoUrlFor(recording.id);
+      status.textContent = qualitySel.value === 'proxy' ? '正在读取流畅预览（首次约需数秒转码缓存）…' : '正在读取原画视频…';
+      if (savedTime > 0 || wasPlaying) {
+        const restore = () => {
+          video.removeEventListener('loadedmetadata', restore);
+          if (savedTime > 0) video.currentTime = clampTime(video, savedTime);
+          if (wasPlaying) video.play().catch(() => {});
+        };
+        video.addEventListener('loadedmetadata', restore);
+      }
       video.load();
       updateMeta(player);
     }
@@ -457,22 +516,60 @@
       });
     }
 
-    scrub1.addEventListener('input', () => {
-      const t1 = parseFloat(scrub1.value);
-      v1.currentTime = t1;
-      if (locked && !syncing) {
-        syncing = true;
-        v2.currentTime = clampTime(v2, t1 + offsetSec);
-        syncing = false;
+    function fastSeekTo(video, t, exact = false) {
+      if (!Number.isFinite(video.duration)) return;
+      const clamped = clampTime(video, t);
+      if (!exact && typeof video.fastSeek === 'function') {
+        try { video.fastSeek(clamped); return; } catch {}
       }
+      video.currentTime = clamped;
+    }
+
+    function bindScrubber(primary, secondary, isFirst) {
+      let timer = 0;
+      let pending = null;
+      const flush = (exact) => {
+        if (pending === null) return;
+        const t = pending;
+        pending = null;
+        fastSeekTo(primary.video, t, exact);
+        if (locked && !syncing && !isSingleView()) {
+          syncing = true;
+          fastSeekTo(secondary.video, isFirst ? t + offsetSec : t - offsetSec, exact);
+          syncing = false;
+        }
+      };
+      primary.scrub.addEventListener('input', () => {
+        pending = parseFloat(primary.scrub.value);
+        const rec = recordings.get(primary.select.value);
+        if (rec) {
+          const duration = Number.isFinite(primary.video.duration) ? primary.video.duration : rec.duration;
+          const frame = Math.min(rec.frames - 1, Math.floor(pending * rec.fps + .001));
+          primary.meta.textContent = `${fmt(pending)} / ${fmt(duration)} · 帧 ${frame} / ${rec.frames - 1}`;
+        }
+        if (!timer) {
+          timer = setTimeout(() => { timer = 0; flush(false); }, 120);
+        }
+      });
+      primary.scrub.addEventListener('change', () => {
+        if (timer) { clearTimeout(timer); timer = 0; }
+        pending = parseFloat(primary.scrub.value);
+        flush(true);
+      });
+    }
+    bindScrubber(players[0], players[1], true);
+    bindScrubber(players[1], players[0], false);
+
+    qualitySel.addEventListener('change', () => {
+      for (const player of activePlayers()) loadRecording(player, true);
     });
-    scrub2.addEventListener('input', () => {
-      const t2 = parseFloat(scrub2.value);
-      v2.currentTime = t2;
-      if (locked && !syncing) {
-        syncing = true;
-        v1.currentTime = clampTime(v1, t2 - offsetSec);
-        syncing = false;
+    layoutSel.addEventListener('change', () => {
+      mainGrid.classList.toggle('single-view', isSingleView());
+      if (isSingleView()) {
+        setOffsetLock(false);
+        unloadVideo(players[1]);
+      } else {
+        loadRecording(players[1], false);
       }
     });
 

@@ -11,7 +11,8 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from build_memory import DEFAULT_DB, pack
+from build_memory import DEFAULT_READ_DB as DEFAULT_DB
+from build_memory import pack
 
 KINDS = {
     "episodes": "Episode",
@@ -20,6 +21,7 @@ KINDS = {
     "places": "Place",
     "views": "View",
     "tracks": "Track",
+    "group_observations": "GroupObservation",
     "alerts": "Alert",
     "relations": "Relation",
 }
@@ -60,6 +62,8 @@ ATTRS = {
     "decision",
     "activity_tag",
     "track_id",
+    "group_entity_id",
+    "instance_type",
     "first_seen_seq",
     "last_seen_seq",
     "confidence",
@@ -419,7 +423,8 @@ class Memory:
             row = {"session_id": sid, "coverage": dict(cov) if cov else None, "objects": [], "episodes": []}
             objects = {}
             kinds = (
-                ("Observation", "Episode", "Track", "Alert") if include_online else ("Observation", "Episode")
+                ("Observation", "Episode", "Track", "GroupObservation", "Alert")
+                if include_online else ("Observation", "Episode")
             )
             for r in self.db.execute(
                 f"SELECT * FROM nodes WHERE place_id=? AND session_id=? AND kind IN ({','.join('?' * len(kinds))}) ORDER BY start_s,id",

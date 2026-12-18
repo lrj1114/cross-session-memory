@@ -43,7 +43,7 @@
     event: ['false_positive', 'wrong_activity', 'wrong_subject', 'wrong_time', 'wrong_position',
       'duplicate', 'weak_evidence', 'other'],
   };
-  const changeLabels = {appeared: '新增', replaced: '更换', departed: '离开', moved: '移动'};
+  const changeLabels = {appeared: '新增', replaced: '更换', departed: '离开', occluded: '固定设施被遮挡', moved: '移动'};
   const eventLabels = {
     human_activity: '人物活动',
     human_object_interaction: '人–物交互',
@@ -74,8 +74,12 @@
     history_has_target: '历史已有该目标',
     position_clear: '位置可见',
     object_gone: '物体已离开',
+    cabinet_visible_before: '历史箱体清晰',
+    foreground_blocks: '两个视角均有前景遮挡',
   };
   const reviews = new Map();
+  // The backing store also holds earlier runs. Count only IDs on the current page.
+  const pageKeys = new Set();
   const trackDrafts = new Map();
   const savingTracks = new Set();
   const key = (kind, id) => kind + '\u0000' + String(id);
@@ -150,6 +154,7 @@
   }
 
   function attach(container, item) {
+    pageKeys.add(key(item.kind, item.id));
     const area = make('div', 'v4r-action');
     area.dataset.reviewKind = item.kind;
     area.dataset.reviewId = String(item.id);
@@ -333,10 +338,10 @@
   }
 
   function updateStorageCount() {
-    const all = [...reviews.values()];
+    const all = [...reviews.values()].filter(row => row.kind === 'report' || pageKeys.has(key(row.kind, row.id)));
     const errors = all.filter(row => row.status === 'error' && row.kind !== 'report').length;
     const reports = all.filter(row => row.kind === 'report').length;
-    setStorageMessage('已标注 ' + (all.length - reports) + ' 条 · 有错误 ' + errors + ' 条 · 漏检补记 ' + reports + ' 条');
+    setStorageMessage('本页已标注 ' + (all.length - reports) + ' 条 · 有错误 ' + errors + ' 条 · 漏检补记 ' + reports + ' 条');
   }
 
   async function request(init) {
@@ -580,7 +585,8 @@
 
   function renderEvent(card, row) {
     const when = sourceDate(row.session_id);
-    const type = eventLabels[row.event_type] || row.event_type;
+    const proximity = row.interaction_basis === 'legacy_proximity';
+    const type = proximity ? '人物经过 · 交互待核' : eventLabels[row.event_type] || row.event_type;
     const frames = Number.isInteger(row.frame_start) && Number.isInteger(row.frame_end)
       ? 'f' + row.frame_start + '–' + row.frame_end : '';
     const fresh = row.source === 'v4';
@@ -591,7 +597,7 @@
     const labels = fresh ? activityStatusLabels : eventSourceLabels;
     const meta = [
       fresh ? 'v4 单期事件回放' : '历史账本',
-      labels[row.status] || row.status,
+      proximity ? "仅有位置邻近证据，未确认接触或操作" : labels[row.status] || row.status,
       interactionBasisLabels[row.interaction_basis] || '',
       locationText(row.position_m),
       row.position_source === 'camera_pose_fallback' ? '相机位置估计' : '',
@@ -656,6 +662,9 @@
   function mount(container, data) {
     if (!container || container.dataset.reviewMounted) return;
     container.dataset.reviewMounted = 'true';
+    for (const t of window.__V4_DATA__.tracks) pageKeys.add(key('track', data.track_scope + ':' + t.track_id));
+    for (const row of data.changes || []) pageKeys.add(key('change', row.id));
+    for (const row of data.events || []) pageKeys.add(key('event', row.id));
     const header = make('div', 'v4r-header');
     header.append(make('h3', '', '人工标注'));
     storageLine = make('p', 'v4r-muted', storageMessage);
@@ -682,7 +691,7 @@
       kind: 'event',
       title: '人物活动等事件',
       detail: activity
-        ? 'v4 单期事件回放提取 ' + activity.events + ' 条事件，另有 ' + activity.candidates
+        ? (activity.historical_run ? '沿用 v4 原活动结果，本轮只重跑物体和变化。原回放提取 ' : 'v4 单期事件回放提取 ') + activity.events + ' 条事件，另有 ' + activity.candidates
           + ' 条待核或被模型拦截的候选。用“结果来源”查看 v4 结果或两期历史账本。'
           + (activity.masks ? '掩码叠图中紫色为人物、青色为车辆、橙色为 RGB-D 运动候选。' : '')
         : '历史账本提供两期人物活动、人–物交互和物体运动记录。',

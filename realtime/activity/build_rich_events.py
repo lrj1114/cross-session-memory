@@ -333,11 +333,9 @@ def main() -> None:
         p_fi, p_t, p_pos, _ = cur[-1]
         s_fi, s_t, s_pos, _ = cur[0]
         if (
-            (t - p_t) > 3.0
-            or (fi - p_fi) > 35
+            (t - p_t) > 3.5
+            or (fi - p_fi) > 40
             or float(np.linalg.norm(pos[:2] - p_pos[:2])) > 8.0
-            or (t - s_t) > 15.0
-            or float(np.linalg.norm(pos[:2] - s_pos[:2])) > 12.0
         ):
             clusters.append([rec])
         else:
@@ -445,6 +443,13 @@ def main() -> None:
         })
         if c_idx % 10 == 0 or c_idx == len(valid_clusters):
             print(f"  Progress: {c_idx}/{len(valid_clusters)} clusters processed ({len(rich_events)} kept, {dropped_by_vlm} VLM-rejected)", flush=True)
+
+    from dynamic_tracker import deduplicate_session_events
+    before_dedup = len(rich_events)
+    rich_events = deduplicate_session_events(rich_events)
+    for new_i, ev in enumerate(rich_events, 1):
+        ev["index"] = new_i
+    print(f"Deduplicated session events: {before_dedup} -> {len(rich_events)}", flush=True)
 
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps({

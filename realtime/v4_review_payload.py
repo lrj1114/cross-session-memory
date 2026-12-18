@@ -10,6 +10,16 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 
+def comparison_file(run, path):
+    """Resolve paths produced both from a project root and from realtime/."""
+    name = Path(path)
+    for candidate in (run / name, run / "alert_images" / name.name):
+        target = candidate.resolve()
+        if target.is_relative_to(run.resolve()) and target.is_file():
+            return target
+    return run / name
+
+
 def image_url(path: Path, root: Path, assets: dict[str, Path]) -> str:
     path = path.resolve()
     if not path.is_relative_to(root) or path.suffix.lower() not in {
@@ -108,7 +118,7 @@ def change_candidates(
                 "vlm_latency_s": row.get("vlm_latency_s"),
                 "machine_status": status,
                 "tier1": (change_type, track_id, detected_frame) in tier1,
-                "comparison": image_url(run / comparison_path, run, assets)
+                "comparison": image_url(comparison_file(run, comparison_path), run, assets)
                 if comparison_path
                 else "",
                 "current_frame": current_frame,

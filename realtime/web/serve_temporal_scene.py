@@ -2,8 +2,10 @@
 import argparse
 import json
 import mimetypes
+import os
 import re
 import sqlite3
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -11,15 +13,63 @@ from http.server import ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 from online_proxy import ForwardedRequestHandler, relay as online_relay
 from v4_review import DEFAULT_DB as V4_REVIEW_DB, ReviewStore, same_local_origin
+from qa_service import QAService, DB as QA_DB, LOG as QA_LOG
 from web_paths import PROJECT, RUNTIME_ROOT, SCENE_ROOT as ROOT
 
 RECORDING_VIDEO_ROOT = PROJECT / 'new-system/261202-gaijin/261208-cross-session-memory/video-comparison'
 LEGACY_VIDEO_ROOT = PROJECT / 'new-system/261201-episode/videos'
+PROXY_VIDEO_ROOT = RUNTIME_ROOT / 'video-comparison/proxy-480p'
+_PROXY_LOCKS = {}
+_PROXY_LOCKS_GUARD = threading.Lock()
+
+
+def ensure_proxy_video(src: Path, name: str) -> Path:
+ """Build or reuse a lightweight 480p 1s-GOP proxy MP4 for smooth web scrubbing."""
+ if not src.is_file():
+  return src
+ PROXY_VIDEO_ROOT.mkdir(parents=True, exist_ok=True)
+ dst = PROXY_VIDEO_ROOT / name
+ if dst.is_file() and dst.stat().st_size > 10240 and dst.stat().st_mtime >= src.stat().st_mtime:
+  return dst
+ with _PROXY_LOCKS_GUARD:
+  lock = _PROXY_LOCKS.setdefault(name, threading.Lock())
+ with lock:
+  if dst.is_file() and dst.stat().st_size > 10240 and dst.stat().st_mtime >= src.stat().st_mtime:
+   return dst
+  tmp = PROXY_VIDEO_ROOT / f'.{name}.{os.getpid()}.{threading.get_ident()}.tmp.mp4'
+  base_cmd = ['ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-i', str(src), '-vf', 'scale=-2:480', '-g', '30', '-keyint_min', '30', '-an', '-movflags', '+faststart']
+  attempts = [
+   base_cmd + ['-c:v', 'h264_nvenc', '-preset', 'p4', '-cq', '28', '-maxrate', '1800k', '-bufsize', '3600k', '-pix_fmt', 'yuv420p', str(tmp)],
+   base_cmd + ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-maxrate', '1800k', '-bufsize', '3600k', '-pix_fmt', 'yuv420p', str(tmp)],
+  ]
+  for cmd in attempts:
+   try:
+    res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180)
+    if res.returncode == 0 and tmp.is_file() and tmp.stat().st_size > 10240:
+     os.replace(tmp, dst)
+     return dst
+   except Exception:
+    pass
+   try:
+    if tmp.exists(): tmp.unlink()
+   except OSError:
+    pass
+  return src
 GUIDE_EXTENSIONS = {
  '.html', '.svg', '.png', '.md', '.drawio', '.json', '.csv', '.pdf',
  '.css', '.js', '.jpg', '.jpeg', '.webp',
 }
 SESSION_ID = re.compile(r'[0-9]{8}_[0-9]{6}')
+# Published crops carry a content hash. The HTML and unfingerprinted frames can change.
+HASHED_CROP = re.compile(r'(?:track-v4-[0-9]+|group-v4|group-extra|history-v41)-[0-9a-f]{20}\.jpg')
+
+
+class ViewerServer(ThreadingHTTPServer):
+    # Several cards, the selected preview and an original can arrive together.
+    # Let the OS queue short bursts while the server accepts the next socket.
+    request_queue_size = 64
+
+
 LEGACY_RECORDING_VIDEOS = {
  '20260813_152548-legacy.mp4': 'phase1_20260813_152548.mp4',
  '20260814_094002-legacy.mp4': 'phase2_20260814_094002.mp4',
@@ -48,7 +98,10 @@ def main():
  p.add_argument('--static', action='store_true', help='Serve published files and v4 annotations without legacy services')
  p.add_argument('--guide-root', type=Path, default=ROOT/'technical-guide', help='Directory of published guide assets')
  p.add_argument('--v4-review-db', type=Path, default=V4_REVIEW_DB, help='Local SQLite database for v4 annotations')
+ p.add_argument('--qa-db', type=Path, default=QA_DB)
+ p.add_argument('--qa-log', type=Path, default=QA_LOG)
  args=p.parse_args()
+ qa=QAService(args.qa_db, args.qa_log)
  guide_root=args.guide_root.expanduser().resolve()
  v4_reviews=ReviewStore(args.v4_review_db)
  if not args.static:
@@ -125,31 +178,50 @@ def main():
    except (OSError,sqlite3.Error) as exc:
     self.log_error('v4 review storage: %s',exc)
     return self.send({'error':'无法访问标注存储，请检查本机服务'},status=500,no_store=True)
-  def file(self,path,kind):
+  def file(self,path,kind,*,frame=False):
    if not path.is_file():return self.send({'error':'not found'},status=404)
-   size=path.stat().st_size;start,end=0,size-1;header=self.headers.get('Range');partial=False
+   info=path.stat()
+   size=info.st_size;start,end=0,size-1;header=self.headers.get('Range');partial=False
+   cache = 'private, max-age=31536000, immutable' if HASHED_CROP.fullmatch(path.name) else ('public, max-age=86400' if kind == 'video/mp4' else 'no-cache')
+   tag = f'"{info.st_ino:x}-{info.st_ctime_ns:x}-{size:x}"'
+   if frame or kind == 'video/mp4':
+    if frame:
+     cache = 'private, no-cache'
+    validators = self.headers.get('If-None-Match', '').split(',')
+    if not header and any(value.strip().removeprefix('W/') in ('*', tag) for value in validators):
+     self.send_response(304)
+     self.send_header('ETag','W/'+tag)
+     self.send_header('Cache-Control',cache)
+     self.end_headers()
+     return
    if header:
     match=re.fullmatch(r'bytes=(\d*)-(\d*)',header)
     if not match:return self.send({'error':'invalid range'},status=416)
     a,b=match.groups()
-    if a:start=int(a);end=min(end,int(b)) if b else end
+    if a:
+     start=int(a)
+     if b:end=min(end,int(b))
+     elif kind=='video/mp4':end=min(end,start+2*1024*1024-1)
     elif b:start=max(0,size-int(b))
     if start>end or start>=size:return self.send({'error':'range outside file'},status=416)
     partial=True
-   self.send_response(206 if partial else 200);self.send_header('Content-Type',kind);self.send_header('Cache-Control','no-cache');self.send_header('Accept-Ranges','bytes');self.send_header('Content-Length',str(end-start+1))
+   self.send_response(206 if partial else 200);self.send_header('Content-Type',kind);self.send_header('Cache-Control',cache);self.send_header('Accept-Ranges','bytes');self.send_header('Content-Length',str(end-start+1))
+   if frame or kind == 'video/mp4':self.send_header('ETag','W/'+tag)
    if partial:self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
    self.end_headers()
    try:
+    chunk_size = 512*1024 if kind == 'video/mp4' else 128*1024
     with path.open('rb') as f:
      f.seek(start);remaining=end-start+1
      while remaining:
-      block=f.read(min(128*1024,remaining))
+      block=f.read(min(chunk_size,remaining))
       if not block:break
       self.wfile.write(block);remaining-=len(block)
    except (BrokenPipeError,ConnectionResetError):pass
   def do_GET(self):
    parsed = urlparse(self.path)
    path = parsed.path
+   if path.startswith('/api/qa/'):return qa.handle(self)
    if path=='/api/v4/reviews':return self.v4_review_request()
    if args.static and (path=='/online' or path.startswith(('/api/', '/online/'))):
     return self.send({'error':'legacy services are disabled in static mode'},status=503)
@@ -194,13 +266,18 @@ def main():
     if name=='recordings.json':
      manifest=mounted_root/name
      return self.file(manifest if manifest.is_file() else RECORDING_VIDEO_ROOT/name,'application/json')
+    use_proxy=name.startswith('proxy/')
+    if use_proxy:
+     name=name[len('proxy/'):]
     if name in LEGACY_RECORDING_VIDEOS:
      filename=LEGACY_RECORDING_VIDEOS[name]
      video=mounted_root/'legacy'/filename
-     return self.file(video if video.is_file() else LEGACY_VIDEO_ROOT/filename,'video/mp4')
+     src=video if video.is_file() else LEGACY_VIDEO_ROOT/filename
+     return self.file(ensure_proxy_video(src,name) if use_proxy else src,'video/mp4')
     if name.endswith('.mp4') and SESSION_ID.fullmatch(name[:-4]):
      video=mounted_root/'media'/name
-     return self.file(video if video.is_file() else RECORDING_VIDEO_ROOT/'media'/name,'video/mp4')
+     src=video if video.is_file() else RECORDING_VIDEO_ROOT/'media'/name
+     return self.file(ensure_proxy_video(src,name) if use_proxy else src,'video/mp4')
     return self.send({'error':'not found'},status=404)
    if path.startswith('/video/'):
     name = path[len('/video/'):]
@@ -215,9 +292,10 @@ def main():
     idx = query.get('index',[''])[0]
     valid_session = SESSION_ID.fullmatch(name) if args.static else name in known
     if valid_session and re.fullmatch(r'[0-9]{1,8}', idx) and (args.static or int(idx) < known[name]['frames']):
-     return self.file(ROOT/'datasets'/name/'rgb'/f'{int(idx):06d}.png','image/png')
+     return self.file(ROOT/'datasets'/name/'rgb'/f'{int(idx):06d}.png','image/png',frame=True)
    return self.send({'error':'not found'},status=404)
   def do_POST(self):
+   if self.path.startswith('/api/qa/'):return qa.handle(self,write=True)
    if self.path=='/api/v4/reviews':return self.v4_review_request(write=True)
    if args.static:return self.send({'error':'legacy services are disabled in static mode'},status=503)
    if self.path.startswith('/online/') or self.path=='/online':return online_relay(self)
@@ -273,7 +351,7 @@ def main():
      result['answer']=answer;result['answer_elapsed_s']=time.monotonic()-started
     self.send(result)
    except Exception as exc:self.send({'error':str(exc)},status=400)
- with ThreadingHTTPServer(('127.0.0.1', args.port), Handler) as server:
+ with ViewerServer(('127.0.0.1', args.port), Handler) as server:
   mode='Static' if args.static else 'Temporal'
   print(f'{mode} scene service: http://127.0.0.1:{server.server_port}', flush=True)
   server.serve_forever()

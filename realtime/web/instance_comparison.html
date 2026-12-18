@@ -1,0 +1,79 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>跨期单体对照 · V4.1</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f6f4;color:#183840;font:15px/1.6 system-ui,sans-serif}
+header{background:#133d46;color:white;padding:26px max(4vw,18px)}
+h1,h2,p{margin:0}h1{font-size:26px}h2{margin:20px 0 10px}header a{color:#b8ede2}
+nav{padding:12px 4vw;display:flex;flex-wrap:wrap;gap:6px;background:white;position:sticky;top:0;z-index:1;border-bottom:1px solid #dfe9e6}
+button{background:white;border:1px solid #b6ceca;color:#155157;font:inherit;cursor:pointer;padding:6px 12px;border-radius:8px}
+button[aria-pressed=true]{background:#006964;color:white;border-color:#006964}
+main{display:grid;grid-template-columns:1fr 1fr;gap:24px;width:92%;margin:auto;padding-bottom:60px}
+section{min-width:0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:12px}
+article,figure{margin:0 0 12px;border-radius:12px;padding:12px;background:white;border:1px solid #d0dfdc;overflow-wrap:anywhere}
+article[data-match]{border:2px solid #168275}article:target{outline:4px solid #ec9945}
+img{width:100%;height:182px;object-fit:contain;background:#f5f6f3;border-radius:6px}
+figure img{height:auto;max-height:260px}
+small{color:#4d6c70}a{color:#066862;text-underline-offset:3px}article{scroll-margin-top:160px}
+@media(max-width:780px){main{grid-template-columns:1fr}nav{position:static}}
+</style>
+<header><a href="/guide/latest.html#v4">← 返回巡检地图</a><h1>跨期单体对照</h1>
+<p>两次全片识别。图上编号对应各自期次，绿色边框表示本次对账在另一期找到了同一实体 ID。</p>
+<p>点照片看原帧。组图的数字对应组内顺序，一组可能要用多个视角看全。09-11 仅做物体复测，未加入审定问答。</p></header>
+<nav aria-label="物体类别"></nav><main></main>
+<script>
+const {sessions,targets}=/*__INPUT__*/;
+const nav=document.querySelector('nav'),main=document.querySelector('main');
+function add(parent,tag,text) {
+  const el=document.createElement(tag);
+  if(text!=null) el.textContent=text;
+  parent.append(el);
+  return el;
+}
+function photo(parent,p,s){
+  const link=add(parent,'a');
+  link.href='/frame?session='+encodeURIComponent(s.sid)+'&index='+p.frame;
+  link.target='_blank';link.rel='noopener';
+  const im=add(link,'img');im.src=p.image;im.alt=p.name+' · f'+p.frame;
+}
+function render(key){
+  for (const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.key===key));
+  main.replaceChildren();
+  sessions.forEach((s,i)=>{
+    const section=add(main,'section'), items=s.products.filter(p=>p.label===key);
+    add(section,'h2',s.date+' · '+items.length+' 个单体 · '+s.fps+' FPS');
+    for (const g of s.groups.filter(g=>g.label===key)){
+      const f=add(section,'figure');photo(f,g,s);
+      add(f,'strong',g.name+' · 共 '+g.count+' 个 · f'+g.frame);
+      const line=add(f,'p');
+      g.shown.forEach(n=>{
+        const id=g.members[n-1];
+        const a=add(line,'a',n+' 号 #'+id);a.href='#p'+i+'-'+id;
+        line.append('　');
+      });
+    }
+    const grid=add(section,'div');grid.className='grid';
+    for (const t of items){
+      const item=add(grid,'article');item.id='p'+i+'-'+t.id;
+      photo(item,t,s);
+      add(item,'strong',t.name+' #'+t.id);
+      add(item,'p','f'+t.frame+' · '+t.views+' 帧 · XY ('+t.xy.map(x=>x.toFixed(2)).join(', ')+') m');
+      const other=sessions[1-i], paired=t.entity&&other.products.find(p=>p.entity===t.entity&&p.label===key);
+      if(paired){
+        item.dataset.match=paired.id;
+        const d=Math.hypot(t.xy[0]-paired.xy[0],t.xy[1]-paired.xy[1]);
+        const a=add(item,'a',other.date+' #'+paired.id+' · 水平相差 '+d.toFixed(2)+' m');
+        a.href='#p'+(1-i)+'-'+paired.id;item.append('　');
+      }
+      if(i===0)add(item,'a','地图定位').href='/guide/latest.html?track='+t.id+'#v4';
+      add(item,'p').append(add(document.createDocumentFragment(),'small',t.entity||'未关联历史身份'));
+    }
+  });
+}
+for(const [key,name] of Object.entries(targets)){
+ const b=add(nav,'button',name);b.dataset.key=key;
+ b.onclick=()=>{history.replaceState(null,'','?class='+key);render(key);window.scrollTo(0,0)};
+}
+const q=new URLSearchParams(location.search).get('class');render(Object.hasOwn(targets,q)?q:'furniture');
+</script></html>

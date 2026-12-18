@@ -71,16 +71,14 @@ def edge_clipped(box, width):
 def starts_cluster(record, cluster):
     frame, timestamp, position, _ = record
     prev_frame, prev_time, _, _ = cluster[-1]
-    start_time = cluster[0][1]
-    if timestamp - prev_time > 3.0 or frame - prev_frame > 35 or timestamp - start_time > 15.0:
+    # Only split on a true temporal/spatial discontinuity — no artificial 15s/12m cap
+    # so a continuous activity (e.g. pushing a cart for 150s) stays one single event.
+    if timestamp - prev_time > 3.5 or frame - prev_frame > 40:
         return True
     if position is None:
         return False
     localized = [row[2] for row in cluster if row[2] is not None]
-    return bool(localized and (
-        np.linalg.norm(position[:2] - localized[-1][:2]) > 8.0
-        or np.linalg.norm(position[:2] - localized[0][:2]) > 12.0
-    ))
+    return bool(localized and np.linalg.norm(position[:2] - localized[-1][:2]) > 8.0)
 
 
 def peak_score(record, image_area):
@@ -445,6 +443,10 @@ def associate(args):
             events.append(event)
     trajectory, trajectory_counts = trajectory_events(args, transform, objects, native_entities)
     events.extend(trajectory)
+    from dynamic_tracker import deduplicate_session_events
+    before_dedup = len(events)
+    events = deduplicate_session_events(events)
+    trajectory_counts["deduplicated_away"] = max(0, before_dedup - len(events))
     result = {key: reviewed[key] for key in ("session_id", "dataset", "T_master_from_session")}
     result.update(ledger=workspace_path(args.ledger), episodes=workspace_path(args.episodes) if args.episodes else None,
                   evidence_reviews=workspace_path(args.evidence_reviews) if args.evidence_reviews else None,

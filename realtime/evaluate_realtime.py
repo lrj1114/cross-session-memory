@@ -42,7 +42,7 @@ def load_gt_phase2_objects(reviewed_db: Path) -> list[dict]:
            JOIN entity_observations o ON e.entity_id = o.entity_id
            WHERE o.session_id = '20260827_151638'
              AND o.observation_kind IN ('seen', 'member')
-             AND e.entity_kind = 'object'
+             AND e.entity_kind = 'object' AND e.status != 'archived'
            GROUP BY e.entity_id"""
     ).fetchall()
     con.close()
@@ -89,8 +89,12 @@ def match_objects(
         return [], set(), set()
     big = 1e6
     cost = np.full((len(gt_objs), len(pred_tracks)), big, dtype=np.float64)
+    singles = [(j, p) for j, p in enumerate(pred_tracks) if not p.get("group_observation")]
     for i, g in enumerate(gt_objs):
-        for j, p in enumerate(pred_tracks):
+        for j, p in singles:
+            review = p.get("furniture_review")
+            if review and g["entity_id"] != review["entity_id"]:
+                continue
             if class_aware and not compatible(g["class_name"], p["class_name"]):
                 continue
             local_gate = 5.5 if g["class_name"] == "bus" else gate_m
@@ -223,6 +227,8 @@ def evaluate_run(run_dir: Path, reviewed_db: Path, dataset_dir: Path, gt_align_p
         if i in m_gt_ca:
             hit_by_cls[g["class_name"]] += 1
     for j, p in enumerate(pred_tracks):
+        if p.get("group_observation"):
+            continue
         pred_by_cls[p["class_name"]] += 1
         if j in m_pr_ca:
             pred_hit_by_cls[p["class_name"]] += 1
@@ -242,15 +248,18 @@ def evaluate_run(run_dir: Path, reviewed_db: Path, dataset_dir: Path, gt_align_p
 
     fixed_gt = [i for i, g in enumerate(gt_objs) if g["mobility"] == "immovable"]
     mov_gt = [i for i, g in enumerate(gt_objs) if g["mobility"] == "movable"]
+    pred_singles = sum(pred_by_cls.values())
 
     obj_metrics = {
         "gt_objects": len(gt_objs),
         "pred_tracks": len(pred_tracks),
+        "pred_single_tracks": pred_singles,
+        "group_evidence_tracks": len(pred_tracks) - pred_singles,
         "matched_pairs": len(pairs_ca),
         "recall_overall": round(len(m_gt_ca) / max(1, len(gt_objs)), 4),
         "recall_immovable": round(sum(1 for i in fixed_gt if i in m_gt_ca) / max(1, len(fixed_gt)), 4),
         "recall_movable": round(sum(1 for i in mov_gt if i in m_gt_ca) / max(1, len(mov_gt)), 4),
-        "precision_vs_gt": round(len(m_pr_ca) / max(1, len(pred_tracks)), 4),
+        "precision_vs_gt": round(len(m_pr_ca) / max(1, pred_singles), 4),
         "spatial_matched_pairs": len(pairs_sp),
         "class_accuracy_exact": round(exact_cls / max(1, len(pairs_sp)), 4),
         "class_accuracy_compatible": round(compat_cls / max(1, len(pairs_sp)), 4),
@@ -318,7 +327,7 @@ def evaluate_run(run_dir: Path, reviewed_db: Path, dataset_dir: Path, gt_align_p
         f"- **假设快/中完全并行的估算上限**：均值 **{fps_metrics['pipelined_ms_mean']} ms/帧 → {fps_metrics['pipelined_fps_mean']} FPS**（提速 **{fps_metrics['speedup_vs_old_3_3fps_pipe']}×**）",
         "",
         "## 3. 物体识别准确率与定位误差（对比 08-27 审定真值）",
-        f"- 真值单体数：**{obj_metrics['gt_objects']}**，输出稳定轨迹：**{obj_metrics['pred_tracks']}**，类别兼容匹配：**{obj_metrics['matched_pairs']}**",
+        f"- 审定单体：**{obj_metrics['gt_objects']}**，单体轨迹：**{pred_singles}**，组框证据：**{obj_metrics['group_evidence_tracks']}**，类别兼容匹配：**{obj_metrics['matched_pairs']}**",
         f"- 总体召回率（Recall）：**{obj_metrics['recall_overall'] * 100:.1f}%**（固定设施 {obj_metrics['recall_immovable'] * 100:.1f}% / 可移动 {obj_metrics['recall_movable'] * 100:.1f}%）",
         f"- 精确率（Precision vs 审定真值）：**{obj_metrics['precision_vs_gt'] * 100:.1f}%**",
         f"- 空间匹配物体分类正确率：精确 **{obj_metrics['class_accuracy_exact'] * 100:.1f}%**，兼容 **{obj_metrics['class_accuracy_compatible'] * 100:.1f}%**",

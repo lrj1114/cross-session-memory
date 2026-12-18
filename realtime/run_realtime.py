@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from datetime import datetime, timezone
@@ -21,11 +22,12 @@ from pathlib import Path
 import cv2
 import numpy as np
 from activity_people import write_person_frame
-from online_updater import OnlineMemoryUpdater, init_phase1_only_db
+from live_geometry import LiveGeometry
+from online_updater import OnlineMemoryUpdater, init_memory_db
 from perception_tracker import HybridPerceptionTracker
 from relocalizer import OnlineRelocalizer
 from slow_worker import AsyncSlowWorker
-from workspace_paths import HERE, PROJECT
+from workspace_paths import HERE, PROJECT, history_ledger
 
 
 def load_frame(dataset_dir: Path, idx: int):
@@ -67,6 +69,8 @@ def run_pipeline(
     limit: int | None = None,
     cache_lost_detections: bool = False,
     collect_activity: bool = False,
+    semantic_gate: bool = True,
+    prior_seq: int = 1,
 ):
     session_id = session_id or dataset_dir.name
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -117,11 +121,11 @@ def run_pipeline(
             map_index_dir, device_str=device_str, query_camera=cam
         )
 
-    # 2. Initialize isolated Phase-1-only SQLite copy
+    # 2. Initialize isolated SQLite history
     db_path = out_dir / "memory.sqlite3"
     captured_at = datetime.fromtimestamp(float(timestamps[0]), timezone.utc).isoformat()
-    con = init_phase1_only_db(
-        reviewed_db, db_path, session_id=session_id, captured_at=captured_at
+    con = init_memory_db(
+        reviewed_db, db_path, session_id=session_id, captured_at=captured_at, prior_seq=prior_seq
     )
     db_lock = threading.Lock()
 
@@ -153,6 +157,35 @@ def run_pipeline(
         slow_queue=slow,
     )
 
+    geometry = LiveGeometry(k)
+    from dynamic_tracker import DynamicObjectTracker
+    from local_window_settler import LocalWindowSettler
+    from scene_zone_events import AsyncSceneZoneWorker
+
+    dynamic_tracker = DynamicObjectTracker(session_id=session_id)
+    settled_dynamic_tracks = []
+    zone_worker = AsyncSceneZoneWorker(
+        session_id=session_id,
+        camera_k=k,
+        device=device_str,
+        use_vlm=enable_vlm,
+        keyframe_dist_m=4.0,
+    )
+    local_settler = LocalWindowSettler(
+        dataset=dataset_dir,
+        poses=updater.query_poses,
+        camera_k=k,
+        settle_frames=25,
+        settle_dist_m=8.0,
+        min_obs=min_track_obs if "min_track_obs" in locals() else (4 if gdino_interval == 0 else 2),
+        async_worker=True,
+    )
+    gate = None
+    if semantic_gate:
+        from semantic_gate import SemanticGate
+
+        gate = SemanticGate(dataset_dir, device_str)
+        gate.load_calibration()
     slow.start()
     poses_out_path = out_dir / "poses.ndjson"
     timings = []
@@ -162,6 +195,9 @@ def run_pipeline(
     departure_candidates = []
     cached = {}
     activity_dir = out_dir / "activity"
+    mask_dir = out_dir / "static_masks"
+    mask_dir.mkdir(exist_ok=True)
+    mask_stats = Counter()
     people_log = activity_dir / "humans-detected.jsonl"
     people_temp = people_log.with_suffix(".tmp")
     if collect_activity:
@@ -169,6 +205,7 @@ def run_pipeline(
 
     t_wall0 = t_previous = time.perf_counter()
     with (
+        (out_dir / "static_evidence.jsonl").open("w", encoding="utf-8") as evidence_log,
         (out_dir / "poses_live.ndjson").open("w", encoding="utf-8") as pfh,
         (
             people_temp.open("w", encoding="utf-8")
@@ -178,6 +215,8 @@ def run_pipeline(
     ):
         for fidx, frame in iter_frames(dataset_dir, start, end):
             bgr, rgb, depth = frame
+            if gate:
+                gate.remember(fidx,bgr)
             rec = (
                 pre_poses[fidx]
                 if pre_poses is not None
@@ -220,19 +259,71 @@ def run_pipeline(
                 else:
                     images = frame if idx == fidx else load_frame(dataset_dir, idx)
                     pres = tracker.process_frame(idx, *images, pose)
+                mask = pres.get("static_mask")
+                if isinstance(mask, np.ndarray):
+                    path = None
+                    if np.any(mask):
+                        path = f"static_masks/{idx:06d}.png"
+                        if not cv2.imwrite(str(out_dir / path), mask):
+                            raise OSError(f"Cannot write static exclusion mask {path}")
+                        mask_stats["frames_with_mask"] += 1
+                        mask_stats["frames_with_people"] += int(np.any(mask & 1))
+                        mask_stats["frames_with_motion"] += int(np.any(mask & 2))
+                    rejected = pres.get("rejected", [])
+                    mask_stats.update(d["reason"] for d in rejected)
+                    if path or rejected or pres["people"]:
+                        evidence_log.write(json.dumps({
+                            "frame_idx": idx, "mask": path, "rejected": rejected,
+                            "people": pres["people"],
+                        }, separators=(",",":")) + "\n")
                 if people_stream is not None and idx == fidx:
                     write_person_frame(people_stream, idx, pres["people"])
                 t_u = time.perf_counter()
                 perc_ms += (t_u - t_p) * 1000.0
                 localized_frames += 1
+                for tid in pres.get("updated_track_ids", []):
+                    geometry.rank(tracker.tracks[tid])
+                ready = [tr for tr in tracker.ready_tracks(idx, min_obs=min_track_obs) if geometry.accept(tr)]
+                if gate and ready:
+                    ready = gate.filter_live(ready)
                 with db_lock:
                     updater.query_poses[idx] = pose
-                    for tr in tracker.ready_tracks(idx, min_obs=min_track_obs):
-                        updater.update_from_track(tr, fidx)
+                    for tr in ready:
+                        if gate:
+                            decision = gate.checks[tr.track_id][-1]
+                            if decision["action"] == "correct":
+                                tr.detector_class = tr.cls
+                                tr.cls = decision["target"]
+                                from perception_tracker import class_mobility
+                                tr.mobility = class_mobility(tr.cls)
+                        # Also check simultaneous candidates against earlier commits in this frame.
+                        if geometry.accept(tr):
+                            updater.update_from_track(tr, fidx, defer_groups=True)
+                            geometry.record(tr)
                     if localized_frames % 10 == 0 and idx == fidx:
                         departure_candidates.extend(
                             updater.active_frustum_check(idx, pose, depth, pres["obs"])
                         )
+                        cam_xy = (float(pose[0, 3]), float(pose[1, 3]))
+                        local_settler.poll(tracker.tracks, idx, cam_xy)
+                    # Within-session MOT for movable objects (carts/vehicles)
+                    dyn_dets = [
+                        {
+                            "class_name": o.get("class_name") or o.get("cls"),
+                            "position_m": o.get("position_m") or o.get("pos"),
+                            "conf": o.get("conf", 0.5),
+                            "bbox_xyxy": o.get("bbox_xyxy") or o.get("box"),
+                        }
+                        for o in pres.get("obs", [])
+                    ]
+                    if dyn_dets and idx == fidx:
+                        ts_val = float(timestamps[idx]) if idx < len(timestamps) else float(idx) * 0.1
+                        dynamic_tracker.update(idx, ts_val, dyn_dets, bgr=bgr)
+                        if localized_frames % 10 == 0:
+                            settled_dynamic_tracks.extend(dynamic_tracker.pop_settled(ts_val))
+                    if idx == fidx:
+                        ts_val = float(timestamps[idx]) if idx < len(timestamps) else float(idx) * 0.1
+                        zone_worker.submit(idx, ts_val, rgb, pose)
                     if localized_frames % 50 == 0:
                         con.commit()
                 upd_ms += (time.perf_counter() - t_u) * 1000.0
@@ -264,9 +355,23 @@ def run_pipeline(
                 )
 
     with db_lock:
+        updater.finalize_group_matching()
         if hasattr(updater, "finalize_departures"):
             updater.finalize_departures()
         con.commit()
+    settled_local_tracks = local_settler.flush(tracker.tracks, end - 1)
+    settled_dynamic_tracks.extend(dynamic_tracker.flush_all())
+    zone_events = zone_worker.flush()
+    (out_dir / "local_window_tracks.json").write_text(
+        json.dumps(settled_local_tracks, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    (out_dir / "dynamic_tracks.json").write_text(
+        json.dumps(settled_dynamic_tracks, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    activity_dir.mkdir(exist_ok=True)
+    (activity_dir / "zone_events.json").write_text(
+        json.dumps(zone_events, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     if collect_activity:
         people_temp.replace(people_log)
     wall_s = time.perf_counter() - t_wall0
@@ -281,6 +386,9 @@ def run_pipeline(
             fh.write(json.dumps(item, separators=(",", ":")) + "\n")
     runtime = {
         "frames": len(records),
+        "prior_seq": prior_seq,
+        "semantic_gate": bool(gate),
+        "semantic_checks": sum(map(len,gate.checks.values())) if gate else 0,
         "source_frames": len(timestamps),
         "first_processed_frame": start,
         "end_processed_frame_exclusive": end,
@@ -294,6 +402,13 @@ def run_pipeline(
         "localized_frames": localized_frames,
         "lost_frames": lost_frames,
         "lost_pollution": lost_pollution,
+        "static_filter": dict(mask_stats),
+        "geometry_partial_views": dict(geometry.counts),
+        "geometry_deferred": dict(Counter(geometry.reason.values())),
+        "local_window_settle": local_settler.summary(),
+        "dynamic_tracks_count": len(settled_dynamic_tracks),
+        "zone_events_count": len(zone_events),
+        "zone_keyframes_scanned": zone_worker.scanned_keyframes,
         "wall_s": round(wall_s, 3),
         "wall_fps": round(len(records) / wall_s, 2),
         "wall_ms_p50": round(float(np.percentile(wall_times, 50)), 2),
@@ -316,8 +431,10 @@ def run_pipeline(
         json.dumps(runtime, indent=2), encoding="utf-8"
     )
     with db_lock:
+        groups = updater.record_groups(tr for tr in tracker.tracks.values() if tr.committed)
         con.commit()
     con.close()
+    (out_dir / "groups.json").write_text(json.dumps(groups, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # Export online tracks for evaluation
     tracks_dump = []
@@ -330,7 +447,10 @@ def run_pipeline(
             {
                 "track_id": tr.track_id,
                 "class_name": tr.cls,
-                "original_class_name": updater.corrected_posts.get(tr.track_id, tr.cls),
+                "original_class_name": getattr(tr, "detector_class", updater.corrected_posts.get(tr.track_id, tr.cls)),
+                "semantic": gate.checks.get(tr.track_id, []) if gate else [],
+                "geometry_hold": geometry.reason.get(tr.track_id),
+                "instance_type": getattr(tr, "instance_type", None),
                 "mobility": tr.mobility,
                 "num_obs": len(tr.frames),
                 "first_frame": tr.first_frame,
@@ -338,6 +458,8 @@ def run_pipeline(
                 "best_frame": tr.best_frame,
                 "best_box": tr.best_box,
                 "frames": tr.frames,
+                "observations": tr.observations,
+                "motion_state": tr.motion_state,
                 "best_truncated": tr.best_truncated,
                 "best_score": round(tr.best_score, 5),
                 "class_votes": {c: round(v, 5) for c, v in tr.class_votes.items()},
@@ -347,6 +469,7 @@ def run_pipeline(
                 "dimensions_m": [round(float(x), 3) for x in tr.dimensions],
                 "sources": sorted(tr.sources),
                 "matched_entity_id": tr.matched_entity_id,
+                **updater.group_metadata(tr.track_id),
             }
         )
 
@@ -354,7 +477,7 @@ def run_pipeline(
         json.dumps(candidates, ensure_ascii=False), encoding="utf-8"
     )
     (out_dir / "tracks.json").write_text(
-        json.dumps(tracks_dump, indent=2, ensure_ascii=False), encoding="utf-8"
+        json.dumps(tracks_dump, separators=(",",":"), ensure_ascii=False), encoding="utf-8"
     )
     (out_dir / "timings.json").write_text(
         json.dumps(timings, separators=(",", ":")), encoding="utf-8"
@@ -472,14 +595,14 @@ def plan_frames(args, timestamps):
         if not 0 <= start < end <= frame_count:
             raise ValueError("Outdoor range is empty or outside the dataset")
         plan = {"mode": "manual", "start_frame": start, "end_frame_exclusive": end}
-    elif complete and not args.keep_indoor:
+    elif complete and getattr(args, "auto_trim_indoor", False):
         from indoor_trim import detect_outdoor_range
 
         plan = detect_outdoor_range(args.dataset, timestamps, args.device)
         plan["mode"] = "auto"
     else:
         plan = {
-            "mode": "off" if args.keep_indoor else "explicit_window",
+            "mode": "off" if complete else "explicit_window",
             "start_frame": args.start,
             "end_frame_exclusive": requested_end,
         }
@@ -501,6 +624,26 @@ def plan_frames(args, timestamps):
     return plan, complete
 
 
+def finalize_instances(args):
+    """Reuse the actual processed poses and ledger cut, isolated from frame timings."""
+    import gc
+
+    gc.collect()
+    if "torch" in sys.modules and sys.modules["torch"].cuda.is_available():
+        sys.modules["torch"].cuda.empty_cache()
+    cmd = [
+        sys.executable, "-u", str(HERE / "replay_updater_vlm.py"),
+        "--input-dir", str(args.out), "--out", str(args.out / "instances"),
+        "--dataset", str(args.dataset), "--phase1", str(args.phase1),
+        "--reviewed-db", str(args.reviewed_db), "--prior-seq", str(args.prior_seq),
+        "--device", args.device, "--max-vlm-calls", str(args.max_vlm_calls), "--consolidate",
+    ]
+    if args.no_vlm:
+        cmd.append("--no-vlm")
+    print(f"[instances] Finalizing recorded observations in {args.out / 'instances'}", flush=True)
+    subprocess.run(cmd, check=True)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument(
@@ -516,9 +659,12 @@ def main():
     p.add_argument(
         "--reviewed-db",
         type=Path,
-        default=HERE / "backup/master_memory-reviewed.sqlite3",
+        help="Override the isolated first session or the consolidated historical ledger",
     )
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--finalize-instances", action=argparse.BooleanOptionalAction, default=None,
+                   help="Reconcile in OUT/instances after streaming (default for full recordings with semantic checks)")
+    p.add_argument("--prior-seq", type=int, default=1, help="Include completed ledger history through this sequence")
     p.add_argument("--session-id", default=None)
     p.add_argument("--device", type=str, default="cuda:0")
     p.add_argument("--gdino-interval", type=int, default=0)
@@ -529,6 +675,7 @@ def main():
     )
     p.add_argument("--reuse-poses", type=Path, default=None)
     p.add_argument("--no-vlm", action="store_true")
+    p.add_argument("--no-semantic-gate", action="store_true", help="Ablation without visual proposal validation")
     p.add_argument(
         "--skip-activity",
         action="store_true",
@@ -541,7 +688,12 @@ def main():
     trim.add_argument(
         "--keep-indoor",
         action="store_true",
-        help="Keep all requested frames instead of automatically trimming indoor ends",
+        help="Retain indoor frames (default, kept for backward compatibility)",
+    )
+    trim.add_argument(
+        "--auto-trim-indoor",
+        action="store_true",
+        help="Explicitly limit a full recording to the inferred outdoor interval",
     )
     trim.add_argument(
         "--outdoor-range",
@@ -556,8 +708,10 @@ def main():
         help="Plan the frame interval and write trim.json without running perception",
     )
     args = p.parse_args()
-    if args.outdoor_range is not None and (args.start != 0 or args.limit is not None):
-        p.error("--outdoor-range cannot be combined with --start or --limit")
+    if args.reviewed_db is None:
+        args.reviewed_db = history_ledger(phase1=args.prior_seq == 1)
+    if (args.auto_trim_indoor or args.outdoor_range is not None) and (args.start != 0 or args.limit is not None):
+        p.error("Outdoor selection cannot be combined with --start or --limit")
     started = time.perf_counter()
     timestamps = json.loads(
         (args.dataset / "timestamps.json").read_text(encoding="utf-8")
@@ -598,6 +752,8 @@ def main():
         start=start,
         limit=end - start,
         collect_activity=activity_enabled,
+        semantic_gate=not args.no_semantic_gate,
+        prior_seq=args.prior_seq,
     )
     if activity_enabled:
         front_s = time.perf_counter() - front_started
@@ -613,6 +769,12 @@ def main():
         temporary = target.with_suffix(".tmp")
         temporary.write_text(json.dumps(timing, indent=2) + "\n", encoding="utf-8")
         temporary.replace(target)
+
+    finalize = args.finalize_instances
+    if finalize is None:
+        finalize = complete and not args.no_semantic_gate
+    if finalize:
+        finalize_instances(args)
 
 
 if __name__ == "__main__":

@@ -12,23 +12,42 @@ from __future__ import annotations
 
 import itertools
 import json
+import os
 import sqlite3
+import tempfile
 import time
+from contextlib import closing
 from pathlib import Path
 
 import cv2
 import numpy as np
+
+from object_groups import (
+    GROUP_CLASSES,
+    compact_groups,
+    group_class,
+    group_overview,
+    known_groups,
+    member_overview,
+    nearby_groups,
+)
 from perception_tracker import OnlineTrack
+from physical_memory import describe_layout, reserve_arrays, resolve_layouts
 from workspace_paths import HERE, PROJECT
 
 LEDGER_SCHEMA = HERE / "backup/schema.sql"
 
-GROUP_CLASSES = {"traffic_cone", "temporary_sign", "barrier"}
 HIGH_RISK_CLASSES = {"bus", "fire_cabinet", "electrical_box", "barrier", "temporary_sign"}
-COMPATIBLE_PAIRS = {
-    frozenset(("sign", "temporary_sign")),
-    frozenset(("fire_cabinet", "electrical_box")),
-}
+COMPATIBLE_PAIRS = {frozenset(("sign", "temporary_sign"))}
+
+
+def furniture_type(description):
+    text = (description or "").lower()
+    chair = any(name in text for name in ("椅", "chair"))
+    table = any(name in text for name in ("桌", "table", "desk"))
+    if chair == table:
+        return None
+    return "chair" if chair else "table"
 
 
 def compatible(c1: str, c2: str) -> bool:
@@ -141,6 +160,64 @@ def init_phase1_only_db(
     )
     dst.commit()
     return dst
+
+
+def init_memory_db(source: Path, target: Path, session_id: str, captured_at: str, prior_seq: int = 1):
+    """Seed an isolated ledger through a selected completed recording."""
+    if prior_seq == 1:
+        return init_phase1_only_db(source, target, session_id, captured_at)
+    if prior_seq < 1:
+        raise ValueError("Prior recording sequence must be positive")
+    if source.resolve() == target.resolve():
+        raise ValueError("Online runs must use a different file from the reviewed database")
+    if not source.is_file():
+        raise FileNotFoundError(source)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, path = tempfile.mkstemp(prefix=".memory-", suffix=".sqlite3", dir=target.parent)
+    os.close(fd)
+    try:
+        with closing(sqlite3.connect(path, uri=True)) as db:
+            db.executescript(LEDGER_SCHEMA.read_text(encoding="utf-8"))
+            db.execute("ATTACH DATABASE ? AS history", (source.resolve().as_uri() + "?mode=ro",))
+            if db.execute("SELECT count(*) FROM history.sessions WHERE seq_no<=?", (prior_seq,)).fetchone()[0] != prior_seq:
+                raise ValueError(f"Ledger has an incomplete history through sequence {prior_seq}")
+            db.execute("INSERT INTO sessions SELECT * FROM history.sessions WHERE seq_no<=?", (prior_seq,))
+            if db.execute("SELECT 1 FROM sessions WHERE session_id=?", (session_id,)).fetchone():
+                raise ValueError(f"Recording {session_id} already exists in the selected history")
+            db.execute(
+                """WITH timeline AS (
+                       SELECT o.*,s.seq_no,
+                           row_number() OVER (PARTITION BY o.entity_id ORDER BY s.seq_no DESC,o.rowid DESC) AS newest
+                       FROM history.entity_observations o JOIN sessions s ON s.session_id=o.session_id
+                   ), sightings AS (
+                       SELECT *,row_number() OVER (PARTITION BY entity_id ORDER BY seq_no DESC,newest) AS latest_seen
+                       FROM timeline WHERE observation_kind='seen'
+                   )
+                   INSERT INTO entities
+                   SELECT e.entity_id,e.class_name,e.mobility,state.status_after,seen.position_m,e.first_seen_seq,
+                       seen.seq_no,COALESCE(json_extract(seen.evidence_json,'$.desc_zh'),e.desc_zh),e.entity_kind
+                   FROM history.entities e JOIN sightings seen USING(entity_id) JOIN timeline state USING(entity_id)
+                   WHERE seen.latest_seen=1 AND state.newest=1"""
+            )
+            db.execute("""INSERT INTO entity_observations SELECT o.* FROM history.entity_observations o
+                          JOIN sessions s ON s.session_id=o.session_id JOIN entities e ON e.entity_id=o.entity_id""")
+            db.execute("""INSERT INTO events SELECT r.* FROM history.events r JOIN sessions s ON s.session_id=r.session_id
+                          WHERE (r.entity_id IS NULL OR r.entity_id IN (SELECT entity_id FROM entities))
+                            AND (r.related_entity_id IS NULL OR r.related_entity_id IN (SELECT entity_id FROM entities))""")
+            db.execute("""INSERT INTO graph_edges SELECT g.* FROM history.graph_edges g
+                          JOIN sessions s ON s.session_id=g.session_id JOIN entities e ON e.entity_id=g.dst_id
+                          WHERE g.edge_type<>'IN_GROUP' OR g.src_id IN (SELECT entity_id FROM entities)""")
+            db.execute("""INSERT INTO sessions VALUES (?, ?, ?, 'map_v1', ?, 0.0, ?)""",
+                       (session_id, prior_seq + 1, captured_at, json.dumps(np.eye(4).tolist()),
+                        json.dumps({"mode": "online_relocalized_realtime", "prior_seq": prior_seq})))
+            db.commit()
+        os.replace(path, target)
+    finally:
+        Path(path).unlink(missing_ok=True)
+    db = sqlite3.connect(str(target), check_same_thread=False)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    return db
 
 
 def hsv_hist_distance(
@@ -288,6 +365,13 @@ class OnlineMemoryUpdater:
         # Load Phase 1 live entities + reference frame/box
         self.entities: dict[str, dict] = {}
         self._load_baseline_entities()
+        self.groups = known_groups(con, self.entities)
+        self.group_members = {eid for ids in self.groups.values() for eid in ids}
+        self.group_overviews = {}
+        self.group_track_ids = {}
+        self.held_group_tracks = {}
+        self.layouts = []
+        self.change_candidate_track_ids = set()
 
         # Tracking state for online updates
         self.seen_entities: set[str] = set()
@@ -318,7 +402,7 @@ class OnlineMemoryUpdater:
         for r in rows:
             eid = r["entity_id"]
             obs = self.con.execute(
-                """SELECT source_frame_path, bbox_2d FROM entity_observations
+                """SELECT source_frame_path, bbox_2d, evidence_json FROM entity_observations
                    WHERE entity_id = ? AND observation_kind IN ('seen', 'member')
                    ORDER BY CASE WHEN bbox_2d IS NOT NULL THEN 0 ELSE 1 END, rowid DESC LIMIT 1""",
                 (eid,),
@@ -330,6 +414,10 @@ class OnlineMemoryUpdater:
                 "entity_kind": r["entity_kind"],
                 "pos": np.asarray(json.loads(r["position_m"]), dtype=np.float64),
                 "desc_zh": r["desc_zh"],
+                "facade_geometry": json.loads(obs["evidence_json"]).get("facade_geometry") if obs else None,
+                "subtype": json.loads(obs["evidence_json"]).get("subtype") if obs else None,
+                "instance_type": ((json.loads(obs["evidence_json"]).get("instance_type") if obs else None)
+                                  or furniture_type(r["desc_zh"])) if r["class_name"]=="furniture" else None,
                 "ref_frame_path": obs["source_frame_path"] if obs else None,
                 "ref_box": json.loads(obs["bbox_2d"]) if (obs and obs["bbox_2d"]) else None,
             }
@@ -384,6 +472,8 @@ class OnlineMemoryUpdater:
         return views
 
     def _correct_post(self, track: OnlineTrack):
+        if getattr(track, "subtype", None):
+            return
         if (
             track.cls not in {"sign", "temporary_sign", "traffic_cone", "pillar", "barrier"}
             or len(track.best_box) != 4
@@ -411,6 +501,13 @@ class OnlineMemoryUpdater:
                 continue
             if track.track_id in self.corrected_posts and cls != track.cls:
                 continue
+            subtype = getattr(track, "subtype", None)
+            if subtype and ent.get("subtype") and ent["subtype"] != subtype:
+                continue
+            if cls == "furniture" and track.instance_type:
+                previous_type = ent.get("instance_type") or furniture_type(ent["desc_zh"])
+                if previous_type and previous_type != track.instance_type:
+                    continue
             delta = ent["pos"] - pos
             d = float(np.hypot(delta[0], delta[1]))
             dz = abs(float(delta[2]))
@@ -419,8 +516,19 @@ class OnlineMemoryUpdater:
             if ent["entity_kind"] == "group":
                 # Group fallback never consumes an individual identity and
                 # applies only to actual member classes, not every generic sign.
-                if cls in GROUP_CLASSES and cls == track.cls and d <= 4.0:
+                if cls in GROUP_CLASSES and cls == track.cls and d <= 4.0 and eid not in self.groups and not getattr(track,"subtype",None):
                     groups.append((d + 0.5 * dz, eid, d))
+                continue
+            if ent.get("facade_geometry") and getattr(track,"facade_geometry",None):
+                earlier = ent["facade_geometry"]
+                axis = np.asarray(earlier["axis"])
+                if abs(np.dot(axis,track.facade_geometry["axis"])) < .965:
+                    continue
+                across = abs(np.dot([-axis[1],axis[0]],delta[:2]))
+                along = abs(np.dot(axis,delta[:2]))
+                if across > 1.25 or along > .5*min(earlier["extent_m"],track.facade_geometry["extent_m"]):
+                    continue
+                candidates.append((across + .10*along + .25*dz,eid,d))
                 continue
             if d <= gate:
                 penalty = 0.55 if cls != track.cls else 0.0
@@ -439,30 +547,53 @@ class OnlineMemoryUpdater:
             return 1.7 * max(0.0, 1.0 - scale / 320.0) + 0.6 * track.best_truncated
         return 0.35 * max(0.0, 1.0 - scale / 90.0) + 0.25 * track.best_truncated
 
-    def assign_tracks(self, tracks: list[OnlineTrack]) -> None:
+    def assign_tracks(self, tracks: list[OnlineTrack], *, exclude_seen=False) -> None:
         """Resolve competing finished tracks in one solve, only during replay."""
         from scipy.optimize import linear_sum_assignment
 
         self.assignments.clear()
         if not tracks:
             return
-        ids = sorted(eid for eid, e in self.entities.items() if e["entity_kind"] == "object")
+        reserved = reserve_arrays(self, tracks, self.layouts)
+        # Only uniquely identified, independently supported cabinet views
+        # may reserve a historical slot. A nearby electrical box cannot take it.
+        for tr in tracks:
+            asset = getattr(tr, "asset_evidence", None)
+            if tr.cls != "fire_cabinet" or not asset or len(asset["frames"]) < 3:
+                continue
+            eid = asset["entity_id"]
+            if eid in self.seen_entities or eid not in self.entities:
+                continue
+            if self.entities[eid]["class_name"] != tr.cls or any(eid == r[0] for r in reserved.values()):
+                raise ValueError("Ambiguous historical cabinet reservation")
+            reserved[tr.track_id] = (eid, float(np.linalg.norm(tr.center[:2]-self.entities[eid]["pos"][:2])))
+        self.assignments.update(reserved)
+        occupied = {eid for eid,_ in reserved.values()}
+        ids = sorted(eid for eid, e in self.entities.items() if eid not in occupied
+                     if e["entity_kind"] == "object" and (not exclude_seen or eid not in self.seen_entities))
         index = {eid: j for j, eid in enumerate(ids)}
         cost = np.full((len(tracks), len(ids) + len(tracks)), 1e6)
         # A dummy column per track allows an arbitrary number of unmatched rows.
         for i, tr in enumerate(tracks):
-            self._correct_post(tr)
             cost[i, len(ids) + i] = 7.0
+            if tr.track_id in reserved:
+                continue
+            self._correct_post(tr)
+            overview = group_overview(tr, nearby_groups(tr, self.groups, self.entities), self.groups,
+                                      self.entities, self.query_poses, self.k)
+            if overview and not getattr(tr,"subtype",None):
+                self.group_overviews[tr.track_id] = overview
+                continue
             choices = self._matches(tr)
             if not choices:
                 continue
             best, eid, d = choices[0]
-            if eid not in index:
+            if self.entities[eid]["entity_kind"] == "group":
                 self.assignments[tr.track_id] = (eid, d)
                 continue
             self.assignments[tr.track_id] = (None, d)
             for score, eid, _ in choices:
-                if score <= best + 0.45:
+                if eid in index and score <= best + (1.35 if getattr(tr,"subtype",None) else .45):
                     cost[i, index[eid]] = score + self._match_penalty(tr)
         rows, cols = linear_sum_assignment(cost)
         for i, j in zip(rows, cols):
@@ -492,17 +623,10 @@ class OnlineMemoryUpdater:
         except ValueError:
             return str(p)
 
-    def _record_continued(self, eid: str, track: OnlineTrack):
+    def _write_track_observation(self, eid: str, track: OnlineTrack, kind: str, evidence: dict):
         self.obs_counter += 1
         obs_id = f"obs:rt:{self.session_id}:{self.obs_counter:06d}"
         rgb_path = self.query_dataset / "rgb" / f"{track.best_frame:06d}.png"
-        evidence = {
-            "mode": "online_realtime",
-            "track_id": track.track_id,
-            "sources": sorted(track.sources),
-            "frames_sampled": track.frames[:20],
-            "dimensions_m": [round(float(x), 3) for x in track.dimensions],
-        }
         self.con.execute(
             """INSERT INTO entity_observations (obs_id, entity_id, session_id, valid_interval,
                source_frame_path, bbox_2d, native_dsg_id, vlm_verdict, position_m,
@@ -516,18 +640,133 @@ class OnlineMemoryUpdater:
                 self._rel_path(rgb_path),
                 json.dumps(track.best_box),
                 json.dumps([round(float(x), 4) for x in track.center]),
-                "member" if self.entities[eid]["entity_kind"] == "group" else "seen",
+                kind,
                 json.dumps(evidence, ensure_ascii=False),
             ),
         )
         self.con.execute("UPDATE entities SET last_seen_seq = ? WHERE entity_id = ?", (self.session_seq, eid))
+
+    def _track_evidence(self, track: OnlineTrack) -> dict:
+        evidence = {
+            "track_id": track.track_id,
+            "sources": sorted(track.sources),
+            "frames_sampled": track.frames[:20],
+            "instance_type": track.instance_type,
+            "subtype": getattr(track, "subtype", None),
+            "facade_geometry": getattr(track, "facade_geometry", None),
+            "dimensions_m": [round(float(x), 3) for x in track.dimensions],
+        }
+        if getattr(track, "appearance", None):
+            evidence["appearance"] = track.appearance
+        if track.cls == "fire_cabinet" and track.best_frame in self.query_poses:
+            evidence.update(camera_k=self.k.tolist(), camera_pose=self.query_poses[track.best_frame].tolist(),
+                            asset_evidence=getattr(track, "asset_evidence", None))
+        return evidence
+
+    def _record_continued(self, eid: str, track: OnlineTrack):
+        kind = "member" if self.entities[eid]["entity_kind"] == "group" else "seen"
+        self._write_track_observation(eid, track, kind, {"mode": "online_realtime"} | self._track_evidence(track))
         self.seen_entities.add(eid)
 
-    def update_from_track(self, track: OnlineTrack, current_frame: int) -> dict:
+    def record_reviewed_furniture(self, records):
+        """Write explicitly reviewed instance identities together in the replay ledger."""
+        if not records:
+            return {}
+        validated = {}
+        for row, track in records:
+            review = row["furniture_review"]
+            eid, name, action = review["entity_id"], review["name"], review["link_kind"]
+            instance_type = row["instance_type"]
+            views = row["instance_views"]
+            if (
+                track.cls != "furniture"
+                or instance_type not in {"chair", "table"}
+                or not isinstance(eid, str) or not eid.strip()
+                or not isinstance(name, str) or not name.strip()
+                or len(views) < 2
+                or eid in validated
+                or eid in self.seen_entities
+            ):
+                raise ValueError(f"Invalid reviewed furniture identity for track {track.track_id}")
+            existing = self.entities.get(eid)
+            if action == "continued":
+                if existing is None or existing["class_name"] != track.cls or existing["entity_kind"] != "object":
+                    raise ValueError(f"Reviewed furniture has no matching historical entity: {eid}")
+            elif action == "coverage_completion":
+                if self.con.execute("SELECT 1 FROM entities WHERE entity_id=?", (eid,)).fetchone():
+                    raise ValueError(f"Reviewed furniture entity already exists: {eid}")
+            else:
+                raise ValueError(f"Unsupported reviewed furniture link: {action}")
+            validated[eid] = (track, review, instance_type, views, existing)
+
+        self.con.execute("SAVEPOINT reviewed_furniture")
+        first_counter = self.obs_counter
+        timings = {}
+        try:
+            for eid, (track, review, instance_type, views, existing) in validated.items():
+                started = time.perf_counter()
+                position = json.dumps(np.round(track.center, 4).tolist())
+                if existing is None:
+                    self.con.execute(
+                        """INSERT INTO entities (entity_id,class_name,mobility,status,position_m,
+                           first_seen_seq,last_seen_seq,desc_zh,entity_kind)
+                           VALUES (?,?,?,'live',?,?,?,?,'object')""",
+                        (eid, track.cls, track.mobility, position, self.session_seq, self.session_seq, review["name"]),
+                    )
+                else:
+                    self.con.execute("UPDATE entities SET position_m=? WHERE entity_id=?", (position, eid))
+                self._write_track_observation(eid, track, "seen", self._track_evidence(track) | {
+                    "mode": "reviewed_furniture_instance",
+                    "frames_sampled": [view["frame_idx"] for view in views],
+                    "instance_type": instance_type,
+                    "instance_views": views,
+                    "furniture_review": review,
+                })
+                timings[eid] = round((time.perf_counter() - started) * 1000, 2)
+            self.con.execute("RELEASE reviewed_furniture")
+        except Exception:
+            self.con.execute("ROLLBACK TO reviewed_furniture")
+            self.con.execute("RELEASE reviewed_furniture")
+            self.obs_counter = first_counter
+            raise
+
+        associations = {}
+        for eid, (track, review, _, _, existing) in validated.items():
+            distance = None
+            if existing is not None:
+                distance = round(float(np.linalg.norm(track.center[:2] - existing["pos"][:2])), 3)
+                existing["pos"] = track.center
+            track.committed = True
+            track.matched_entity_id = eid
+            self.seen_entities.add(eid)
+            associations[track.track_id] = {
+                "action": review["link_kind"], "entity_id": eid, "track_id": track.track_id,
+                "distance_m": distance, "ms": timings[eid],
+            }
+            if existing is None:
+                self.entities[eid] = {
+                    "entity_id": eid, "class_name": track.cls, "mobility": track.mobility, "entity_kind": "object",
+                    "pos": track.center, "desc_zh": review["name"],
+                    "ref_frame_path": self._rel_path(self.query_dataset / "rgb" / f"{track.best_frame:06d}.png"),
+                    "ref_box": track.best_box,
+                }
+        return associations
+
+    def update_from_track(self, track: OnlineTrack, current_frame: int, *, defer_groups=False) -> dict:
         t0 = time.perf_counter()
         track.committed = True
-        eid, dist = self._match_entity(track)
         track.matched_entity_id = None
+        if defer_groups and nearby_groups(track, self.groups, self.entities):
+            # A stable early crop can later widen to cover adjacent members.
+            # Hold this site's identity decision until those views are available.
+            self.held_group_tracks[track.track_id] = track
+            return {"action": "group_pending", "track_id": track.track_id}
+        overview = self.group_overviews.get(track.track_id)
+        if overview:
+            return {"action": "group_observation", "entity_id": overview["group_entity_id"],
+                    "track_id": track.track_id, "distance_m": None,
+                    "ms": round((time.perf_counter() - t0) * 1000, 2)}
+        eid, dist = self._match_entity(track)
         rgb = self.query_dataset / "rgb" / f"{track.best_frame:06d}.png"
 
         def result(action):
@@ -540,6 +779,7 @@ class OnlineMemoryUpdater:
             }
 
         def submit(change_type, views, **details):
+            self.change_candidate_track_ids.add(track.track_id)
             cand = {
                 "change_type": change_type,
                 "priority": 1 if track.cls in HIGH_RISK_CLASSES or eid else 2,
@@ -617,6 +857,105 @@ class OnlineMemoryUpdater:
 
         return result("unmatched_ignored")
 
+    def finalize_group_matching(self):
+        tracks = list(self.held_group_tracks.values())
+        self.assign_tracks(tracks, exclude_seen=True)
+        for track in sorted(tracks, key=lambda tr: tr.last_frame):
+            self.update_from_track(track, track.last_frame)
+        self.held_group_tracks.clear()
+
+    def group_metadata(self, track_id):
+        overview = self.group_overviews.get(track_id)
+        if overview:
+            return {"group_entity_id": overview["group_entity_id"], "group_observation": overview}
+        if track_id in self.group_track_ids:
+            return {"group_entity_id": self.group_track_ids[track_id]}
+        return {}
+
+    def record_groups(self, tracks):
+        """Write one observation per group with member-specific and overview evidence."""
+        live = {eid: (cls, mobility) for eid, cls, mobility in self.con.execute(
+            "SELECT entity_id,class_name,mobility FROM entities WHERE entity_kind='object' AND status='live'"
+        )}
+        observed = {}
+        ordered = sorted(tracks, key=lambda t: (t.best_truncated, -len(t.frames), t.track_id))
+        for tr in ordered:
+            eid = tr.matched_entity_id
+            if eid in live and tr.track_id not in self.group_overviews:
+                observed.setdefault(eid, tr)
+        parents, layouts = resolve_layouts(self.groups,self.layouts,observed)
+        members = {eid for ids in parents.values() for eid in ids}
+        new = compact_groups({eid: tr for eid, tr in observed.items() if eid not in members
+                              and tr.cls == live[eid][0] and tr.cls in GROUP_CLASSES
+                              and not getattr(tr, "subtype", None)
+                              and live[eid][1] == "movable"})
+        if new:
+            anchors = {eid: {"pos": observed[eid].center} for ids in new.values() for eid in ids}
+            anchors.update({gid: {"class_name": group_class(observed[ids[0]].cls)} for gid, ids in new.items()})
+            for tr in ordered:
+                if (tr.matched_entity_id or tr.track_id in self.group_overviews
+                        or tr.track_id in self.change_candidate_track_ids):
+                    continue
+                overview = group_overview(tr, nearby_groups(tr, new, anchors), new, anchors,
+                                          self.query_poses, self.k)
+                if overview:
+                    self.group_overviews[tr.track_id] = overview
+        groups = []
+        summaries = {}
+        for tid, overview in self.group_overviews.items():
+            summaries.setdefault(overview["group_entity_id"], []).append((tid, overview))
+        for gid, ids in sorted((parents | new).items()):
+            matched = {eid: observed[eid] for eid in ids if eid in observed}
+            overviews = summaries.get(gid, [])
+            if len(matched) < 2 and not overviews:
+                continue
+            for tr in matched.values():
+                self.group_track_ids[tr.track_id] = gid
+            frame, box, reference_boxes = member_overview(matched, independent=gid in new)
+            member_frame = frame
+            overview_track_id = None
+            if overviews:
+                overview_track_id, overview = max(overviews, key=lambda pair: (
+                    len(pair[1]["covered_member_ids"]), len(pair[1]["supported_frames"]), -pair[0]))
+                frame, box = overview["overview_frame"], overview["overview_box"]
+            ent = self.entities.get(gid)
+            cls = ent["class_name"] if ent else group_class(matched[ids[0]].cls)
+            name = ent["desc_zh"].split(" · ")[0].split("，")[0] if ent else {
+                "temporary_sign": "临时标牌组", "traffic_cone": "路锥组", "barrier": "围挡组",
+            }[cls]
+            center = (np.mean([tr.center for tr in matched.values()], axis=0) if len(matched) == len(ids)
+                      else ent["pos"])
+            source_frames = sorted({f for tr in matched.values() for f in tr.frames}
+                                   | {f for _, o in overviews for f in o["supported_frames"]})
+            info = {"group_entity_id": gid, "name": name, "class_name": cls,
+                    "position_m": np.round(center, 4).tolist(), "member_entity_ids": ids,
+                    "observed_member_ids": sorted(matched), "member_track_ids": [tr.track_id for tr in matched.values()],
+                    "pending_member_ids": sorted(set(ids) - matched.keys()), "overview_track_id": overview_track_id,
+                    "overview_track_ids": sorted(tid for tid, _ in overviews), "overview_frame": frame,
+                    "overview_box": box, "member_reference_frame": member_frame,
+                    "member_reference_boxes": reference_boxes}
+            describe_layout(info,matched,layouts.get(gid))
+            frame, box = info["overview_frame"], info["overview_box"]
+            self.con.execute(
+                """INSERT INTO entities VALUES (?,?, 'movable','live',?,?,?,?, 'group')
+                   ON CONFLICT(entity_id) DO UPDATE SET last_seen_seq=excluded.last_seen_seq,
+                   position_m=excluded.position_m WHERE excluded.last_seen_seq >= entities.last_seen_seq""",
+                (gid, cls, json.dumps(info["position_m"]), self.session_seq, self.session_seq, name),
+            )
+            self.con.executemany("INSERT OR IGNORE INTO graph_edges VALUES (?,?,'IN_GROUP',?,1)",
+                                 [(eid, gid, self.session_id) for eid in matched])
+            path = self._rel_path(self.query_dataset / "rgb" / f"{frame:06d}.png") if frame is not None else None
+            self.con.execute(
+                """INSERT INTO entity_observations VALUES (?,?,?,?,?,?,NULL,NULL,?,'seen','live',?)
+                   ON CONFLICT(obs_id) DO NOTHING""",
+                (f"obs:rt:group:{self.session_id}:{gid}", gid, self.session_id,
+                 json.dumps([source_frames[0], source_frames[-1]]), path, json.dumps(box) if box else None,
+                 json.dumps(info["position_m"]), json.dumps({"decision": "online_group_evidence", "group": info,
+                     "frames_sampled": source_frames, "desc_zh": name}, ensure_ascii=False)),
+            )
+            groups.append(info)
+        return groups
+
     def active_frustum_check(
         self, frame_idx: int, pose: np.ndarray, depth: np.ndarray, frame_obs: list[dict]
     ) -> list[dict]:
@@ -632,9 +971,10 @@ class OnlineMemoryUpdater:
                 continue
 
             # Skip if a compatible object was detected nearby in this frame
+            radius = .65 if eid in self.group_members else 3.5
             if any(
                 compatible(ent["class_name"], o["cls"])
-                and float(np.linalg.norm(ent["pos"][:2] - o["pos"][:2])) <= 3.5
+                and float(np.linalg.norm(ent["pos"][:2] - o["pos"][:2])) <= radius
                 for o in frame_obs
             ):
                 continue

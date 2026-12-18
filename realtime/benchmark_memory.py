@@ -125,6 +125,9 @@ def measure_ledger(ledger, tmp, sessions):
          closing(sqlite3.connect(path)) as db:
         src.backup(db)
         db.execute("PRAGMA foreign_keys=ON")
+        tables += tuple(t for t in ("physical_aliases", "physical_sources") if src.execute(
+            "SELECT 1 FROM sqlite_master WHERE name=?", (t,)
+        ).fetchone())
         seed = {table: list(src.execute(f"SELECT * FROM {table}")) for table in tables}
         if len(seed["sessions"]) != 2:
             raise ValueError("expected a two-session seed ledger")
@@ -145,7 +148,7 @@ def measure_ledger(ledger, tmp, sessions):
                         if value is None:
                             continue
                         if key in ("entity_id", "related_entity_id", "session_id", "obs_id",
-                                   "event_id", "src_id", "dst_id"):
+                                   "event_id", "src_id", "dst_id", "old_id", "canonical_obs_id"):
                             fields[key] = prefix + value
                         elif key in ("seq_no", "first_seen_seq", "last_seen_seq"):
                             fields[key] += pair * 2

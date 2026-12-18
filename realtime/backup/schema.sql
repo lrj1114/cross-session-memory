@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS events (
     event_id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions(session_id),
     event_type TEXT NOT NULL CHECK(event_type IN ('object_change', 'human_object_interaction', 'human_activity', 'dynamic_object_motion')),
-    change_type TEXT CHECK(change_type IN ('appeared', 'replaced', 'departed')),
+    change_type TEXT CHECK(change_type IN ('appeared', 'replaced', 'departed', 'occluded')),
     position_m TEXT NOT NULL CHECK(json_valid(position_m)),
     summary_zh TEXT NOT NULL,
     evidence_paths TEXT NOT NULL CHECK(json_valid(evidence_paths)),

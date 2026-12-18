@@ -6,12 +6,17 @@ import hashlib
 import json
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
 from select import select
 from tempfile import TemporaryDirectory
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+import cv2
+import numpy as np
+
+from history_crops import read_history_map
 from workspace_paths import CROSS_SESSION, HERE, PROJECT
 
 GUIDE = PROJECT / "daaam-runtime/multi-session-20261031/technical-guide"
@@ -43,6 +48,304 @@ def click_element(browser, selector):
     element = browser.execute("return document.querySelector(arguments[0]);", selector)
     element_id = element["element-6066-11e4-a52e-4f735466cecf"]
     browser.send(browser.session + f"/element/{element_id}/click", {})
+
+
+def verify_history_assets(run, get):
+    """Count each view from its input identities and inspect the JPEGs served to cards."""
+    from publish_latest_showcase import BASE_HTML
+
+    before = read_history_map(BASE_HTML.read_text())[0]
+    after = read_history_map((run / "latest_showcase.html").read_text())[0]
+    old = {o["id"]: o for o in before["objects"]}
+    objects = {o["id"]: o for o in after["objects"]}
+    aliases = after["object_aliases"]
+
+    def resolve(key):
+        return aliases.get(key, key)
+
+    assert len(objects) == len(after["objects"])
+    assert set(aliases.values()) <= objects.keys() and not aliases.keys() & objects.keys()
+    for key, target in before["object_aliases"].items():
+        assert resolve(key) == resolve(target), key
+    counts = {}
+    for key, view in before["session_views"].items():
+        current = after["session_views"][key]
+        expected = {resolve(oid) for oid in view["object_ids"]}
+        assert expected <= objects.keys() and expected == set(current["object_ids"]), key
+        assert len(expected) == len(current["object_ids"]), key
+        assert current["event_ids"] == view["event_ids"], key
+        counts[key] = [len(expected), len(view["event_ids"])]
+
+    @lru_cache(None)
+    def crop_bytes(name):
+        raw = get(name)
+        assert name == "history-v41-" + hashlib.sha256(raw).hexdigest()[:20] + ".jpg", name
+        return raw
+
+    for o in objects.values():
+        assert set(o.get("group_members", [])) <= objects.keys(), o["id"]
+        assert set(o.get("group_visits", {}).values()) <= objects.keys(), o["id"]
+        assert o["crop"].startswith("/guide/history-v41-")
+        raw = crop_bytes(Path(o["crop"]).name)
+        image = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+        h, w = image.shape[:2]
+        l, t, r, b = o["crop_region"]
+        for box in o.get("group_member_boxes") or [o["box"]]:
+            points = (np.reshape(box, (2, 2)) - [l, t]) * [w / (r - l), h / (b - t)]
+            for x, y in np.rint(np.clip(points, 0, [w - 1, h - 1])).astype(int):
+                patch = image[max(0, y-2):y+3, max(0, x-2):x+3]
+                blue, green, red = cv2.split(patch.astype(np.int16))
+                assert ((red > 145) & (red-green > 37) & (red-blue > 65)).any(), (o["id"], x, y)
+
+    report = dict(counts=counts, records=len(objects), crops=crop_bytes.cache_info().currsize)
+    physical_path = run / "history-physical.json"
+    if physical_path.is_file():
+        physical = json.loads(physical_path.read_text())
+        for eid, target in physical["changes"].items():
+            rows = [o for o in objects.values() if o.get("memory_entity_id") == eid]
+            assert rows and all(o["class_name"] == target for o in rows), eid
+        assert not any(o.get("memory_entity_id") in physical["aliases"] for o in objects.values())
+        for group in physical["groups"]:
+            view = before["session_views"][group["session_id"]]
+            source = [oid for oid in view["object_ids"] if old[oid]["memory_entity_id"] in group["members"]]
+            assert {old[oid]["memory_entity_id"] for oid in source} == set(group["members"])
+            assert len({resolve(oid) for oid in source}) == 1, source
+            record = objects[resolve(source[0])]
+            assert record["memory_entity_id"] == group["entity_id"] and record["class_name"] == group["target"]
+            if "frame" in group:
+                assert record["frame"] == group["frame"] and record["box"] == group["box"], record["id"]
+        report["physical_groups"] = len(physical["groups"])
+        members = {old[oid]["memory_entity_id"] for oid in before["session_views"]["all"]["object_ids"]
+                   if old[oid]["index"] in (39, 43, 199)}
+        assert len(members) == 3
+        report["grate_views"] = {}
+        for key, view in before["session_views"].items():
+            source = [oid for oid in view["object_ids"] if old[oid]["memory_entity_id"] in members]
+            targets = {resolve(oid) for oid in source}
+            assert len(targets) == 1, (key, source)
+            o = objects[targets.pop()]
+            assert o["class_name"] == "drain_grate"
+            report["grate_views"][key] = dict(id=o["id"], old=source, frame=o["frame"])
+        assert len({objects[v["id"]]["memory_entity_id"] for v in report["grate_views"].values()}) == 1
+    return report
+
+
+def verify_history_selection(browser, run, url, views):
+    for period, view in views.items():
+        old_id = next(oid for oid in view["old"] if oid != view["id"])
+        browser.open(url + "?session_id=" + period + "&object_id=" + quote(old_id, safe=""))
+        wait_for(lambda: browser.in_page("currentObject?.id === " + json.dumps(view["id"]) +
+            " && $('source-image').naturalWidth > 0 && !$('crop-context').classList.contains('hidden')"),
+            "historical alias and original " + old_id)
+        assert browser.in_page("""(() => {
+            const o=currentObject, image=$('source-image'), mark=$('crop-context');
+            const card=Array.from(document.querySelectorAll('.audit-card')).find(c=>c.dataset.objectId===o.id);
+            const w=image.naturalWidth, h=image.naturalHeight;
+            const [x,y,r,b]=evidenceBox(o.box,w,h);
+            return card?.querySelector('img')?.getAttribute('src')===o.crop &&
+                image.currentSrc===new URL(o.frame_url, location.href).href &&
+                [x/w,y/h,(r-x)/w,(b-y)/h].every((v,i)=>
+                    Math.abs(v*100-parseFloat(mark.style[['left','top','width','height'][i]]))<.001) &&
+                document.querySelectorAll('#entity-history .period-history-button').length===2;
+        })()"""), period
+        if period == "all":
+            browser.in_page("""(() => {
+                const card=Array.from(document.querySelectorAll('.audit-card'))
+                    .find(c=>c.dataset.objectId===currentObject.id);
+                card.scrollIntoView({block:'center',behavior:'instant'});
+                return true;
+            })()""")
+            wait_for(lambda: browser.in_page("""Array.from(document.querySelectorAll('.audit-card'))
+                .find(c=>c.dataset.objectId===currentObject.id).querySelector('img').naturalWidth>0"""),
+                "selected historical crop")
+            browser.screenshot(run / "history-grate-browser.png")
+        browser.in_page("Array.from(document.querySelectorAll('.audit-card'))"
+                        ".find(c=>c.dataset.objectId===currentObject.id).querySelector('img').click() ?? true")
+        wait_for(lambda: browser.in_page(
+            "$('ev-modal').classList.contains('open') && $('ev-modal-img').currentSrc.startsWith('data:image/jpeg')"
+            " && $('ev-modal-img').naturalWidth===$('source-image').naturalWidth"
+            " && $('ev-modal-img').naturalHeight===$('source-image').naturalHeight"
+        ), "full marked original from the historical card " + old_id)
+
+
+def verify_track_sidebar(browser, run_js, url):
+    # Replays may renumber or consolidate the original regression examples.
+    target = url + "?session_id=20260827_151638#v4"
+    browser.open(target)
+    wait_for(lambda: browser.execute(
+        "return location.href === arguments[0] && document.readyState === 'complete' && "
+        "!!window.__V4_DATA__ && document.getElementById('layer-v4').checked", target
+    ), "track layer ready")
+    samples = run_js("""
+        const candidates = window.__V4_DATA__.tracks.filter(t=>
+            t.crop && !t.group_entity_id && !t.furniture_auto && !t.furniture_reviewed);
+        const examples = [903, 1235, 1035, 1037].map(id=>candidates.find(t=>t.track_id===id));
+        return [...new Set([...examples.filter(Boolean), ...candidates])].slice(0,4)
+               .map(t=>[t.track_id,t.best_frame]);
+    """)
+    assert len(samples) >= 2, "need at least two independent tracks with crops"
+    frames = dict(samples)
+    a, b = list(frames)[:2]
+
+    def click_track(track_id, toggle_history=False):
+        if track_id not in frames:
+            frames[track_id] = browser.in_page(f"window.__V4_DATA__.tracks.find(t=>t.track_id==={track_id}).best_frame")
+        assert run_js(f"""
+            const track = window.__V4_DATA__.tracks.find(t=>t.track_id==={track_id});
+            const [rx,ry] = rotateWorld(track.position_m);
+            flatView=fitView([rx-4,rx+4,ry-4,ry+4]);
+            const [x,y] = projection2D(track.position_m), rect = canvas.getBoundingClientRect();
+            canvas.dispatchEvent(new MouseEvent('click', {{bubbles:true,
+                clientX:rect.left+x*rect.width/900, clientY:rect.top+y*rect.height/680}}));
+            if ({str(toggle_history).lower()}) {{
+                $('layer-objects').click();
+                $('layer-objects').click();
+            }}
+            return window.selectedV4Track === track &&
+                $('detail-title').textContent.includes('已选中') &&
+                $('object-name').textContent.startsWith('#{track_id} ') &&
+                $('source-caption').textContent.includes('最佳观测帧 {frames[track_id]}') &&
+                !$('source-image').hasAttribute('src') &&
+                getComputedStyle($('source-image')).display === 'none';
+        """), track_id
+
+    def wait_for_photo():
+        return wait_for(lambda: browser.in_page("""(() => {
+            const track = window.selectedV4Track, image = $('source-image');
+            if (!track) return null;
+            return image.complete && image.naturalWidth > 0 &&
+                image.currentSrc === new URL(track.crop, location.href).href ? image.currentSrc : null;
+        })()"""), "decoded crop for the selected track")
+
+    def wait_for_frame(extra=False):
+        return wait_for(lambda: browser.in_page(f"""(() => {{
+            const track = window.selectedV4Track, image = $('v4-frame-image');
+            if (!image || !track) return null;
+            const frame = {str(extra).lower()} ? track.asset_evidence.upper_views[0].frame_idx : track.best_frame;
+            const expected = '/frame?session='+window.__V4_DATA__.review.track_session+'&index='+frame;
+            return image.naturalWidth === 1280 && image.naturalHeight === 720 &&
+                image.currentSrc === new URL(expected, location.href).href ? image.currentSrc : null;
+        }})()"""), "full original frame for the selected track")
+
+    def frame_requests():
+        return browser.in_page("performance.getEntriesByType('resource').filter(r=>r.name.includes('/frame?')).length")
+
+    # Deep links and hover (even if a crop fails) must not download originals.
+    browser.open(url + f"?track={a}#v4")
+    wait_for(lambda: browser.in_page(f"window.selectedV4Track?.track_id === {a}"), "track deep link")
+    first = wait_for_photo()
+    assert browser.in_page("!$('v4-frame-context').open && !$('v4-frame-image')")
+    assert run_js("""
+        const object=periodObjects().find(o=>o.crop && o.frame_url && o.crop!==o.frame_url);
+        previewObjectSidebar(object);
+        const preview=$('source-image').getAttribute('src');
+        canvas.dispatchEvent(new MouseEvent('mouseleave'));
+        return preview===object.crop && !!$('v4-frame-context');
+    """)
+    run_js(f"""
+        const track = window.__V4_DATA__.tracks.find(t=>t.track_id==={b});
+        window.savedCrop = track.crop;
+        track.crop = 'data:image/jpeg;base64,AA==';
+        const [rx,ry] = rotateWorld(track.position_m);
+        flatView=fitView([rx-4,rx+4,ry-4,ry+4]);
+        const [x,y]=projection2D(track.position_m), rect=canvas.getBoundingClientRect();
+        canvas.matches = () => true;
+        canvas.dispatchEvent(new MouseEvent('mousemove', {{clientX:rect.left+x*rect.width/900,
+            clientY:rect.top+y*rect.height/680}}));
+        return true;
+    """)
+    wait_for(lambda: browser.in_page("!!$('source-caption').querySelector('button')"), "broken hover crop")
+    assert frame_requests() == 0
+    run_js(f"""
+        delete canvas.matches;
+        window.__V4_DATA__.tracks.find(t=>t.track_id==={b}).crop=window.savedCrop;
+        canvas.dispatchEvent(new MouseEvent('mouseleave'));return true;
+    """)
+
+    # Hiding historical objects during a request must not invalidate the current track.
+    click_track(a, toggle_history=True)
+    assert wait_for_photo() == first
+    wait_for_frame()
+    assert run_js("""
+        const image=$('v4-frame-image'), box=$('v4-frame-box');
+        const [l,t,r,b]=evidenceBox(window.selectedV4Track.best_box,image.naturalWidth,image.naturalHeight);
+        const photo=image.getBoundingClientRect(), mark=box.getBoundingClientRect();
+        return Math.abs(mark.left-photo.left-l*photo.width/image.naturalWidth)<1 &&
+               Math.abs(mark.bottom-photo.top-b*photo.height/image.naturalHeight)<1;
+    """)
+    count = frame_requests()
+    assert run_js("""
+        $('v4-frame-photo').click();
+        $('v4-frame-box-toggle').click();
+        return $('v4-frame-viewer').open && $('v4-frame-box').hidden && $('v4-frame-image').width > 640;
+    """)
+    run_js("$('v4-frame-zoom').click();return true")
+    wait_for(lambda: browser.in_page("!!$('v4-frame-context').querySelector('img')"), "return from zoom")
+    assert frame_requests() == count
+    run_js("$('v4-frame-context').open=false;return true")
+    wait_for(lambda: browser.in_page("!$('v4-frame-image')"), "release collapsed frame")
+
+    # An unresolved detached-image decode used to leave every subsequent click pending.
+    run_js("window.savedDecode = HTMLImageElement.prototype.decode; "
+           "HTMLImageElement.prototype.decode = () => new Promise(()=>{}); return true")
+    click_track(b)
+    assert wait_for_photo() != first
+    for track_id in list(frames) * 6:
+        click_track(track_id)
+    click_track(a)
+    assert wait_for_photo() == first
+    wait_for_frame()
+
+    # Drop one request completely. The other image must still load and retry must recover.
+    for image_id, status_id in (("source-image", "source-caption"), ("v4-frame-image", "v4-frame-status")):
+        run_js(f"""
+            const proto = HTMLImageElement.prototype;
+            const src = Object.getOwnPropertyDescriptor(proto, 'src');
+            Object.defineProperty(proto, 'src', {{...src, set(value) {{
+                if (this.id !== '{image_id}') return src.set.call(this, value);
+                Object.defineProperty(proto, 'src', src);
+            }}}});
+            return true;
+        """)
+        click_track(b if image_id == "source-image" else a)
+        if image_id == "source-image":
+            wait_for_frame()
+        else:
+            wait_for_photo()
+        wait_for(lambda: browser.in_page(f"!!$('{status_id}').querySelector('button')"), "timeout and retry")
+        run_js(f"$('{status_id}').querySelector('button').click();return true")
+        wait_for_photo()
+        wait_for_frame()
+
+    extra_id = browser.in_page("window.__V4_DATA__.tracks.find(t=>t.asset_evidence?.upper_views?.length)?.track_id ?? null")
+    if extra_id is not None:
+        click_track(extra_id)
+        original = wait_for_frame()
+        run_js("$('v4-frame-switch').click();return true")
+        assert wait_for_frame(extra=True) != original
+        run_js("$('v4-frame-switch').click();return true")
+        assert wait_for_frame() == original
+    rail_id = browser.in_page("window.__V4_DATA__.tracks.find(t=>t.section_boxes?.length>1)?.track_id ?? null")
+    if rail_id is not None:
+        click_track(rail_id)
+        wait_for_frame()
+        assert run_js("""
+            const marks = Array.from(document.querySelectorAll('#v4-frame-box,.v4-section-box'));
+            if (marks.length !== window.selectedV4Track.section_boxes.length ||
+                marks.some(box => box.hidden || !box.offsetWidth)) return false;
+            $('v4-frame-box-toggle').click();
+            return marks.every(box=>box.hidden);
+        """)
+    # Historical selections still load the original and remove the V4 panel.
+    run_js("""
+        HTMLImageElement.prototype.decode = window.savedDecode;
+        const object=periodObjects().find(o=>o.crop && o.frame_url && o.crop!==o.frame_url);
+        selectObject(object.id);return true;
+    """)
+    wait_for(lambda: browser.in_page(
+        "!$('v4-frame-context') && $('source-image').naturalWidth > 0 && $('source-caption').textContent.includes('原图第')"
+    ), "historical original after switching away from tracks")
+    return frames
 
 
 def verify_inline_save(base):
@@ -225,7 +528,7 @@ def verify_isolated_inline_save():
     with TemporaryDirectory() as tmp, subprocess.Popen(
         [
             sys.executable, str(HERE / "web/serve_temporal_scene.py"), "--static",
-            "--guide-root", str(GUIDE), "--port", "0", "--v4-review-db", str(Path(tmp) / "reviews.sqlite3"),
+            "--qa-log",str(Path(tmp)/"qa.sqlite3"),"--guide-root", str(GUIDE), "--port", "0", "--v4-review-db", str(Path(tmp) / "reviews.sqlite3"),
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
@@ -257,9 +560,10 @@ def verify(run, base):
         "全期地图-20260813-0827-两期版.html",
     ]:
         assert hashlib.sha256(get(name)).hexdigest() == digest
-    for name in ["v4-live.md", "v4-report.md", "v3-showcase.html", "compare-videos.html"]:
+    for name in ["v41-live.md", "v41-report.md", "v4-showcase.html", "qa.html", "v3-showcase.html", "compare-videos.html"]:
         assert get(name)
     report["sha256"] = digest
+    report["history"] = verify_history_assets(run, get)
     obj = json.loads((run / "evaluation.json").read_text())["object_detection"]
     quality = json.loads((run / "quality.json").read_text())
     live_run = Path(json.loads((run / "replay.json").read_text())["source"])
@@ -274,8 +578,8 @@ def verify(run, base):
     report["review_api"] = True
     with Browser(GECKODRIVER) as b:
         b.send(b.session + "/window/rect", {"width": 1490, "height": 1060})
-        b.open(url + "#memory")
-        wait_for(lambda: b.in_page("document.body.classList.contains('memory')"), "place panel")
+        b.open(url + "#areas")
+        wait_for(lambda: b.in_page("document.body.classList.contains('regional')"), "place panel")
         report["storage"] = b.in_page("document.querySelector('#memory-storage')?.textContent.trim() || ''")
 
         def run_js(script):
@@ -286,48 +590,79 @@ def verify(run, base):
 
         report["places"] = b.in_page("document.querySelectorAll('#memory-list button').length")
         assert report["places"] == 17
+        assert b.in_page("$('layer-districts').parentElement.textContent.includes('巡检地区划分（17）') && "
+                         "$('legacy-region-label').textContent==='旧版 Hydra 区域代表点（9）'")
         report["objects_and_events"] = b.in_page("[periodObjects().length,periodEvents().length]")
-        assert report["objects_and_events"] == [245, 67]
+        assert report["objects_and_events"] == report["history"]["counts"]["all"]
         b.screenshot(run / "memory-browser.png")
-        for phrase, expected in [
-            ("这里有什么物体", "立柱"),
-            ("这里发生过什么", "等待"),
-            ("这里有啥物体和发生过事件", "垃圾桶"),
-            ("8月27日区域12有大巴吗", "大巴"),
-            ("哪里换车了", "汽车本期发生更换"),
-            ("哪里新增了大巴", "此前空出的位置看到大巴"),
-        ]:
-            run_js(f"$('memory-query').value='{phrase}';$('memory-search').requestSubmit();return true")
-            assert expected in b.in_page("$('memory-answer').innerText"), phrase
-        run_js("""$('memory-period').value='20260827_151638';
-        document.querySelector('[data-example=""]').click();return true""")
-        assert b.in_page(
-            "$('memory-period').value==='all' && $('memory-list').querySelectorAll('button').length===17"
-        )
+        assert b.in_page("mode==='objects' && $('layer-districts').checked && $('layer-objects').checked && $('layer-events').checked")
+        assert b.in_page("$('history-tab').textContent==='前两期建图结果' && !$('object-tab') && !$('event-tab')")
+        assert b.in_page("$('qa-tab').href.endsWith('/guide/qa.html')")
+        layer_ids = ("layer-districts", "layer-objects", "layer-events")
+        state_js = f"{json.dumps(layer_ids)}.map(id=>$(id).checked)"
+        for state in range(8):
+            expected = [bool(state & (1 << i)) for i in range(3)]
+            for control, checked, want in zip(layer_ids, b.in_page(state_js), expected):
+                if checked != want:
+                    click_element(b, f"#{control}")
+            assert b.in_page(state_js) == expected
+        assert run_js("""
+            const clickFor = record => {
+                const p=projection2D(record.position);
+                const box=canvas.getBoundingClientRect();
+                const event=new MouseEvent('click',{
+                    clientX:box.left+p[0]*box.width/900,clientY:box.top+p[1]*box.height/680,bubbles:true
+                });
+                const [x,y]=canvasPoint(event);
+                if (x<=viewport.left || x>=viewport.right || y<=viewport.top || y>=viewport.bottom) return null;
+                return !window.hitDistrictLabel([x,y]) && historyMarkerAt([x,y],14)?.record===record ? event : null;
+            };
+            overview();
+            const group=activePool().find(o=>o.group_members?.length===3);
+            if (!group) return false;
+            const [xx,yy]=rotateWorld(group.position);
+            flatView=fitView([xx-4,xx+4,yy-4,yy+4]);
+            drawFlat();
+            const label=historyLabels.find(h=>h.record===group);
+            if(!label || !historyMembers(group).every(m=>!!clickFor(m))) return false;
+            const rect=canvas.getBoundingClientRect();
+            canvas.dispatchEvent(new MouseEvent('click',{bubbles:true,
+                clientX:rect.left+label.x*rect.width/900, clientY:rect.top+(label.y+10)*rect.height/680}));
+            if (currentObject?.id!==group.id || $('entity-history').querySelectorAll('.sign-group-details li').length!==3) return false;
+            overview();
+            const event=mapEvents.find(e=>clickFor(e));
+            if (!event) return false;
+            canvas.dispatchEvent(clickFor(event));
+            return currentEvent?.id===event.id && $('layer-districts').checked;
+        """)
+        report["independent_layer_combinations"] = 8
         assets = b.in_page(
             "window.__PLACE_HISTORY__.flatMap(p=>p.history.flatMap(s=>s.objects.map(o=>o.url)))"
         )
-        for asset in assets:
-            assert (GUIDE / Path(asset).name).is_file()
+        for asset in set(assets):
+            req = Request(base + asset, headers={"Range": "bytes=0-7"})
+            with urlopen(req, timeout=10) as response:
+                assert response.headers.get_content_type().startswith("image/") and response.read(8), asset
         report["object_views"] = len(assets)
-        run_js("""document.querySelector('[data-example="哪里有变化"]').click();return true""")
-        report["change_places"] = b.in_page(
-            "Array.from(document.querySelectorAll('#memory-list button b'),v=>v.textContent)"
-        )
-        assert report["change_places"] == ["02", "05", "10", "12"]
-        run_js(
-            "document.querySelector('#memory-list button:last-child').click();document.querySelector('#memory-answer button.memory-record:has(.change)').click();return true"
-        )
+        report["change_places"] = run_js("""
+            const ids=[];
+            for(const b of document.querySelectorAll('#memory-list button')){
+              const code=b.querySelector('b').textContent;
+              document.querySelectorAll('#memory-list button')[Number(code)-1].click();
+              if($('memory-answer').querySelector('.change')) ids.push(code);
+            }
+            return ids""")
+        assert report["change_places"]==["02","05","10","12"]
+        run_js("document.querySelectorAll('#memory-list button')[11].click();document.querySelector('#memory-answer button.memory-record:has(.change)').click();return true")
         wait_for(
             lambda: b.in_page("document.querySelector('#ev-modal.open #ev-modal-pair img')?.naturalWidth>0"),
             "change image",
         )
         report["event_images"] = b.in_page("document.querySelectorAll('#ev-modal-pair img').length")
-        run_js("""$('ev-modal').classList.remove('open');document.querySelector('[data-example=""]').click();
-        $('memory-period').value='20260827_151638';$('memory-period').onchange();
-        $('memory-query').value='大巴';$('memory-search').requestSubmit();return true""")
-        assert "大巴" in b.in_page("$('memory-answer').textContent")
-        run_js("document.querySelector('#memory-answer details button.memory-record').click();return true")
+        run_js("""$('ev-modal').classList.remove('open');$('period-select').value='20260827_151638';
+            $('period-select').dispatchEvent(new Event('change'));return true""")
+        assert b.in_page("$('memory-answer').textContent.includes('大巴') && $('memory-answer').querySelectorAll('h3').length===1")
+        run_js("Array.from(document.querySelectorAll('#memory-answer details button.memory-record')).find(b=>b.textContent.includes('大巴')).click();return true")
         wait_for(
             lambda: b.in_page(
                 "$('ev-modal-img').naturalWidth===1280 && $('ev-modal-img').src.startsWith('data:')"
@@ -336,7 +671,14 @@ def verify(run, base):
             timeout=10,
         )
         report["rgb_size"] = b.in_page("[$('ev-modal-img').naturalWidth,$('ev-modal-img').naturalHeight]")
-        run_js("""$('ev-modal').classList.remove('open');$('v4-tab').click();return true""")
+        run_js("""$('ev-modal').classList.remove('open');$('period-select').value='all';
+        $('period-select').dispatchEvent(new Event('change'));$('v4-tab').click();return true""")
+        if (run/'regression.json').is_file():
+            report["paired_examples"] = b.in_page("document.querySelectorAll('#regression-list article').length")
+            assert report["paired_examples"]==len(json.loads((run/'regression.json').read_text())['rows'])
+            assert run_js("$('reg-query').value='345';$('reg-query').oninput();return document.querySelectorAll('#regression-list article:not([hidden])').length===1")
+            run_js("$('reg-query').value='';$('reg-query').oninput();return true")
+
 
         total_tracks = obj["pred_tracks"]
         page_count = (total_tracks + TRACK_PAGE_SIZE - 1) // TRACK_PAGE_SIZE
@@ -359,6 +701,7 @@ def verify(run, base):
         assert b.in_page("$('v4-jump').offsetWidth>0 && location.hash==='#v4'")
         run_js("$('v4-jump').click();return true")
         assert b.in_page("Math.abs($('v4-panel').getBoundingClientRect().top)<3")
+        run_js("$('v4-track-title').scrollIntoView({block:'start'});return true")
         wait_for(
             lambda: b.in_page(
                 "Array.from(document.querySelectorAll('#v4-grid img')).slice(0,10).filter(i=>i.naturalWidth>0).length===10"
@@ -495,6 +838,8 @@ def verify(run, base):
         report["review_events"] = b.in_page("document.querySelectorAll('#v4-review-event .v4r-entry').length")
         assert b.in_page("document.querySelectorAll('#v4-review-event [data-event-source=history]').length") == 63
         check_editor("#v4-review-event [data-event-source=history] .v4r-action button")
+        if b.in_page("window.__V4_DATA__.review.activity?.historical_run==='full-0827-v4'"):
+            activity_path=HERE/'runs/full-0827-v4/activity/events.json'
         if activity_path.is_file():
             activity = json.loads(activity_path.read_text(encoding="utf-8"))
             report["v4_activity"] = b.in_page("window.__V4_DATA__.review.activity")
@@ -539,10 +884,139 @@ def verify(run, base):
         check_track_count(obj["matched_pairs"])
         report["track_matches"] = obj["matched_pairs"]
         assert b.in_page("$('layer-v4').checked && !!window.selectedV4Track")
-        run_js("$('event-tab').click();$('object-tab').click();return true")
+        run_js("$('history-tab').click();return true")
         assert b.in_page(
-            "mode==='objects' && $('v4-panel').classList.contains('hidden') && !document.body.classList.contains('memory')"
+            "mode==='objects' && $('v4-panel').classList.contains('hidden') && $('layer-districts').checked"
         )
+        b.open(url + "?tab=legacy#events")
+        assert b.in_page("$('history-tab').classList.contains('active') && $('layer-events').checked")
+        if (run / "groups.json").is_file():
+            layouts = json.loads((run / "groups.json").read_text())
+            physical = [g for g in layouts if g.get("layout") and g["class_name"] in ("traffic_cone","temporary_sign")]
+            if physical:
+                assert sum(g.get("subtype") == "parking_a_frame" and len(g["member_track_ids"]) == 3 for g in physical)>=2
+                assert any(g["class_name"]=="traffic_cone" and len(g["member_track_ids"])==6 for g in physical)
+            report["physical_groups"] = []
+            for g in physical:
+                gid = g["group_entity_id"]
+                b.open(url + "?group=" + quote(gid,safe="") + "#v4")
+                wait_for(lambda: b.in_page("window.selectedV4Track?.group?.group_entity_id===" + json.dumps(gid)), gid)
+                expected = g["member_track_ids"]
+                assert b.in_page("window.selectedV4Track.group.member_track_ids") == expected
+                assert b.in_page("$('layer-group-boxes').checked")
+                buttons = b.in_page("Array.from(document.querySelectorAll('.v4-group-detail button'), b=>b.textContent)")
+                assert {b for b in buttons if b.startswith("成员")}=={f"成员 #{tid}" for tid in expected}
+                if g["overview_frame"] is not None:
+                    wait_for(lambda: b.in_page("$('source-image').naturalWidth>0"), "group reference")
+                if g.get("subtype")=="parking_a_frame":
+                    assert b.in_page("$('object-category').textContent.includes('本期观测 3 块')")
+                    b.screenshot(run / (gid.split(":")[-1]+"-browser.png"))
+                if len(expected)==6:
+                    b.screenshot(run / "cone-browser.png")
+                for tid in expected:
+                    clicked = run_js("""
+                        const t=window.__V4_DATA__.tracks.find(x=>x.track_id===%d);
+                        const [x,y]=projection2D(t.position_m), box=canvas.getBoundingClientRect();
+                        canvas.dispatchEvent(new MouseEvent('click',{bubbles:true,
+                           clientX:box.left+x*box.width/900,clientY:box.top+y*box.height/680}));
+                        return window.selectedV4Track?.track_id;
+                    """ % tid)
+                    assert clicked == tid,(gid,tid,clicked)
+                    assert b.in_page("$('object-name').textContent.includes('#"+str(tid)+" ')")
+                    click_element(b, "#entity-history button")
+                    assert b.in_page("window.selectedV4Track?.group?.group_entity_id===" + json.dumps(gid))
+                report["physical_groups"].append({"group":gid, "members":expected})
+            if physical:
+                click_element(b,"#layer-group-boxes")
+                assert not b.in_page("$('layer-group-boxes').checked")
+                click_element(b,"#layer-group-boxes")
+                assert b.in_page("$('layer-group-boxes').checked")
+            elif any(g["group_entity_id"]=="group:entrance-a-frame" for g in layouts):
+                b.open(url + "?group=group%3Aentrance-a-frame#v4")
+                wait_for(lambda: b.in_page("$('object-name').textContent.includes('入口 A 字停车标牌组')"), "entrance group")
+                assert b.in_page("$('object-category').textContent.includes('本期观测 3 块')")
+                assert b.in_page("window.__V4_DATA__.tracks.find(t=>t.track_id===72).is_group_overview")
+                assert b.in_page("!window.__V4_DATA__.tracks.find(t=>t.track_id===72).matched_gt")
+                report["entrance_group_buttons"] = b.in_page(
+                    "Array.from(document.querySelectorAll('.v4-group-detail button'), b=>b.textContent)"
+                )
+                assert set(report["entrance_group_buttons"]) == {"成员 #50", "成员 #70", "成员 #61", "组框证据 #72"}
+                click_element(b, ".v4-group-detail button:last-child")
+                assert b.in_page("$('object-name').textContent.includes('#72') && $('source-badges').textContent.includes('组全景证据')")
+                click_element(b, "#entity-history button")
+                assert b.in_page("window.selectedV4Track?.group?.group_entity_id === 'group:entrance-a-frame'")
+                wait_for(lambda: b.in_page("$('source-image').naturalWidth>0"), "group overview image")
+                b.screenshot(run / "group-browser.png")
+        reviewed_furniture = [t for t in json.loads((run / "tracks.json").read_text()) if t.get("furniture_reconstructed")]
+        if reviewed_furniture:
+            checked = {}
+            for track in reviewed_furniture:
+                tid = track["track_id"]
+                review = track.get("furniture_auto") or track["furniture_review"]
+                b.open(url + f"?track={tid}#v4")
+                wait_for(lambda: b.in_page(f"window.selectedV4Track?.track_id==={tid}"), "verified furniture link")
+                wait_for(lambda: b.in_page("$('source-image').naturalWidth>0"), "reviewed foreground evidence")
+                assert b.in_page(f"$('object-name').textContent.includes({json.dumps(review['name'])})")
+                if track.get("furniture_auto"):
+                    assert b.in_page("$('source-caption').textContent.includes('自动前景掩码')")
+                    assert b.in_page("!$('source-badges').textContent.includes('已复核实例')")
+                else:
+                    assert b.in_page("$('source-badges').textContent.includes('已复核实例')")
+                    assert b.in_page("$('source-caption').textContent.includes('复核前景掩码')")
+                checked[track["instance_type"]] = {"track_id": tid, "frame": track["best_frame"]}
+                b.screenshot(run / f"furniture-{track['instance_type']}-browser.png")
+            assert set(checked) == {"chair", "table"} and len(reviewed_furniture) == 2
+            assert b.in_page("""window.__V4_DATA__.tracks.filter(t=>t.class_name==='furniture'
+                               && Math.hypot(t.position_m[0]-1.3587,t.position_m[1]+2.2099)<=1).length===2""")
+            report["reviewed_furniture"] = checked
+        if (run/"regression.json").is_file():
+            b.open(url+"?old=345#regression")
+            wait_for(lambda: b.in_page("!!document.querySelector('#regression[open]')"), "old example link")
+            assert b.in_page("mode==='v4' && $('reg-query').value==='345' && $('reg-count').textContent==='1 项'")
+            wait_for(lambda: b.in_page("document.querySelector('#regression-list [data-old=\"345\"] img')?.naturalWidth>0"), "old image")
+            report["direct_old_link"]=True
+            b.screenshot(run/"regression-browser.png")
+        if views := report["history"].get("grate_views"):
+            verify_history_selection(b, run, url, views)
+        if (run / "ground-feedback.json").is_file():
+            proof = json.loads((run / "ground-feedback.json").read_bytes())["current"]
+            old, owner = proof["source_part"], proof["primary"]
+            b.open(url + f"?session_id=20260827_151638&track={old}#v4")
+            wait_for(lambda: b.in_page(f"""window.selectedV4Track?.track_id==={owner} &&
+                window.selectedV4Track.best_frame==={proof['best_frame']} &&
+                window.selectedV4Track.part_track_ids.includes({old}) &&
+                !window.__V4_DATA__.tracks.some(t=>t.track_id==={old}) &&
+                $('source-image').naturalWidth>0 && !$('v4-frame-context').open"""), "ground part deep link")
+            assert b.in_page("($('v4-frame-context').open=true,true)")
+            wait_for(lambda: b.in_page(f"""!$('v4-frame-body').hidden &&
+                $('v4-frame-photo').querySelector('img')?.naturalWidth===1280 &&
+                new URL($('v4-frame-original').href).searchParams.get('index')==='{proof["best_frame"]}'"""),
+                "ground enclosure original")
+            report["ground_alias"] = [old, owner, proof["best_frame"]]
+            b.screenshot(run / "ground-browser.png")
+        if sidebar_frames := verify_track_sidebar(b, run_js, url):
+            report["sidebar_track_frames"] = sidebar_frames
+        # A fully hidden cabinet may have no marker. Verify the tab-level
+        # evidence from the saved report, independently of any current track.
+        blocked = [a for a in alerts["tier2_confirmed"] if a["change_type"] == "occluded"]
+        if blocked:
+            b.open(url + "#v4")
+            wait_for(lambda: b.execute("return location.href === arguments[0] && "
+                                       "document.readyState === 'complete' && "
+                                       "!!document.querySelector('#v4-occlusion')?.offsetWidth", url + "#v4"),
+                     "occlusion evidence")
+            click_element(b, "#v4-occlusion")
+            wait_for(lambda: b.in_page(
+                "$('ev-modal').classList.contains('open') && $('ev-modal-img').naturalWidth > 0"
+            ), "historical and current cabinet evidence")
+            evidence = b.in_page("window.__V4_DATA__.review.changes.find(r=>r.stage==='replay' && "
+                                 "r.change_type==='occluded' && r.machine_status==='confirmed')")
+            assert b.in_page("$('ev-modal-img').getAttribute('src')") == evidence["comparison"]
+            if evidence["track_id"] is not None:
+                assert b.in_page("window.selectedV4Track.track_id") == evidence["track_id"]
+                assert b.in_page("!!document.querySelector('#source-badges .v4-occlusion')")
+            report["occlusion_comparison"] = evidence["comparison"]
+            b.screenshot(run / "occluded-browser.png")
     (run / "browser-verification.json").write_text(json.dumps(report, ensure_ascii=False, indent=2))
     print(report)
 
@@ -550,7 +1024,10 @@ def verify(run, base):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--base", default="http://localhost:8766")
-    p.add_argument("--run-dir", type=Path, default=HERE / "runs/full-0827-v4-reviewed")
+    from publish_latest_showcase import CURRENT_RUNS, V41_DIR
+
+    default_run = next((p for p in CURRENT_RUNS if (p / "latest_showcase.html").is_file()), V41_DIR)
+    p.add_argument("--run-dir", type=Path, default=default_run)
     p.add_argument("--test-annotation-save", action="store_true", help="Check saving only against a temporary local server and annotation database")
     args = p.parse_args()
     if args.test_annotation_save:

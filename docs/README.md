@@ -1,8 +1,17 @@
 # 项目文档
 
+**V4.1 单体重建**　[两期实测与复现](current/v4/v4.1单体重建与两期验收.md) · [全流程与事件提取](current/v4/v4.1全流程与事件提取.md) · [方法流程图](current/v4/v4.1跨期记忆流程图.png) · [网页对照](http://localhost:8766/guide/physical-comparison.html)
+
 公开源码仓库中的历史报告保留原有实验记录。关联的真实录制、处理产物与现场证据从运行环境读取，装载方法见 [从源码运行](current/v4/从源码运行.md)。
 
-## 当前版本
+## 当前版本 v4.1
+
+- [实施与验收](current/v4/v4.1实施与验收.md) · [在线检测](current/v4/v4.1在线检测.md) · [实例融合](current/v4/v4.1实例融合.md)
+- [旧物体错误与复核](current/v4/v4物体错误与复核.md) · [107 项原框追查](../realtime/runs/full-0827-v41-instances-reviewed/regression.md)
+- [独立问答与反馈](current/v4/v4.1问答.md) · [地区划分](current/v4/v4地区聚类.md)
+- [流式实测](../realtime/runs/full-0827-v41-instances/验收报告.md) · [期末实测](../realtime/runs/full-0827-v41-instances-reviewed/验收报告.md)
+
+## 基础流程与 v4 对照
 
 - [v4 实施与验收](current/v4/v4实施与验收.md)
 - [从源码运行](current/v4/从源码运行.md)
@@ -16,7 +25,8 @@
 
 | 页面 | 说明 |
 | --- | --- |
-| [v4 地点与问答](http://localhost:8766/guide/latest.html#memory)、[实时识别巡检](http://localhost:8766/guide/latest.html#v4) | [v4 实施与验收](current/v4/v4实施与验收.md) |
+| [地区地图](http://localhost:8766/guide/latest.html#areas)、[记忆问答](http://localhost:8766/guide/qa.html)、[实时识别巡检](http://localhost:8766/guide/latest.html#v4) | [v4.1 实施与验收](current/v4/v4.1实施与验收.md) |
+| [v4 原标注](http://localhost:8766/guide/v4-showcase.html#v4) | [v4 实施与验收](current/v4/v4实施与验收.md) |
 | [26 期视频对比](http://localhost:8766/guide/compare-videos.html) | [跨期记忆执行记录](history/261208-cross-session-memory/执行记录.md) |
 | [v3 历史展示](http://localhost:8766/guide/v3-showcase.html) | [v3 验收报告](history/v3/v3验收报告.md)、[v3 进展与使用说明](history/v3/v3进展与使用说明.md) |
 | [园区记忆 v2](http://localhost:8783/) | [v2 使用说明](history/261210-park-memory-v2/README.md)、[查看器说明](history/261210-park-memory-v2/viewer/README.md) |

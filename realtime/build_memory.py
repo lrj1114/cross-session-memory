@@ -13,15 +13,21 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
-from workspace_paths import HERE, PROJECT
+from history_physical import ground_description
+from workspace_paths import HERE, PROJECT, history_ledger
 
 DEFAULT_DB = HERE / "runs/memory-v4.sqlite3"
+DEFAULT_READ_DB = HERE / "runs/memory-v41.sqlite3"
+if not DEFAULT_READ_DB.is_file():
+    DEFAULT_READ_DB = DEFAULT_DB
 LEDGER = HERE / "backup/master_memory-reviewed.sqlite3"
 P2 = "20260827_151638"
 LABEL = {
     "barrier": "围挡",
     "bench": "长椅",
     "bicycle": "自行车",
+    "motorcycle": "摩托车",
+    "fire_hydrant": "消防栓",
     "building": "建筑",
     "bus": "大巴",
     "car": "汽车",
@@ -54,12 +60,22 @@ def edge(db, src, dst, relation, session, weight=None):
     db.execute("INSERT INTO edges VALUES(?,?,?,?,?,?)", (edge_id, src, dst, relation, session, weight))
 
 
+def run_fingerprint(run):
+    fingerprint = sha256()
+    for file in ("poses.ndjson", "alerts.json", "tracks.json", "groups.json"):
+        path = run / file
+        if file != "groups.json" or path.is_file():
+            fingerprint.update(path.read_bytes())
+    return fingerprint.hexdigest()
+
+
 class Builder:
     def __init__(self, db, index):
         self.db = db
         self.index = index
         self.times = {}
         self.datasets = {}
+        self.physical_aliases = {}
 
     def add(
         self,
@@ -106,7 +122,63 @@ class Builder:
         if place:
             edge(self.db, ref, place, "AT_PLACE", sid)
 
-    def ledger(self, src):
+    def reviewed_furniture(self, sid, run):
+        tracks = [
+            t for t in json.loads((run / "tracks.json").read_text())
+            if t.get("furniture_reconstructed") and t.get("furniture_review")
+        ]
+        if not tracks:
+            return []
+        path = (run / "memory.sqlite3").resolve()
+        result = []
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as replay:
+            replay.row_factory = sqlite3.Row
+            replay.execute("BEGIN")
+            for track in tracks:
+                review = track["furniture_review"]
+                eid = review["entity_id"]
+                entity = replay.execute("SELECT * FROM entities WHERE entity_id=?", (eid,)).fetchone()
+                observations = replay.execute(
+                    """SELECT * FROM entity_observations WHERE entity_id=? AND session_id=?
+                       AND observation_kind='seen' AND json_extract(evidence_json,'$.mode')='reviewed_furniture_instance'
+                       AND json_extract(evidence_json,'$.track_id')=?""",
+                    (eid, sid, track["track_id"]),
+                ).fetchall()
+                if (
+                    track.get("matched_entity_id") != eid
+                    or track.get("association", {}).get("action") != review["link_kind"]
+                    or entity is None or len(observations) != 1
+                    or entity["class_name"] != "furniture" or entity["entity_kind"] != "object"
+                    or entity["status"] != "live"
+                ):
+                    raise ValueError(f"{sid}: incomplete reviewed furniture record {eid}")
+                obs = dict(observations[0])
+                info = json.loads(obs["evidence_json"])
+                frame = track["best_frame"]
+                expected = PROJECT / self.datasets[sid] / "rgb" / f"{frame:06d}.png"
+                if (
+                    info.get("furniture_review") != review
+                    or info.get("instance_type") != track["instance_type"]
+                    or info.get("instance_views") != track["instance_views"]
+                    or obs["status_after"] != "live"
+                    or json.loads(obs["bbox_2d"] or "null") != track["best_box"]
+                    or json.loads(obs["valid_interval"] or "null") != [track["first_frame"], track["last_frame"]]
+                    or json.loads(obs["position_m"]) != track["position_m"]
+                    or json.loads(entity["position_m"]) != track["position_m"]
+                    or not obs["source_frame_path"]
+                    or (PROJECT / obs["source_frame_path"]).resolve() != expected.resolve()
+                    or not expected.is_file()
+                ):
+                    raise ValueError(f"{sid}: reviewed furniture geometry or evidence differs from track {track['track_id']}")
+                info.update(replay_obs_id=obs["obs_id"], best_frame=frame)
+                digest = sha256(pack([sid, eid]).encode()).hexdigest()[:32]
+                obs.update(obs_id=f"obs:furniture_review:{digest}", evidence_json=pack(info))
+                result.append((dict(entity), obs))
+        return result
+
+    def ledger(self, src, runs=None):
+        if src.execute("SELECT 1 FROM sqlite_master WHERE name='physical_aliases'").fetchone():
+            self.physical_aliases = dict(src.execute("SELECT old_id,entity_id FROM physical_aliases"))
         rejected = set()
         for row in src.execute("SELECT * FROM sessions ORDER BY seq_no"):
             sid = row["session_id"]
@@ -142,6 +214,28 @@ class Builder:
         obs = list(
             src.execute("SELECT * FROM entity_observations WHERE observation_kind='seen' ORDER BY obs_id")
         )
+        reviewed_pairs = set()
+        for sid, run in (runs or {}).items():
+            if sid not in self.times:
+                raise ValueError(f"{sid}: register the recording in the ledger first")
+            seq = self.db.execute("SELECT seq_no FROM recordings WHERE session_id=?", (sid,)).fetchone()[0]
+            for entity, observation in self.reviewed_furniture(sid, run):
+                eid = entity["entity_id"]
+                pair = (eid, sid)
+                if pair in reviewed_pairs:
+                    raise ValueError(f"{sid}: more than one reviewed instance for furniture {eid}")
+                reviewed_pairs.add(pair)
+                baseline = entities.get(eid)
+                action = json.loads(observation["evidence_json"])["furniture_review"]["link_kind"]
+                if baseline is None:
+                    if action != "coverage_completion":
+                        raise ValueError(f"{sid}: reviewed furniture missing history for {eid}")
+                    entities[eid] = dict(entity, first_seen_seq=seq, last_seen_seq=seq)
+                elif baseline["class_name"] != "furniture" or baseline["entity_kind"] != "object":
+                    raise ValueError(f"{sid}: reviewed furniture conflicts with historical type for {eid}")
+                elif seq >= baseline["last_seen_seq"]:
+                    entities[eid] = dict(baseline, position_m=entity["position_m"], last_seen_seq=seq)
+                obs.append(observation)
         corrected = {
             (r["entity_id"], r["session_id"])
             for r in obs
@@ -158,6 +252,7 @@ class Builder:
                 eid in rejected
                 or entities[eid]["status"] == "archived"
                 or review.get("status", "verified") != "verified"
+                or ((eid, sid) in reviewed_pairs and source.get("mode") != "reviewed_furniture_instance")
                 or ((eid, sid) in corrected and not source.get("sign_review"))
                 or (
                     source.get("reviewed_same_entity")
@@ -169,13 +264,17 @@ class Builder:
             if path:
                 paths.setdefault(eid, []).append(path)
 
+        measured = {
+            row["entity_id"]: caption for row, source, _, _ in selected
+            if (caption := ground_description(source.get("physical_decision")))
+        }
         for eid, e in entities.items():
             status = e["status"] if eid in paths else "excluded"
             self.add(
                 eid,
                 "Entity",
                 json.loads(e["position_m"]),
-                e["desc_zh"],
+                measured.get(eid, e["desc_zh"]),
                 paths.get(eid, []),
                 cls=e["class_name"],
                 status=status,
@@ -193,6 +292,14 @@ class Builder:
             name = LABEL.get(e["class_name"], e["class_name"]) + ("组" if e["entity_kind"] == "group" else "")
             # Do not copy a later entity description into an earlier observation.
             desc = info.get("desc_zh") or (e["desc_zh"] if e["first_seen_seq"] == e["last_seen_seq"] else "")
+            desc = ground_description(info.get("physical_decision")) or desc
+            furniture = {}
+            if info.get("mode") == "reviewed_furniture_instance":
+                name = info["furniture_review"]["name"]
+                desc = ""
+                furniture = {key: info[key] for key in (
+                    "instance_type", "instance_views", "furniture_review", "replay_obs_id", "best_frame", "track_id",
+                ) if key in info}
             self.add(
                 oid,
                 "Observation",
@@ -212,6 +319,7 @@ class Builder:
                 last_frame=last,
                 entity_kind=e["entity_kind"],
                 mobility=e["mobility"],
+                **furniture,
             )
             edge(self.db, oid, eid, "OBSERVES", sid)
         for r in src.execute("SELECT * FROM events"):
@@ -219,6 +327,10 @@ class Builder:
             details = json.loads(r["details_json"])
             start = r["event_time_s"]
             end = details.get("timestamp_end") or start
+            extra_ep = {}
+            for k in ("footprint_xy", "area_m2", "frame", "frame_start", "frame_end", "merged_event_ids"):
+                if details.get(k) is not None:
+                    extra_ep[k] = details[k]
             self.add(
                 ref,
                 "Episode",
@@ -235,6 +347,7 @@ class Builder:
                 related_entity_id=r["related_entity_id"],
                 confidence=r["confidence"],
                 activity_tag=details.get("activity_tag"),
+                **extra_ep,
             )
             for field, relation in [("entity_id", "INVOLVES"), ("related_entity_id", "RESULTS_IN")]:
                 if r[field]:
@@ -303,10 +416,7 @@ class Builder:
             runtime = json.loads((run / "runtime.json").read_text())
             if runtime["session_id"] != sid:
                 raise ValueError("run session mismatch")
-        fingerprint = sha256()
-        for file in ("poses.ndjson", "alerts.json", "tracks.json"):
-            fingerprint.update((run / file).read_bytes())
-        self.db.execute("INSERT INTO metadata VALUES(?,?)", ("run_sha256:" + sid, fingerprint.hexdigest()))
+        self.db.execute("INSERT INTO metadata VALUES(?,?)", ("run_sha256:" + sid, run_fingerprint(run)))
         poses = [json.loads(line) for line in (run / "poses.ndjson").read_text().splitlines()]
         self.views(sid, poses, "localized")
         tracks = json.loads((run / "tracks.json").read_text())
@@ -322,11 +432,12 @@ class Builder:
             path = self.datasets[sid] / "rgb" / f"{t['best_frame']:06d}.png"
             start, end = self.interval(sid, t["first_frame"], t["last_frame"])
             ref = f"track:{sid}:{tid}"
+            furniture = t.get("furniture_review") or t.get("furniture_auto")
             self.add(
                 ref,
                 "Track",
                 t["position_m"],
-                LABEL.get(cls, cls),
+                furniture["name"] if furniture else (t.get("appearance") or {}).get("description") or LABEL.get(cls, cls),
                 [str(path)],
                 sid,
                 cls,
@@ -346,16 +457,34 @@ class Builder:
                         "nearby_track_id",
                         "merged_track_ids",
                         "class_correction",
+                        "appearance",
+                        "asset_evidence",
+                        "furniture_reconstructed",
+                        "instance_type",
+                        "instance_views",
+                        "furniture_review",
+                        "furniture_auto",
+                        "row_instance",
+                        "subtype",
+                        "structure_family",
+                        "facade_geometry",
+                        "part_track_ids",
+                        "group_entity_id",
+                        "group_observation",
                     )
                     if k in t
                 },
             )
             match = t.get("matched_entity_id")
+            match = self.physical_aliases.get(match, match)
             if (
                 match
                 and self.db.execute("SELECT 1 FROM nodes WHERE kind='Entity' AND id=?", (match,)).fetchone()
             ):
                 edge(self.db, ref, match, "POSSIBLE_MATCH", sid)
+        group_path = run / "groups.json"
+        if group_path.is_file():
+            self.online_groups(sid, json.loads(group_path.read_text()))
         alerts = json.loads((run / "alerts.json").read_text())
         for key, status in [
             ("tier2_confirmed", "vlm_confirmed"),
@@ -377,6 +506,7 @@ class Builder:
                     start=t,
                     end=t,
                     change_type=item["change_type"],
+                    entity_id=self.physical_aliases.get(item.get("entity_id"), item.get("entity_id")),
                     track_id=item.get("track_id"),
                     verdict=verdict,
                 )
@@ -386,8 +516,43 @@ class Builder:
                         edge(self.db, f"alert:{sid}:{item['seq']}", tid, "FROM_TRACK", sid)
 
 
+    def online_groups(self, sid, groups):
+        for g in groups:
+            gid = g["group_entity_id"]
+            ref = f"group-observation:{sid}:{gid}"
+            entity = self.db.execute("SELECT id FROM nodes WHERE kind='Entity' AND id=?", (gid,)).fetchone()
+            frame = g["overview_frame"]
+            evidence = [] if frame is None else [str(self.datasets[sid] / "rgb" / f"{frame:06d}.png")]
+            start, end = self.interval(sid, frame, frame)
+            self.add(
+                ref, "GroupObservation", g["position_m"],
+                g["name"], evidence, sid, g["class_name"], "prediction", entity[0] if entity else None,
+                start, end, bbox_2d=g["overview_box"], group_entity_id=gid, group=g,
+            )
+            if entity:
+                edge(self.db, ref, gid, "OBSERVES_GROUP", sid)
+            for role, ids in (("HAS_MEMBER_TRACK", g["member_track_ids"]), ("HAS_OVERVIEW_TRACK", g["overview_track_ids"])):
+                for tid in sorted(set(ids)):
+                    edge(self.db, ref, f"track:{sid}:{tid}", role, sid)
+
+
 def finish(db):
-    db.execute("INSERT INTO spatial SELECT rowid,x,x,y,y FROM nodes")
+    rows = db.execute("SELECT rowid, x, y, attributes FROM nodes").fetchall()
+    spatial_rows = []
+    for rowid, x, y, attrs_raw in rows:
+        min_x = max_x = x
+        min_y = max_y = y
+        if attrs_raw and ("footprint_xy" in attrs_raw or "polygon_xy" in attrs_raw):
+            attrs = json.loads(attrs_raw)
+            poly = attrs.get("footprint_xy") or attrs.get("polygon_xy")
+            if isinstance(poly, list) and len(poly) >= 3:
+                xs = [float(p[0]) for p in poly if isinstance(p, (list, tuple)) and len(p) >= 2]
+                ys = [float(p[1]) for p in poly if isinstance(p, (list, tuple)) and len(p) >= 2]
+                if xs and ys:
+                    min_x, max_x = min(xs), max(xs)
+                    min_y, max_y = min(ys), max(ys)
+        spatial_rows.append((rowid, min_x, max_x, min_y, max_y))
+    db.executemany("INSERT INTO spatial VALUES(?,?,?,?,?)", spatial_rows)
     db.execute("INSERT INTO words(words) VALUES('rebuild')")
     db.execute("ANALYZE")
     db.commit()
@@ -398,7 +563,7 @@ def finish(db):
         raise RuntimeError("graph integrity check failed")
 
 
-def build(ledger, runs, out, visual=None):
+def build(ledger, runs, out, visual=None, reviewed_runs=None):
     from places import PlaceIndex
 
     if out.resolve() == ledger.resolve() or out.is_symlink():
@@ -421,9 +586,23 @@ def build(ledger, runs, out, visual=None):
             db.execute(
                 "INSERT INTO metadata VALUES(?,?)", ("ledger_sha256", sha256(src.serialize()).hexdigest())
             )
-            idx = PlaceIndex.build()
+            idx = PlaceIndex.build(reviewed=ledger)
             builder = Builder(db, idx)
-            builder.ledger(src)
+            # Previously approved observations are an independent read-only layer.
+            # A rerun must neither erase them nor label its predictions as reviewed.
+            if reviewed_runs and not reviewed_runs.keys() <= runs.keys():
+                raise ValueError("A reviewed observation source needs a matching recording")
+            for sid, prior in (reviewed_runs or {}).items():
+                if json.loads((prior / "runtime.json").read_text())["session_id"] != sid:
+                    raise ValueError("Reviewed observations belong to another recording")
+                db.execute("INSERT INTO metadata VALUES(?,?)", ("review_source_sha256:"+sid,run_fingerprint(prior)))
+            builder.ledger(src, {**runs, **(reviewed_runs or {})})
+            if src.execute("SELECT 1 FROM sqlite_master WHERE name='physical_aliases'").fetchone():
+                audit = json.loads(ledger.with_suffix(".json").read_bytes())
+                if (audit["ledger_sha256"] != sha256(src.serialize()).hexdigest()
+                        or audit["aliases"] != builder.physical_aliases):
+                    raise ValueError("Projection report does not match ledger")
+                db.execute("INSERT INTO metadata VALUES(?,?)", ("history_physical", json.dumps(audit)))
             ref_sid = json.loads((HERE / "map_index/manifest.json").read_text())["source_session"]
             builder.views(ref_sid, idx.reference_poses, "reference")
             for sid, run in runs.items():
@@ -451,14 +630,17 @@ def build(ledger, runs, out, visual=None):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--ledger", type=Path, default=LEDGER)
+    p.add_argument("--ledger", type=Path)
     p.add_argument("--run", action="append", default=[], metavar="SESSION=DIR")
+    p.add_argument("--reviewed-run", action="append", default=[], metavar="SESSION=DIR",
+                   help="Retain previously reviewed furniture in the history layer only")
     p.add_argument("--out", type=Path, default=DEFAULT_DB)
     p.add_argument("--visual", metavar="DEVICE", help="also build local CLIP index, e.g. cpu or cuda:0")
     args = p.parse_args()
     build(
-        args.ledger,
+        args.ledger or history_ledger(),
         {s: Path(d) for s, d in (value.split("=", 1) for value in args.run)},
         args.out.absolute(),
         args.visual,
+        {s: Path(d) for s, d in (value.split("=", 1) for value in args.reviewed_run)},
     )

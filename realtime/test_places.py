@@ -79,7 +79,7 @@ class TestMap(unittest.TestCase):
                                  WHERE entity_id=? AND observation_kind='seen' ORDER BY session_id""",
                               ('entity:20260813_152548:dsg:5692549928996307026',))
             pids = [self.idx.assign(json.loads(pos)) for pos, in rows]
-        self.assertEqual(pids, ['place:map_v1:009', 'place:map_v1:003'])
+        self.assertEqual(pids, ['place:map_v1:005', 'place:map_v1:002'])
 
 
 if __name__ == '__main__':

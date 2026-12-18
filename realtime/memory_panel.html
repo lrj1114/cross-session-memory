@@ -1,28 +1,22 @@
 <style>
-#memory-list,#memory-answer,#memory-search{display:none}
-#memory-storage{display:none;padding:8px 22px;background:#f1f7f5;color:#36565e;font-size:13px;line-height:1.6}
-body.memory #memory-storage{display:block}
-#memory-storage summary{cursor:pointer}
-#memory-storage p{margin:6px 0 2px;max-width:950px}
-body.memory .layout>aside>:not(#memory-list):not(#memory-answer),
-body.memory .period-toolbar,body.memory #focus,body.memory #clear,body.memory #three,
-body.memory .layout main .note,body.memory #view-note,body.memory #flat-note,
-body.memory .layout main .legend{display:none!important}
-body.memory #memory-list,body.memory #memory-answer{display:block}
-body.memory #memory-search{display:flex}
-body.memory .layout{grid-template-columns:242px minmax(380px,1fr) minmax(335px,30%);align-items:stretch}
-body.memory .layout>aside{padding:14px;overflow:auto;max-height:calc(66vh + 155px);min-height:0}
-#memory-search{gap:9px;align-items:center;flex-wrap:wrap;background:#fff;border-bottom:1px solid #dbe3dd;padding:12px 22px}
-#memory-search input{flex:1;min-width:220px}
-#memory-list{position:relative}
-#memory-list button{display:flex;width:100%;align-items:center;gap:8px;text-align:left;border:0;border-radius:6px;padding:9px 6px;font-size:14px;line-height:1.45}
+#memory-list,#memory-answer,#memory-storage{display:none}
+.layers label:has(#layer-v4,#layer-districts,#layer-objects,#layer-events){cursor:pointer}
+.layers:not(:has(#layer-objects:checked)) #object-layer-legend,
+.layers:not(:has(#layer-events:checked)) #event-layer-legend,
+body.place-detail .layout .detail>:not(#memory-answer),body.regional #three{display:none!important}
+body.regional .layout>aside{padding:15px;overflow:auto;max-height:calc(66vh + 174px);min-height:0}
+body.regional #memory-list,body.place-detail #memory-answer,body.regional #memory-storage{display:block}
+#memory-storage{margin:5px 18px;padding:6px 10px;color:#476675;font-size:13px}
+#memory-list h3{margin:12px 0 6px}
+#memory-list button{display:flex;width:100%;align-items:center;gap:8px;text-align:left;line-height:1.45;font-size:14px;border:0;border-bottom:1px solid #eaf1ef;border-radius:5px;padding:9px 6px}
+#memory-list button small{margin-left:auto;white-space:nowrap}
 #memory-list button:hover:not(.active),.memory-record:hover{background:#ecf5ef}
-#memory-list button b{font-variant-numeric:tabular-nums;opacity:.75}
-#memory-list button small{margin-left:auto;font-size:11px;color:inherit}
-#memory-answer .memory-period{font-size:15px;border-top:1px solid #dbe3dd;padding-top:12px}
-#memory-answer h2,#memory-list h2{margin-bottom:5px}
+#memory-answer h2{margin:0 0 9px}
+#memory-answer .memory-period{font-size:15px;margin:18px 0 6px;border-top:1px solid #dbe3dd;padding-top:12px}
 #memory-answer p{font-size:14px;margin:6px 0;line-height:1.6}
 #memory-answer .memory-total{color:#0f6761;background:#eaf5ef;padding:10px 12px;border-radius:6px}
+#memory-answer a{display:inline-block;margin:5px 0;color:#106659;font-weight:650}
+#memory-answer small{line-height:1.5}
 .memory-record{display:block;width:100%;text-align:left;line-height:1.5;font-size:13px;color:#263e47;border:0;border-bottom:1px solid #e6ece9;border-radius:0;padding:10px 2px}
 .memory-record b{display:block;color:#14605a;margin-bottom:3px;font-size:12px}
 .memory-record .pending{color:#af570c}
@@ -30,27 +24,10 @@ body.memory .layout>aside{padding:14px;overflow:auto;max-height:calc(66vh + 155p
 .memory-record span{display:block;color:#687e83;font-size:12px}
 #memory-answer details{padding:6px 0}
 #memory-answer summary{font-size:14px;color:#165359;cursor:pointer}
-#memory-answer .memory-jump{padding:4px 8px;margin:4px;font-size:13px}
-#memory-legend{margin-top:10px;font-size:13px;display:none}
-body.memory #memory-legend{display:block}
-#memory-search button{padding:6px 10px;font-size:14px}
-@media(max-width:1070px){
-body.memory .layout{grid-template-columns:215px minmax(300px,1fr)}
-body.memory .layout>aside.detail{grid-column:1/-1;max-height:none}}
-@media(max-width:750px){
-body.memory .layout{display:flex;flex-direction:column}
-body.memory .layout>aside:first-child{max-height:190px}
-body.memory .layout>aside.detail{order:1}
-body.memory .layout>main{order:2}
-#memory-search{padding:10px}}
+#memory-legend{display:none}
+body.regional #memory-legend{display:block;margin:10px 0;font-size:13px}
+.qa-link{display:inline-flex;align-items:center;gap:7px;border-radius:6px;padding:8px 17px;color:white;background:#10565a;text-decoration:none;font-weight:650}
+.qa-link:hover{background:#127869}
+@media(max-width:1150px){body.regional .layout>aside.detail{max-height:70vh}}
+@media(max-width:750px){body.regional .layout>aside:first-child{max-height:315px}}
 </style>
-<form id="memory-search">
-  <label for="memory-query"><b>查地点记忆</b></label>
-  <input type="search" id="memory-query" autocomplete="off" placeholder="地点、物体或事件关键词，如 入口、蓝色手推车">
-  <select id="memory-period" aria-label="查询录制"></select>
-  <button class="active" type="submit">检索</button>
-  <button type="button" data-example="这里有什么物体">这里有什么物体</button>
-  <button type="button" data-example="这里发生过什么">这里发生过什么</button>
-  <button type="button" data-example="哪里有变化">哪里有变化</button>
-  <button type="button" data-example="">清空</button>
-</form>
