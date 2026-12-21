@@ -32,6 +32,7 @@ from object_groups import (
     nearby_groups,
 )
 from perception_tracker import OnlineTrack
+from current_state import anchor_seeded_objects
 from physical_memory import describe_layout, reserve_arrays, resolve_layouts
 from workspace_paths import HERE, PROJECT
 
@@ -182,6 +183,9 @@ def init_memory_db(source: Path, target: Path, session_id: str, captured_at: str
             if db.execute("SELECT count(*) FROM history.sessions WHERE seq_no<=?", (prior_seq,)).fetchone()[0] != prior_seq:
                 raise ValueError(f"Ledger has an incomplete history through sequence {prior_seq}")
             db.execute("INSERT INTO sessions SELECT * FROM history.sessions WHERE seq_no<=?", (prior_seq,))
+            if db.execute("SELECT 1 FROM history.sqlite_master WHERE type='table' AND name='session_poses'").fetchone():
+                db.execute("""INSERT INTO session_poses SELECT p.* FROM history.session_poses p
+                              JOIN sessions s USING(session_id)""")
             if db.execute("SELECT 1 FROM sessions WHERE session_id=?", (session_id,)).fetchone():
                 raise ValueError(f"Recording {session_id} already exists in the selected history")
             db.execute(
@@ -201,6 +205,7 @@ def init_memory_db(source: Path, target: Path, session_id: str, captured_at: str
             )
             db.execute("""INSERT INTO entity_observations SELECT o.* FROM history.entity_observations o
                           JOIN sessions s ON s.session_id=o.session_id JOIN entities e ON e.entity_id=o.entity_id""")
+            anchor_seeded_objects(db)
             db.execute("""INSERT INTO events SELECT r.* FROM history.events r JOIN sessions s ON s.session_id=r.session_id
                           WHERE (r.entity_id IS NULL OR r.entity_id IN (SELECT entity_id FROM entities))
                             AND (r.related_entity_id IS NULL OR r.related_entity_id IN (SELECT entity_id FROM entities))""")
@@ -368,9 +373,12 @@ class OnlineMemoryUpdater:
         self.groups = known_groups(con, self.entities)
         self.group_members = {eid for ids in self.groups.values() for eid in ids}
         self.group_overviews = {}
+        self._compact_overviews = {}
         self.group_track_ids = {}
         self.held_group_tracks = {}
+        self._settled_group_frames: dict[int, int] = {}
         self.layouts = []
+        self.require_current_layout = False
         self.change_candidate_track_ids = set()
 
         # Tracking state for online updates
@@ -393,6 +401,9 @@ class OnlineMemoryUpdater:
             self.phase1_w, self.phase1_h = int(cam["width"]), int(cam["height"])
         self.departure_candidates: list[dict] = []
         self._held_departures: dict[str, dict] = {}
+        self._local_departures: dict[str, dict] = {}
+        self._possible_slots: dict[int, list[tuple[float, str, float]]] = {}
+        self.contested_departures: list[dict] = []
 
     def _load_baseline_entities(self):
         rows = self.con.execute(
@@ -497,6 +508,10 @@ class OnlineMemoryUpdater:
         groups = []
         for eid, ent in self.entities.items():
             cls = ent["class_name"]
+            if (self.require_current_layout and eid in self.group_members
+                    and ent.get("subtype") == "parking_a_frame"
+                    and getattr(track, "subtype", None) != "parking_a_frame"):
+                continue
             if not compatible(cls, track.cls):
                 continue
             if track.track_id in self.corrected_posts and cls != track.cls:
@@ -548,13 +563,31 @@ class OnlineMemoryUpdater:
         return 0.35 * max(0.0, 1.0 - scale / 90.0) + 0.25 * track.best_truncated
 
     def assign_tracks(self, tracks: list[OnlineTrack], *, exclude_seen=False) -> None:
-        """Resolve competing finished tracks in one solve, only during replay."""
+        """Resolve competing finished tracks within one segment or full replay."""
         from scipy.optimize import linear_sum_assignment
 
         self.assignments.clear()
         if not tracks:
             return
-        reserved = reserve_arrays(self, tracks, self.layouts)
+        track_ids = {tr.track_id for tr in tracks}
+        layouts = [row for row in self.layouts if track_ids.issuperset(row["track_ids"])]
+        reserved = {} if self.require_current_layout else reserve_arrays(self, tracks, layouts)
+        for tr in tracks:
+            anchor = getattr(tr, "anchor_entity_id", None)
+            if not anchor or anchor in self.seen_entities or anchor not in self.entities:
+                continue
+            old = self.entities[anchor]
+            if (old["entity_kind"] != "object" or not compatible(old["class_name"], tr.cls)
+                    or any(anchor == eid for eid, _ in reserved.values())):
+                continue
+            reserved[tr.track_id] = (anchor, float(np.linalg.norm(tr.center[:2]-old["pos"][:2])))
+        if exclude_seen:
+            # A row reservation is a single hypothesis. Do not reuse a slot
+            # assigned by an earlier segment, or retain half of the mapping.
+            for row in layouts:
+                if any(tid in reserved and reserved[tid][0] in self.seen_entities for tid in row["track_ids"]):
+                    for tid in row["track_ids"]:
+                        reserved.pop(tid, None)
         # Only uniquely identified, independently supported cabinet views
         # may reserve a historical slot. A nearby electrical box cannot take it.
         for tr in tracks:
@@ -581,7 +614,7 @@ class OnlineMemoryUpdater:
             self._correct_post(tr)
             overview = group_overview(tr, nearby_groups(tr, self.groups, self.entities), self.groups,
                                       self.entities, self.query_poses, self.k)
-            if overview and not getattr(tr,"subtype",None):
+            if overview and not self.require_current_layout and not getattr(tr,"subtype",None):
                 self.group_overviews[tr.track_id] = overview
                 continue
             choices = self._matches(tr)
@@ -592,6 +625,9 @@ class OnlineMemoryUpdater:
                 self.assignments[tr.track_id] = (eid, d)
                 continue
             self.assignments[tr.track_id] = (None, d)
+            if exclude_seen and eid in self.seen_entities:
+                # A repeat view of an assigned object cannot claim its neighbour.
+                continue
             for score, eid, _ in choices:
                 if eid in index and score <= best + (1.35 if getattr(tr,"subtype",None) else .45):
                     cost[i, index[eid]] = score + self._match_penalty(tr)
@@ -663,10 +699,15 @@ class OnlineMemoryUpdater:
                             asset_evidence=getattr(track, "asset_evidence", None))
         return evidence
 
+    def _mark_seen(self, eid: str, frame: int):
+        self.seen_entities.add(eid)
+        if eid in self._local_departures:
+            self.slow_queue.cancel_departure(eid, frame)
+            self._local_departures.pop(eid)
+
     def _record_continued(self, eid: str, track: OnlineTrack):
         kind = "member" if self.entities[eid]["entity_kind"] == "group" else "seen"
         self._write_track_observation(eid, track, kind, {"mode": "online_realtime"} | self._track_evidence(track))
-        self.seen_entities.add(eid)
 
     def record_reviewed_furniture(self, records):
         """Write explicitly reviewed instance identities together in the replay ledger."""
@@ -738,7 +779,7 @@ class OnlineMemoryUpdater:
                 existing["pos"] = track.center
             track.committed = True
             track.matched_entity_id = eid
-            self.seen_entities.add(eid)
+            self._mark_seen(eid, track.last_frame)
             associations[track.track_id] = {
                 "action": review["link_kind"], "entity_id": eid, "track_id": track.track_id,
                 "distance_m": distance, "ms": timings[eid],
@@ -752,7 +793,9 @@ class OnlineMemoryUpdater:
                 }
         return associations
 
-    def update_from_track(self, track: OnlineTrack, current_frame: int, *, defer_groups=False) -> dict:
+    def update_from_track(
+        self, track: OnlineTrack, current_frame: int, *, defer_groups=False, review_stage=None
+    ) -> dict:
         t0 = time.perf_counter()
         track.committed = True
         track.matched_entity_id = None
@@ -797,6 +840,7 @@ class OnlineMemoryUpdater:
                 "query_rgb_path": str(rgb),
                 "history_views": views,
                 "enqueued_at": time.perf_counter(),
+                **({"review_stage": review_stage} if review_stage else {}),
                 **details,
             }
             if self.slow_queue is not None:
@@ -812,6 +856,7 @@ class OnlineMemoryUpdater:
                         "latency_frames": current_frame - track.first_frame,
                         "latency_s": round((current_frame - track.first_frame) / 10.0, 2),
                         "position_m": cand["position_m"],
+                        **({"review_stage": review_stage} if review_stage else {}),
                     }
                 )
             return result("suspected_" + change_type)
@@ -820,7 +865,7 @@ class OnlineMemoryUpdater:
             ent = self.entities[eid]
             # Reserve the slot but do not write "seen" on a potentially
             # replaced vehicle. The review transaction decides the identity.
-            self.seen_entities.add(eid)
+            self._mark_seen(eid, current_frame)
             if ent["class_name"] in ("car", "bus") and ent["ref_frame_path"]:
                 ref = PROJECT / ent["ref_frame_path"]
                 if ref.is_file() and rgb.is_file():
@@ -857,35 +902,76 @@ class OnlineMemoryUpdater:
 
         return result("unmatched_ignored")
 
-    def finalize_group_matching(self):
-        tracks = list(self.held_group_tracks.values())
+    def finalize_group_matching(self, track_ids=None, *, current_frame=None) -> int:
+        """Resolve completed groups together. The no-argument call drains the remaining groups."""
+        pending = self.held_group_tracks
+        if track_ids is None:
+            tracks = list(pending.values())
+        else:
+            # Different members may settle on successive polls. A renewed
+            # observation invalidates the corresponding earlier settle signal.
+            ready = self._settled_group_frames
+            for tid in track_ids:
+                if tid in pending:
+                    ready[tid] = pending[tid].last_frame
+            if not ready:
+                return 0
+            sites = {tid: set(nearby_groups(tr, self.groups, self.entities)) for tid, tr in pending.items()}
+            blocked = {tid for tid, tr in pending.items() if ready.get(tid) != tr.last_frame}
+            # A track can overlap two sites. Defer its whole connected set so
+            # that assignments never depend on the order in which views ended.
+            while True:
+                active = {gid for tid in blocked for gid in sites[tid]}
+                more = {tid for tid, groups in sites.items() if groups & active} - blocked
+                if not more:
+                    break
+                blocked.update(more)
+            tracks = [tr for tid, tr in pending.items() if tid not in blocked]
+        if not tracks:
+            return 0
         self.assign_tracks(tracks, exclude_seen=True)
         for track in sorted(tracks, key=lambda tr: tr.last_frame):
-            self.update_from_track(track, track.last_frame)
-        self.held_group_tracks.clear()
+            self.update_from_track(
+                track, current_frame if current_frame is not None else track.last_frame,
+                review_stage="local" if track_ids is not None else None,
+            )
+            pending.pop(track.track_id)
+            self._settled_group_frames.pop(track.track_id, None)
+            self.assignments.pop(track.track_id, None)
+        return len(tracks)
 
     def group_metadata(self, track_id):
-        overview = self.group_overviews.get(track_id)
+        overview = self.group_overviews.get(track_id) or self._compact_overviews.get(track_id)
         if overview:
             return {"group_entity_id": overview["group_entity_id"], "group_observation": overview}
         if track_id in self.group_track_ids:
             return {"group_entity_id": self.group_track_ids[track_id]}
         return {}
 
-    def record_groups(self, tracks):
-        """Write one observation per group with member-specific and overview evidence."""
+    def record_groups(self, tracks, *, provisional=False):
+        """Refresh a full group snapshot. Only the final call writes append-only observations."""
+        self.group_track_ids.clear()
+        self._compact_overviews.clear()
         live = {eid: (cls, mobility) for eid, cls, mobility in self.con.execute(
             "SELECT entity_id,class_name,mobility FROM entities WHERE entity_kind='object' AND status='live'"
         )}
         observed = {}
-        ordered = sorted(tracks, key=lambda t: (t.best_truncated, -len(t.frames), t.track_id))
+        ordered = sorted((t for t in tracks if t.track_id not in self.held_group_tracks),
+                         key=lambda t: (t.best_truncated, -len(t.frames), t.track_id))
         for tr in ordered:
             eid = tr.matched_entity_id
             if eid in live and tr.track_id not in self.group_overviews:
                 observed.setdefault(eid, tr)
         parents, layouts = resolve_layouts(self.groups,self.layouts,observed)
+        if self.require_current_layout:
+            # A historical parent can be fragmented or stale. Its old
+            # members are not evidence of a current row.
+            parents = {gid: [eid for eid in ids if eid in observed
+                             and observed[eid].track_id in layouts[gid]["track_ids"]]
+                       for gid, ids in parents.items() if gid in layouts}
+            parents = {gid: ids for gid, ids in parents.items() if len(ids) == len(layouts[gid]["track_ids"])}
         members = {eid for ids in parents.values() for eid in ids}
-        new = compact_groups({eid: tr for eid, tr in observed.items() if eid not in members
+        new = {} if self.require_current_layout else compact_groups({eid: tr for eid, tr in observed.items() if eid not in members
                               and tr.cls == live[eid][0] and tr.cls in GROUP_CLASSES
                               and not getattr(tr, "subtype", None)
                               and live[eid][1] == "movable"})
@@ -899,15 +985,21 @@ class OnlineMemoryUpdater:
                 overview = group_overview(tr, nearby_groups(tr, new, anchors), new, anchors,
                                           self.query_poses, self.k)
                 if overview:
-                    self.group_overviews[tr.track_id] = overview
+                    self._compact_overviews[tr.track_id] = overview
         groups = []
         summaries = {}
-        for tid, overview in self.group_overviews.items():
-            summaries.setdefault(overview["group_entity_id"], []).append((tid, overview))
+        for tr in ordered:
+            tid = tr.track_id
+            overview = self.group_overviews.get(tid) or self._compact_overviews.get(tid)
+            if overview:
+                summaries.setdefault(overview["group_entity_id"], []).append((tid, overview))
         for gid, ids in sorted((parents | new).items()):
             matched = {eid: observed[eid] for eid in ids if eid in observed}
             overviews = summaries.get(gid, [])
             if len(matched) < 2 and not overviews:
+                continue
+            ent = self.entities.get(gid)
+            if ent is None and not matched:
                 continue
             for tr in matched.values():
                 self.group_track_ids[tr.track_id] = gid
@@ -918,12 +1010,11 @@ class OnlineMemoryUpdater:
                 overview_track_id, overview = max(overviews, key=lambda pair: (
                     len(pair[1]["covered_member_ids"]), len(pair[1]["supported_frames"]), -pair[0]))
                 frame, box = overview["overview_frame"], overview["overview_box"]
-            ent = self.entities.get(gid)
-            cls = ent["class_name"] if ent else group_class(matched[ids[0]].cls)
+            cls = ent["class_name"] if ent else group_class(next(iter(matched.values())).cls)
             name = ent["desc_zh"].split(" · ")[0].split("，")[0] if ent else {
                 "temporary_sign": "临时标牌组", "traffic_cone": "路锥组", "barrier": "围挡组",
             }[cls]
-            center = (np.mean([tr.center for tr in matched.values()], axis=0) if len(matched) == len(ids)
+            center = (np.mean([tr.center for tr in matched.values()], axis=0) if ent is None or len(matched) == len(ids)
                       else ent["pos"])
             source_frames = sorted({f for tr in matched.values() for f in tr.frames}
                                    | {f for _, o in overviews for f in o["supported_frames"]})
@@ -935,6 +1026,9 @@ class OnlineMemoryUpdater:
                     "overview_box": box, "member_reference_frame": member_frame,
                     "member_reference_boxes": reference_boxes}
             describe_layout(info,matched,layouts.get(gid))
+            groups.append(info)
+            if provisional:
+                continue
             frame, box = info["overview_frame"], info["overview_box"]
             self.con.execute(
                 """INSERT INTO entities VALUES (?,?, 'movable','live',?,?,?,?, 'group')
@@ -953,7 +1047,6 @@ class OnlineMemoryUpdater:
                  json.dumps(info["position_m"]), json.dumps({"decision": "online_group_evidence", "group": info,
                      "frames_sampled": source_frames, "desc_zh": name}, ensure_ascii=False)),
             )
-            groups.append(info)
         return groups
 
     def active_frustum_check(
@@ -1020,6 +1113,7 @@ class OnlineMemoryUpdater:
                         {
                             "rgb_path": str(PROJECT / ent["ref_frame_path"]) if ent["ref_frame_path"] else None,
                             "box": ent["ref_box"],
+                            "subtype": ent.get("subtype"),
                         }
                     ],
                     "old_desc_zh": ent["desc_zh"],
@@ -1030,9 +1124,106 @@ class OnlineMemoryUpdater:
                 emitted.append(cand)
         return emitted
 
-    def finalize_departures(self):
-        """Resolve negative evidence after all positive tracks are available."""
-        for eid, cand in self._held_departures.items():
-            if eid not in self.seen_entities and self.slow_queue is not None:
-                self.slow_queue.put({**cand, "enqueued_at": time.perf_counter()})
-        self._held_departures.clear()
+    def _check_unresolved_slots(self, settled_tracks, current_frame):
+        """An unassigned object can veto a departure without claiming the old ID."""
+        probes = self._held_departures | self._local_departures
+        unresolved = probes.keys() - self.seen_entities
+        if not unresolved:
+            return
+        for tr in settled_tracks:
+            tid = tr.track_id
+            if tid in self.held_group_tracks or tid in self.group_overviews or tid in self._compact_overviews:
+                continue
+            # An old row may have two IDs for the same occupied footprint.
+            # Even after a one-to-one assignment, the other ID is not proof
+            # of an empty site. A measured cone or a multi-view temporary
+            # sign may veto a second slot without claiming it.
+            footprint = 0.
+            if self.require_current_layout:
+                if tr.cls == "traffic_cone" and getattr(tr, "subtype", None) == "striped_cone":
+                    footprint = .85
+                elif tr.cls == "temporary_sign" and len(tr.frames) >= 5:
+                    footprint = .65
+            if tr.matched_entity_id or tid in self.change_candidate_track_ids:
+                if not footprint:
+                    continue
+                choices = []
+                for eid in sorted(unresolved):
+                    ent = self.entities[eid]
+                    if ent["class_name"] != tr.cls or abs(float(tr.center[2] - ent["pos"][2])) > .45:
+                        continue
+                    distance = float(np.linalg.norm(tr.center[:2] - ent["pos"][:2]))
+                    if distance <= footprint:
+                        choices.append((0, eid, distance))
+                reason = "occupied_cone_footprint" if tr.cls == "traffic_cone" else "occupied_sign_footprint"
+            else:
+                # Cache all compatible slots, including those whose
+                # empty-view probes may arrive in a later window.
+                if tid not in self._possible_slots:
+                    self._possible_slots[tid] = self._matches(tr)
+                choices = self._possible_slots[tid]
+                reason = "unresolved_compatible_track"
+            for _, eid, distance in choices:
+                if eid not in unresolved:
+                    continue
+                probe = probes[eid]
+                conflict = {
+                    "entity_id": eid, "class_name": probe["class_name"],
+                    "reason": reason, "track_id": tid,
+                    "distance_m": round(distance, 3),
+                    "height_delta_m": round(abs(float(tr.center[2] - self.entities[eid]["pos"][2])), 3),
+                    "detected_frame": probe["detected_frame"], "last_frame": tr.last_frame,
+                    "submitted": eid in self._local_departures,
+                }
+                self.contested_departures.append(conflict)
+                if eid in self._local_departures:
+                    self.slow_queue.cancel_departure(eid, current_frame, contested=conflict)
+                    self._local_departures.pop(eid)
+                else:
+                    self._held_departures.pop(eid)
+                unresolved.remove(eid)
+                if not unresolved:
+                    return
+
+    def finalize_departures(self, *, current_frame=None, cam_xy=None, pending_tracks=(), settled_tracks=()) -> int:
+        """Review a passed site early, or submit all remaining probes at end of stream.
+
+        active_frustum_check requires two clear, independent through-depth
+        observations. Wait beyond that check's 14 m search radius and allow
+        at least the usual 25-frame track settlement window before reviewing.
+        """
+        local = current_frame is not None
+        if local != (cam_xy is not None):
+            raise ValueError("Local departure review requires both current_frame and cam_xy")
+        if self._held_departures or self._local_departures:
+            self._check_unresolved_slots(settled_tracks, current_frame)
+        if not self._held_departures or self.slow_queue is None:
+            return 0
+        if local:
+            if not np.isfinite(cam_xy).all() or not hasattr(self.slow_queue, "cancel_departure"):
+                return 0
+            pending = [*self.held_group_tracks.values(), *pending_tracks]
+        submitted = 0
+        for eid, cand in list(self._held_departures.items()):
+            if eid in self.seen_entities:
+                self._held_departures.pop(eid)
+                continue
+            queued = dict(cand)
+            if local:
+                if current_frame - cand["detected_frame"] < 25:
+                    continue
+                ent = self.entities[eid]
+                if np.linalg.norm(ent["pos"][:2] - cam_xy) <= 14.0:
+                    continue
+                if not ent["ref_frame_path"] or not ent["ref_box"] or len(cand["query_views"]) < 2:
+                    continue
+                if any(compatible(tr.cls, ent["class_name"]) and
+                       np.linalg.norm(tr.center[:2] - ent["pos"][:2]) <= 5.0 for tr in pending):
+                    continue
+                # Keep the original probes untouched for offline replay.
+                queued.update(review_stage="local", submitted_frame=int(current_frame))
+                self._local_departures[eid] = queued
+            self.slow_queue.put({**queued, "enqueued_at": time.perf_counter()})
+            self._held_departures.pop(eid)
+            submitted += 1
+        return submitted

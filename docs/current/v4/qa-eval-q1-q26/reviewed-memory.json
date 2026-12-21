@@ -1,0 +1,5779 @@
+{
+  "reviews": [
+    {
+      "event_id": "event:vehicle:p1:003170-003190",
+      "session_id": "20260813_152548",
+      "frame": 3170,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [],
+      "review_reason": "背景提及，主体是SUV",
+      "evidence_path": "/home/jialianzheng/park-memory/new-system/261130/dataset-1280x720/rgb/003170.png"
+    },
+    {
+      "event_id": "event:ep:003317-003424",
+      "session_id": "20260813_152548",
+      "frame": 3362,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [],
+      "review_reason": "背景提及，主体是骑电动车的人",
+      "evidence_path": "/home/jialianzheng/park-memory/new-system/261130/dataset-1280x720/rgb/003362.png"
+    },
+    {
+      "event_id": "event:20260814_152853:vehicle:000099",
+      "session_id": "20260814_152853",
+      "frame": 1159,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "双色面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/001159.png"
+    },
+    {
+      "event_id": "event:20260814_152853:vehicle:000109",
+      "session_id": "20260814_152853",
+      "frame": 1491,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "双色面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/001491.png"
+    },
+    {
+      "event_id": "event:20260814_152853:vehicle:000124",
+      "session_id": "20260814_152853",
+      "frame": 1621,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "双色面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/001621.png"
+    },
+    {
+      "event_id": "event:20260817_093652:vehicle:000136",
+      "session_id": "20260817_093652",
+      "frame": 2260,
+      "exclude_from_bus": false,
+      "visible_bus_count": 1,
+      "rejected_box_indices": [
+        1
+      ],
+      "review_reason": "银色面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_093652/rgb/002260.png"
+    },
+    {
+      "event_id": "event:20260817_093652:vehicle:000263",
+      "session_id": "20260817_093652",
+      "frame": 2683,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "银灰面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_093652/rgb/002683.png"
+    },
+    {
+      "event_id": "event:20260817_093652:vehicle:000275",
+      "session_id": "20260817_093652",
+      "frame": 2744,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "银灰面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_093652/rgb/002744.png"
+    },
+    {
+      "event_id": "event:20260817_093652:vehicle:000283",
+      "session_id": "20260817_093652",
+      "frame": 2871,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "红色货车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_093652/rgb/002871.png"
+    },
+    {
+      "event_id": "event:20260817_152825:vehicle:000165",
+      "session_id": "20260817_152825",
+      "frame": 2465,
+      "exclude_from_bus": false,
+      "visible_bus_count": 1,
+      "rejected_box_indices": [
+        1
+      ],
+      "review_reason": "银灰面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_152825/rgb/002465.png"
+    },
+    {
+      "event_id": "event:20260818_093717:online-person:002947:88",
+      "session_id": "20260818_093717",
+      "frame": 2948,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [],
+      "review_reason": "背景提及，主体是车旁站立人员",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/002948.png"
+    },
+    {
+      "event_id": "event:20260818_093717:vehicle:000348",
+      "session_id": "20260818_093717",
+      "frame": 3990,
+      "exclude_from_bus": false,
+      "visible_bus_count": 3,
+      "rejected_box_indices": [
+        3
+      ],
+      "review_reason": "红色货车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/003990.png"
+    },
+    {
+      "event_id": "event:20260819_151927:vehicle:000023",
+      "session_id": "20260819_151927",
+      "frame": 361,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "小型清扫车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/000361.png"
+    },
+    {
+      "event_id": "event:20260819_151927:vehicle:000098",
+      "session_id": "20260819_151927",
+      "frame": 1544,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "白色食品广告面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/001544.png"
+    },
+    {
+      "event_id": "event:20260820_151939:vehicle:000101",
+      "session_id": "20260820_151939",
+      "frame": 1137,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "白色面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/001137.png"
+    },
+    {
+      "event_id": "event:20260820_151939:vehicle:000158",
+      "session_id": "20260820_151939",
+      "frame": 2549,
+      "exclude_from_bus": false,
+      "visible_bus_count": 1,
+      "rejected_box_indices": [
+        1
+      ],
+      "review_reason": "开启尾门的面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/002549.png"
+    },
+    {
+      "event_id": "event:20260820_151939:vehicle:000607",
+      "session_id": "20260820_151939",
+      "frame": 5460,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "白色面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/005460.png"
+    },
+    {
+      "event_id": "event:20260824_093516:vehicle:000118",
+      "session_id": "20260824_093516",
+      "frame": 1417,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "白色面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/001417.png"
+    },
+    {
+      "event_id": "event:20260827_093335:vehicle:000278",
+      "session_id": "20260827_093335",
+      "frame": 3174,
+      "exclude_from_bus": false,
+      "visible_bus_count": 5,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "停放区后方的箱体",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/003174.png"
+    },
+    {
+      "event_id": "event:20260831_151648:vehicle:000162",
+      "session_id": "20260831_151648",
+      "frame": 2038,
+      "exclude_from_bus": true,
+      "visible_bus_count": 0,
+      "rejected_box_indices": [
+        0
+      ],
+      "review_reason": "白色食品广告面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-08-26/20260831_151648/rgb/002038.png"
+    },
+    {
+      "event_id": "event:20260914_111154:vehicle:000307",
+      "session_id": "20260914_111154",
+      "frame": 2647,
+      "exclude_from_bus": false,
+      "visible_bus_count": 1,
+      "rejected_box_indices": [
+        1
+      ],
+      "review_reason": "银灰面包车",
+      "evidence_path": "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/002647.png"
+    },
+    {
+      "event_id": "event:20260820_151939:online-person:008786:88",
+      "session_id": "20260820_151939",
+      "review_reason": "多车停靠，人员站在车边，未见推行",
+      "corrected_text": "多车停靠，人员站在车边，未见推行"
+    },
+    {
+      "event_id": "event:20260821_093123:online-person:001990:57",
+      "session_id": "20260821_093123",
+      "review_reason": "黄色清洁工具车，载物性质未确认",
+      "corrected_text": "黄色清洁工具车，载物性质未确认"
+    }
+  ],
+  "events": [
+    {
+      "event_id": "backfill:fire_extinguisher_pile:20260911_151539:f005575",
+      "session_id": "20260911_151539",
+      "event_type": "scene_anomaly",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        -5.316,
+        1.639,
+        -0.436
+      ],
+      "frame": 5575,
+      "frame_start": 5575,
+      "frame_end": 5575,
+      "summary_zh": "玻璃门入口前，多个红色灭火器成排堆放",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/005575.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "plan1_scene_anomaly",
+        "anomaly_category": "fire_extinguisher_pile",
+        "clip_margin": 0.1233,
+        "frame": 5575,
+        "frame_start": 5575,
+        "frame_end": 5575,
+        "count_estimate": 30
+      }
+    },
+    {
+      "event_id": "backfill:fire_extinguisher_pile:20260911_151539:f000320",
+      "session_id": "20260911_151539",
+      "event_type": "scene_anomaly",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        -4.208,
+        -8.909,
+        -0.399
+      ],
+      "frame": 320,
+      "frame_start": 320,
+      "frame_end": 320,
+      "summary_zh": "地面上成排堆放的红色灭火器",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/000320.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "plan1_scene_anomaly",
+        "anomaly_category": "fire_extinguisher_pile",
+        "clip_margin": 0.092,
+        "frame": 320,
+        "frame_start": 320,
+        "frame_end": 320,
+        "count_estimate": 15
+      }
+    },
+    {
+      "event_id": "backfill:facility_blocked_or_open:20260901_110012:f001145",
+      "session_id": "20260901_110012",
+      "event_type": "facility_blocked",
+      "place_id": "place:map_v1:003",
+      "position_m": [
+        40.6768,
+        -42.7127,
+        -1.1577
+      ],
+      "frame": 1145,
+      "frame_start": 1145,
+      "frame_end": 1145,
+      "summary_zh": "消防柜被多辆摩托车、电动车紧贴围堵遮挡",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260901_110012/rgb/001145.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "plan1_scene_anomaly",
+        "anomaly_category": "facility_blocked_or_open",
+        "clip_margin": 0.0985,
+        "frame": 1145,
+        "frame_start": 1145,
+        "frame_end": 1145,
+        "count_estimate": null
+      }
+    },
+    {
+      "event_id": "backfill:landmark_diff:glass_door:20260911_151539:f000320",
+      "session_id": "20260911_151539",
+      "event_type": "object_change",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "frame": 320,
+      "frame_start": 320,
+      "frame_end": 320,
+      "summary_zh": "大量红色灭火器出现",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/000320.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260902_093505/rgb/000320.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "plan4_landmark_diff",
+        "landmark": "glass_door",
+        "prev_session": "20260902_093505",
+        "clip_sim": 0.7666,
+        "change_type": "appeared",
+        "frame": 320
+      }
+    },
+    {
+      "event_id": "backfill:landmark_diff:sculpture:20260814_094002:f000540",
+      "session_id": "20260814_094002",
+      "event_type": "scene_anomaly",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        21.493300188383454,
+        -34.9805079294465,
+        -0.20308291735412473
+      ],
+      "frame": 540,
+      "frame_start": 540,
+      "frame_end": 540,
+      "summary_zh": "升旗广场旁雕塑当前处于覆膜施工中",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/phase2-0814-5PbeUA/20260814_094002/rgb/000540.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "plan4_landmark_diff",
+        "landmark": "sculpture",
+        "sculpture_state": "under_construction_wrapped",
+        "change_type": null,
+        "frame": 540
+      }
+    },
+    {
+      "event_id": "backfill:landmark_diff:sculpture:20260814_152853:f000540",
+      "session_id": "20260814_152853",
+      "event_type": "scene_anomaly",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        21.493300188383454,
+        -34.9805079294465,
+        -0.20308291735412473
+      ],
+      "frame": 540,
+      "frame_start": 540,
+      "frame_end": 540,
+      "summary_zh": "升旗广场旁雕塑当前处于覆膜施工中",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/000540.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "plan4_landmark_diff",
+        "landmark": "sculpture",
+        "sculpture_state": "under_construction_wrapped",
+        "change_type": null,
+        "frame": 540
+      }
+    },
+    {
+      "event_id": "backfill:landmark_diff:sculpture:20260818_151821:f000540",
+      "session_id": "20260818_151821",
+      "event_type": "scene_anomaly",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        21.493300188383454,
+        -34.9805079294465,
+        -0.20308291735412473
+      ],
+      "frame": 540,
+      "frame_start": 540,
+      "frame_end": 540,
+      "summary_zh": "升旗广场旁雕塑当前处于覆膜施工中",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/000540.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "plan4_landmark_diff",
+        "landmark": "sculpture",
+        "sculpture_state": "under_construction_wrapped",
+        "change_type": null,
+        "frame": 540
+      }
+    },
+    {
+      "event_id": "backfill:landmark_diff:sculpture:20260818_164820:f000540",
+      "session_id": "20260818_164820",
+      "event_type": "scene_anomaly",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        21.493300188383454,
+        -34.9805079294465,
+        -0.20308291735412473
+      ],
+      "frame": 540,
+      "frame_start": 540,
+      "frame_end": 540,
+      "summary_zh": "升旗广场旁雕塑当前处于覆膜施工中",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260818_164820/rgb/000540.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "plan4_landmark_diff",
+        "landmark": "sculpture",
+        "sculpture_state": "under_construction_wrapped",
+        "change_type": null,
+        "frame": 540
+      }
+    },
+    {
+      "event_id": "backfill:landmark_diff:sculpture:20260819_093909:f000540",
+      "session_id": "20260819_093909",
+      "event_type": "scene_anomaly",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        21.493300188383454,
+        -34.9805079294465,
+        -0.20308291735412473
+      ],
+      "frame": 540,
+      "frame_start": 540,
+      "frame_end": 540,
+      "summary_zh": "升旗广场旁雕塑当前处于覆膜施工中",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/000540.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "plan4_landmark_diff",
+        "landmark": "sculpture",
+        "sculpture_state": "under_construction_wrapped",
+        "change_type": null,
+        "frame": 540
+      }
+    },
+    {
+      "event_id": "backfill:landmark_diff:sculpture:20260819_151927:f000540",
+      "session_id": "20260819_151927",
+      "event_type": "scene_anomaly",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        21.493300188383454,
+        -34.9805079294465,
+        -0.20308291735412473
+      ],
+      "frame": 540,
+      "frame_start": 540,
+      "frame_end": 540,
+      "summary_zh": "升旗广场旁雕塑当前处于覆膜施工中",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/000540.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "plan4_landmark_diff",
+        "landmark": "sculpture",
+        "sculpture_state": "under_construction_wrapped",
+        "change_type": null,
+        "frame": 540
+      }
+    },
+    {
+      "event_id": "backfill:landmark_diff:sculpture:20260820_111857:f000540",
+      "session_id": "20260820_111857",
+      "event_type": "object_change",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        21.493300188383454,
+        -34.9805079294465,
+        -0.20308291735412473
+      ],
+      "frame": 540,
+      "frame_start": 540,
+      "frame_end": 540,
+      "summary_zh": "升旗广场旁边的雕塑已拆膜，群像完整露出。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_111857/rgb/000540.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "plan4_landmark_diff",
+        "landmark": "sculpture",
+        "sculpture_state": "finished_unwrapped",
+        "change_type": "appeared",
+        "frame": 540
+      }
+    },
+    {
+      "event_id": "backfill:facility_blocked:20260911_151539:f001240",
+      "session_id": "20260911_151539",
+      "event_type": "facility_blocked",
+      "place_id": "place:map_v1:003",
+      "position_m": [
+        37.371415772589614,
+        -41.8732059371143,
+        -0.31797049445213654
+      ],
+      "frame": 1240,
+      "frame_start": 1240,
+      "frame_end": 1240,
+      "summary_zh": "消防柜被多辆摩托车和电动车紧贴围堵遮挡",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/001240.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "plan4a_facility_check",
+        "anomaly_category": "facility_blocked_or_open",
+        "change_type": "occluded",
+        "frame": 1240
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260813_152548:f009208",
+      "session_id": "20260813_152548",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1786606880.6666565,
+      "end_s": 1786606884.5713797,
+      "frame": 9208,
+      "frame_start": 9208,
+      "frame_end": 9247,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/home/jialianzheng/park-memory/new-system/261130/dataset-1280x720/rgb/009208.png",
+        "/home/jialianzheng/park-memory/new-system/261130/dataset-1280x720/rgb/009247.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260813_152548/realsense.mp4",
+        "evidence_frames": [
+          9208,
+          9247
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 921,
+            "frame": 9208,
+            "captured_at": "2026-08-13T15:41:20.666+08:00"
+          },
+          {
+            "mp4_offset_s": 925,
+            "frame": 9247,
+            "captured_at": "2026-08-13T15:41:24.571+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 9208,
+        "frame_start": 9208,
+        "frame_end": 9247,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260814_094002:f004748",
+      "session_id": "20260814_094002",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1786672084.8478096,
+      "end_s": 1786672096.8623352,
+      "frame": 4748,
+      "frame_start": 4748,
+      "frame_end": 4868,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/phase2-0814-5PbeUA/20260814_094002/rgb/004748.png",
+        "/nvme/jialianzheng/park-memory/phase2-0814-5PbeUA/20260814_094002/rgb/004868.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260814_094002/realsense.mp4",
+        "evidence_frames": [
+          4748,
+          4868
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 475,
+            "frame": 4748,
+            "captured_at": "2026-08-14T09:48:04.847+08:00"
+          },
+          {
+            "mp4_offset_s": 487,
+            "frame": 4868,
+            "captured_at": "2026-08-14T09:48:16.862+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 4748,
+        "frame_start": 4748,
+        "frame_end": 4868,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260814_152853:f004616",
+      "session_id": "20260814_152853",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1786693002.6948977,
+      "end_s": 1786693010.7044942,
+      "frame": 4616,
+      "frame_start": 4616,
+      "frame_end": 4696,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/004616.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/004696.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260814_152853/realsense.mp4",
+        "evidence_frames": [
+          4616,
+          4696
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 462,
+            "frame": 4616,
+            "captured_at": "2026-08-14T15:36:42.694+08:00"
+          },
+          {
+            "mp4_offset_s": 470,
+            "frame": 4696,
+            "captured_at": "2026-08-14T15:36:50.704+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 4616,
+        "frame_start": 4616,
+        "frame_end": 4696,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260817_093652:f005126",
+      "session_id": "20260817_093652",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1786931132.4106143,
+      "end_s": 1786931140.4203088,
+      "frame": 5126,
+      "frame_start": 5126,
+      "frame_end": 5206,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_093652/rgb/005126.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_093652/rgb/005206.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260817_093652/realsense.mp4",
+        "evidence_frames": [
+          5126,
+          5206
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 513,
+            "frame": 5126,
+            "captured_at": "2026-08-17T09:45:32.410+08:00"
+          },
+          {
+            "mp4_offset_s": 521,
+            "frame": 5206,
+            "captured_at": "2026-08-17T09:45:40.420+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5126,
+        "frame_start": 5126,
+        "frame_end": 5206,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260817_152825:f004755",
+      "session_id": "20260817_152825",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1786952187.3438945,
+      "end_s": 1786952195.3534677,
+      "frame": 4755,
+      "frame_start": 4755,
+      "frame_end": 4835,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_152825/rgb/004755.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_152825/rgb/004835.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260817_152825/realsense.mp4",
+        "evidence_frames": [
+          4755,
+          4835
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 476,
+            "frame": 4755,
+            "captured_at": "2026-08-17T15:36:27.343+08:00"
+          },
+          {
+            "mp4_offset_s": 484,
+            "frame": 4835,
+            "captured_at": "2026-08-17T15:36:35.353+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 4755,
+        "frame_start": 4755,
+        "frame_end": 4835,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260818_093717:f005768",
+      "session_id": "20260818_093717",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787017621.190265,
+      "end_s": 1787017630.135598,
+      "frame": 5768,
+      "frame_start": 5768,
+      "frame_end": 5857,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/005768.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/005857.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260818_093717/realsense.mp4",
+        "evidence_frames": [
+          5768,
+          5857
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 577,
+            "frame": 5768,
+            "captured_at": "2026-08-18T09:47:01.190+08:00"
+          },
+          {
+            "mp4_offset_s": 586,
+            "frame": 5857,
+            "captured_at": "2026-08-18T09:47:10.135+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5768,
+        "frame_start": 5768,
+        "frame_end": 5857,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260818_151821:f005947",
+      "session_id": "20260818_151821",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787038100.6181152,
+      "end_s": 1787038112.6326482,
+      "frame": 5947,
+      "frame_start": 5947,
+      "frame_end": 6067,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/005947.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/006067.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260818_151821/realsense.mp4",
+        "evidence_frames": [
+          5947,
+          6067
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 595,
+            "frame": 5947,
+            "captured_at": "2026-08-18T15:28:20.618+08:00"
+          },
+          {
+            "mp4_offset_s": 607,
+            "frame": 6067,
+            "captured_at": "2026-08-18T15:28:32.632+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5947,
+        "frame_start": 5947,
+        "frame_end": 6067,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260818_164820:f005506",
+      "session_id": "20260818_164820",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787043457.107946,
+      "end_s": 1787043473.027118,
+      "frame": 5506,
+      "frame_start": 5506,
+      "frame_end": 5665,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260818_164820/rgb/005506.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260818_164820/rgb/005665.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260818_164820/realsense.mp4",
+        "evidence_frames": [
+          5506,
+          5665
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 551,
+            "frame": 5506,
+            "captured_at": "2026-08-18T16:57:37.107+08:00"
+          },
+          {
+            "mp4_offset_s": 567,
+            "frame": 5665,
+            "captured_at": "2026-08-18T16:57:53.027+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5506,
+        "frame_start": 5506,
+        "frame_end": 5665,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260819_093909:f005695",
+      "session_id": "20260819_093909",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787104125.7290573,
+      "end_s": 1787104138.7449346,
+      "frame": 5695,
+      "frame_start": 5695,
+      "frame_end": 5825,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/005695.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/005825.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260819_093909/realsense.mp4",
+        "evidence_frames": [
+          5695,
+          5825
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 570,
+            "frame": 5695,
+            "captured_at": "2026-08-19T09:48:45.729+08:00"
+          },
+          {
+            "mp4_offset_s": 583,
+            "frame": 5825,
+            "captured_at": "2026-08-19T09:48:58.744+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5695,
+        "frame_start": 5695,
+        "frame_end": 5825,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260819_151927:f005046",
+      "session_id": "20260819_151927",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787124478.0314155,
+      "end_s": 1787124488.0435448,
+      "frame": 5046,
+      "frame_start": 5046,
+      "frame_end": 5146,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/005046.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/005146.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260819_151927/realsense.mp4",
+        "evidence_frames": [
+          5046,
+          5146
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 505,
+            "frame": 5046,
+            "captured_at": "2026-08-19T15:27:58.031+08:00"
+          },
+          {
+            "mp4_offset_s": 515,
+            "frame": 5146,
+            "captured_at": "2026-08-19T15:28:08.043+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5046,
+        "frame_start": 5046,
+        "frame_end": 5146,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260820_093735:f007466",
+      "session_id": "20260820_093735",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787190607.8881333,
+      "end_s": 1787190619.8023934,
+      "frame": 7466,
+      "frame_start": 7466,
+      "frame_end": 7585,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_093735/rgb/007466.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_093735/rgb/007585.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260820_093735/realsense.mp4",
+        "evidence_frames": [
+          7466,
+          7585
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 747,
+            "frame": 7466,
+            "captured_at": "2026-08-20T09:50:07.888+08:00"
+          },
+          {
+            "mp4_offset_s": 759,
+            "frame": 7585,
+            "captured_at": "2026-08-20T09:50:19.802+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 7466,
+        "frame_start": 7466,
+        "frame_end": 7585,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260820_111857:f005618",
+      "session_id": "20260820_111857",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787196504.4527187,
+      "end_s": 1787196612.2495453,
+      "frame": 5618,
+      "frame_start": 5618,
+      "frame_end": 6694,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_111857/rgb/005618.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_111857/rgb/006694.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260820_111857/realsense.mp4",
+        "evidence_frames": [
+          5618,
+          6694
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 562,
+            "frame": 5618,
+            "captured_at": "2026-08-20T11:28:24.452+08:00"
+          },
+          {
+            "mp4_offset_s": 670,
+            "frame": 6694,
+            "captured_at": "2026-08-20T11:30:12.249+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5618,
+        "frame_start": 5618,
+        "frame_end": 6694,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260820_151939:f004546",
+      "session_id": "20260820_151939",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787210859.914509,
+      "end_s": 1787211350.7072446,
+      "frame": 4546,
+      "frame_start": 4546,
+      "frame_end": 9447,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/004546.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/009447.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260820_151939/realsense.mp4",
+        "evidence_frames": [
+          4546,
+          9447
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 455,
+            "frame": 4546,
+            "captured_at": "2026-08-20T15:27:39.914+08:00"
+          },
+          {
+            "mp4_offset_s": 945,
+            "frame": 9447,
+            "captured_at": "2026-08-20T15:35:50.707+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 4546,
+        "frame_start": 4546,
+        "frame_end": 9447,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260821_093123:f004577",
+      "session_id": "20260821_093123",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787276845.1301146,
+      "end_s": 1787276854.1788845,
+      "frame": 4577,
+      "frame_start": 4577,
+      "frame_end": 4667,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_093123/rgb/004577.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_093123/rgb/004667.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260821_093123/realsense.mp4",
+        "evidence_frames": [
+          4577,
+          4667
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 458,
+            "frame": 4577,
+            "captured_at": "2026-08-21T09:47:25.130+08:00"
+          },
+          {
+            "mp4_offset_s": 467,
+            "frame": 4667,
+            "captured_at": "2026-08-21T09:47:34.178+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 4577,
+        "frame_start": 4577,
+        "frame_end": 4667,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260821_151407:f005607",
+      "session_id": "20260821_151407",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787297272.6894374,
+      "end_s": 1787297292.7136574,
+      "frame": 5607,
+      "frame_start": 5607,
+      "frame_end": 5807,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_151407/rgb/005607.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_151407/rgb/005807.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260821_151407/realsense.mp4",
+        "evidence_frames": [
+          5607,
+          5807
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 561,
+            "frame": 5607,
+            "captured_at": "2026-08-21T15:27:52.689+08:00"
+          },
+          {
+            "mp4_offset_s": 581,
+            "frame": 5807,
+            "captured_at": "2026-08-21T15:28:12.713+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5607,
+        "frame_start": 5607,
+        "frame_end": 5807,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260824_093516:f005137",
+      "session_id": "20260824_093516",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787536081.106031,
+      "end_s": 1787536093.120521,
+      "frame": 5137,
+      "frame_start": 5137,
+      "frame_end": 5257,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/005137.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/005257.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260824_093516/realsense.mp4",
+        "evidence_frames": [
+          5137,
+          5257
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 514,
+            "frame": 5137,
+            "captured_at": "2026-08-24T09:48:01.106+08:00"
+          },
+          {
+            "mp4_offset_s": 526,
+            "frame": 5257,
+            "captured_at": "2026-08-24T09:48:13.120+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5137,
+        "frame_start": 5137,
+        "frame_end": 5257,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260824_151650:f005707",
+      "session_id": "20260824_151650",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787556474.9303153,
+      "end_s": 1787556482.9399896,
+      "frame": 5707,
+      "frame_start": 5707,
+      "frame_end": 5787,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_151650/rgb/005707.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_151650/rgb/005787.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260824_151650/realsense.mp4",
+        "evidence_frames": [
+          5707,
+          5787
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 571,
+            "frame": 5707,
+            "captured_at": "2026-08-24T15:27:54.930+08:00"
+          },
+          {
+            "mp4_offset_s": 579,
+            "frame": 5787,
+            "captured_at": "2026-08-24T15:28:02.939+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5707,
+        "frame_start": 5707,
+        "frame_end": 5787,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260825_093309:f005617",
+      "session_id": "20260825_093309",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787622449.2086914,
+      "end_s": 1787622464.2267635,
+      "frame": 5617,
+      "frame_start": 5617,
+      "frame_end": 5767,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260825_093309/rgb/005617.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260825_093309/rgb/005767.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260825_093309/realsense.mp4",
+        "evidence_frames": [
+          5617,
+          5767
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 562,
+            "frame": 5617,
+            "captured_at": "2026-08-25T09:47:29.208+08:00"
+          },
+          {
+            "mp4_offset_s": 577,
+            "frame": 5767,
+            "captured_at": "2026-08-25T09:47:44.226+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5617,
+        "frame_start": 5617,
+        "frame_end": 5767,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260827_093335:f005577",
+      "session_id": "20260827_093335",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787795286.9346304,
+      "end_s": 1787795298.9491146,
+      "frame": 5577,
+      "frame_start": 5577,
+      "frame_end": 5697,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/005577.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/005697.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260827_093335/realsense.mp4",
+        "evidence_frames": [
+          5577,
+          5697
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 558,
+            "frame": 5577,
+            "captured_at": "2026-08-27T09:48:06.934+08:00"
+          },
+          {
+            "mp4_offset_s": 570,
+            "frame": 5697,
+            "captured_at": "2026-08-27T09:48:18.949+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5577,
+        "frame_start": 5577,
+        "frame_end": 5697,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260827_105939:f005558",
+      "session_id": "20260827_105939",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787800151.1981525,
+      "end_s": 1787800163.212658,
+      "frame": 5558,
+      "frame_start": 5558,
+      "frame_end": 5678,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_105939/rgb/005558.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_105939/rgb/005678.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260827_105939/realsense.mp4",
+        "evidence_frames": [
+          5558,
+          5678
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 556,
+            "frame": 5558,
+            "captured_at": "2026-08-27T11:09:11.198+08:00"
+          },
+          {
+            "mp4_offset_s": 568,
+            "frame": 5678,
+            "captured_at": "2026-08-27T11:09:23.212+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5558,
+        "frame_start": 5558,
+        "frame_end": 5678,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260827_151638:f005248",
+      "session_id": "20260827_151638",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1787815598.330404,
+      "end_s": 1787815607.341152,
+      "frame": 5248,
+      "frame_start": 5248,
+      "frame_end": 5338,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_151638/rgb/005248.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_151638/rgb/005338.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260827_151638/realsense.mp4",
+        "evidence_frames": [
+          5248,
+          5338
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 525,
+            "frame": 5248,
+            "captured_at": "2026-08-27T15:26:38.330+08:00"
+          },
+          {
+            "mp4_offset_s": 534,
+            "frame": 5338,
+            "captured_at": "2026-08-27T15:26:47.341+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5248,
+        "frame_start": 5248,
+        "frame_end": 5338,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260831_151648:f005858",
+      "session_id": "20260831_151648",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1788161257.7405417,
+      "end_s": 1788161267.653977,
+      "frame": 5858,
+      "frame_start": 5858,
+      "frame_end": 5957,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260831_151648/rgb/005858.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260831_151648/rgb/005957.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260831_151648/realsense.mp4",
+        "evidence_frames": [
+          5858,
+          5957
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 586,
+            "frame": 5858,
+            "captured_at": "2026-08-31T15:27:37.740+08:00"
+          },
+          {
+            "mp4_offset_s": 596,
+            "frame": 5957,
+            "captured_at": "2026-08-31T15:27:47.653+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5858,
+        "frame_start": 5858,
+        "frame_end": 5957,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260901_110012:f005337",
+      "session_id": "20260901_110012",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1788232162.967268,
+      "end_s": 1788232181.9234614,
+      "frame": 5337,
+      "frame_start": 5337,
+      "frame_end": 5526,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260901_110012/rgb/005337.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260901_110012/rgb/005526.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260901_110012/realsense.mp4",
+        "evidence_frames": [
+          5337,
+          5526
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 534,
+            "frame": 5337,
+            "captured_at": "2026-09-01T11:09:22.967+08:00"
+          },
+          {
+            "mp4_offset_s": 552,
+            "frame": 5526,
+            "captured_at": "2026-09-01T11:09:41.923+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5337,
+        "frame_start": 5337,
+        "frame_end": 5526,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_check:20260902_093505:f005418",
+      "session_id": "20260902_093505",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1788313577.428396,
+      "end_s": 1788313591.645558,
+      "frame": 5418,
+      "frame_start": 5418,
+      "frame_end": 5560,
+      "summary_zh": "旋转门入口外地面及玻璃墙角对照，复核画面未见独立红色瓶组。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260902_093505/rgb/005418.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260902_093505/rgb/005560.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_check",
+        "source_video": "data/original-recordings/20260902_093505/realsense.mp4",
+        "evidence_frames": [
+          5418,
+          5560
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 542,
+            "frame": 5418,
+            "captured_at": "2026-09-02T09:46:17.428+08:00"
+          },
+          {
+            "mp4_offset_s": 556,
+            "frame": 5560,
+            "captured_at": "2026-09-02T09:46:31.645+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5418,
+        "frame_start": 5418,
+        "frame_end": 5560,
+        "landmark": "glass_door",
+        "visible_count": 0,
+        "extinguisher_visible_count": 0,
+        "scope": "reviewed_frames_only"
+      }
+    },
+    {
+      "event_id": "audit:entrance_pile:20260911_151539:f000257",
+      "session_id": "20260911_151539",
+      "event_type": "scene_anomaly",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1789111050.5495074,
+      "end_s": 1789111585.2609904,
+      "frame": 257,
+      "frame_start": 257,
+      "frame_end": 5597,
+      "summary_zh": "玻璃门入口前大量红色灭火器成排堆放，面对入口右侧长排延伸到广场，左侧另有一组。多视角保守下限为 50 具。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/000257.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/000277.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/005487.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/005527.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/005597.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_pile",
+        "source_video": "data/original-recordings/20260911_151539/realsense.mp4",
+        "evidence_frames": [
+          257,
+          277,
+          5487,
+          5527,
+          5597
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 26,
+            "frame": 257,
+            "captured_at": "2026-09-11T15:17:30.549+08:00"
+          },
+          {
+            "mp4_offset_s": 28,
+            "frame": 277,
+            "captured_at": "2026-09-11T15:17:32.551+08:00"
+          },
+          {
+            "mp4_offset_s": 549,
+            "frame": 5487,
+            "captured_at": "2026-09-11T15:26:14.247+08:00"
+          },
+          {
+            "mp4_offset_s": 553,
+            "frame": 5527,
+            "captured_at": "2026-09-11T15:26:18.252+08:00"
+          },
+          {
+            "mp4_offset_s": 560,
+            "frame": 5597,
+            "captured_at": "2026-09-11T15:26:25.260+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 257,
+        "frame_start": 257,
+        "frame_end": 5597,
+        "landmark": "glass_door",
+        "anomaly_category": "fire_extinguisher_pile",
+        "lower_bound_count": 50,
+        "pile_state": "extended",
+        "count_estimate": null
+      }
+    },
+    {
+      "event_id": "audit:entrance_pile:20260914_111154:f005187",
+      "session_id": "20260914_111154",
+      "event_type": "scene_anomaly",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "start_s": 1789356057.3597221,
+      "end_s": 1789356079.8868272,
+      "frame": 5187,
+      "frame_start": 5187,
+      "frame_end": 5412,
+      "summary_zh": "玻璃门入口前伸向广场的长排已不见，旋转门左右两侧靠玻璃墙仍有多组红色灭火器，合计至少 20 具。未拍到全部清走。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/005187.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/005412.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "entrance_pile",
+        "source_video": "data/original-recordings/20260914_111154/realsense.mp4",
+        "evidence_frames": [
+          5187,
+          5412
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 519,
+            "frame": 5187,
+            "captured_at": "2026-09-14T11:20:57.359+08:00"
+          },
+          {
+            "mp4_offset_s": 541.5,
+            "frame": 5412,
+            "captured_at": "2026-09-14T11:21:19.886+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 5187,
+        "frame_start": 5187,
+        "frame_end": 5412,
+        "landmark": "glass_door",
+        "anomaly_category": "fire_extinguisher_pile",
+        "lower_bound_count": 20,
+        "pile_state": "reduced",
+        "count_estimate": null
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260813_152548:f001747",
+      "session_id": "20260813_152548",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1786606133.3979225,
+      "end_s": 1786606133.3979225,
+      "frame": 1747,
+      "frame_start": 1747,
+      "frame_end": 1747,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/home/jialianzheng/park-memory/new-system/261130/dataset-1280x720/rgb/001747.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260813_152548/realsense.mp4",
+        "evidence_frames": [
+          1747
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 175,
+            "frame": 1747,
+            "captured_at": "2026-08-13T15:28:53.397+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1747,
+        "frame_start": 1747,
+        "frame_end": 1747,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260814_094002:f001698",
+      "session_id": "20260814_094002",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1786671779.3792915,
+      "end_s": 1786671779.3792915,
+      "frame": 1698,
+      "frame_start": 1698,
+      "frame_end": 1698,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/phase2-0814-5PbeUA/20260814_094002/rgb/001698.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260814_094002/realsense.mp4",
+        "evidence_frames": [
+          1698
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 170,
+            "frame": 1698,
+            "captured_at": "2026-08-14T09:42:59.379+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1698,
+        "frame_start": 1698,
+        "frame_end": 1698,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260814_152853:f001526",
+      "session_id": "20260814_152853",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1786692693.0878944,
+      "end_s": 1786692702.0986924,
+      "frame": 1526,
+      "frame_start": 1526,
+      "frame_end": 1616,
+      "summary_zh": "小卖部门前有一辆双色面包车，尾门关闭。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/001526.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/001616.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260814_152853/realsense.mp4",
+        "evidence_frames": [
+          1526,
+          1616
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 153,
+            "frame": 1526,
+            "captured_at": "2026-08-14T15:31:33.087+08:00"
+          },
+          {
+            "mp4_offset_s": 162,
+            "frame": 1616,
+            "captured_at": "2026-08-14T15:31:42.098+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1526,
+        "frame_start": 1526,
+        "frame_end": 1616,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260817_093652:f001576",
+      "session_id": "20260817_093652",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1786930776.9486113,
+      "end_s": 1786930776.9486113,
+      "frame": 1576,
+      "frame_start": 1576,
+      "frame_end": 1576,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_093652/rgb/001576.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260817_093652/realsense.mp4",
+        "evidence_frames": [
+          1576
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 158,
+            "frame": 1576,
+            "captured_at": "2026-08-17T09:39:36.948+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1576,
+        "frame_start": 1576,
+        "frame_end": 1576,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260817_152825:f001575",
+      "session_id": "20260817_152825",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1786951868.893044,
+      "end_s": 1786951868.893044,
+      "frame": 1575,
+      "frame_start": 1575,
+      "frame_end": 1575,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_152825/rgb/001575.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260817_152825/realsense.mp4",
+        "evidence_frames": [
+          1575
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 158,
+            "frame": 1575,
+            "captured_at": "2026-08-17T15:31:08.893+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1575,
+        "frame_start": 1575,
+        "frame_end": 1575,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260818_093717:f002068",
+      "session_id": "20260818_093717",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787017250.6796603,
+      "end_s": 1787017250.6796603,
+      "frame": 2068,
+      "frame_start": 2068,
+      "frame_end": 2068,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/002068.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260818_093717/realsense.mp4",
+        "evidence_frames": [
+          2068
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 207,
+            "frame": 2068,
+            "captured_at": "2026-08-18T09:40:50.679+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 2068,
+        "frame_start": 2068,
+        "frame_end": 2068,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260818_151821:f002217",
+      "session_id": "20260818_151821",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787037727.100852,
+      "end_s": 1787037727.100852,
+      "frame": 2217,
+      "frame_start": 2217,
+      "frame_end": 2217,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/002217.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260818_151821/realsense.mp4",
+        "evidence_frames": [
+          2217
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 222,
+            "frame": 2217,
+            "captured_at": "2026-08-18T15:22:07.100+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 2217,
+        "frame_start": 2217,
+        "frame_end": 2217,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260818_164820:f001845",
+      "session_id": "20260818_164820",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787043090.467542,
+      "end_s": 1787043090.467542,
+      "frame": 1845,
+      "frame_start": 1845,
+      "frame_end": 1845,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260818_164820/rgb/001845.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260818_164820/realsense.mp4",
+        "evidence_frames": [
+          1845
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 185,
+            "frame": 1845,
+            "captured_at": "2026-08-18T16:51:30.467+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1845,
+        "frame_start": 1845,
+        "frame_end": 1845,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260819_093909:f002165",
+      "session_id": "20260819_093909",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787103772.1693995,
+      "end_s": 1787103772.1693995,
+      "frame": 2165,
+      "frame_start": 2165,
+      "frame_end": 2165,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/002165.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260819_093909/realsense.mp4",
+        "evidence_frames": [
+          2165
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 217,
+            "frame": 2165,
+            "captured_at": "2026-08-19T09:42:52.169+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 2165,
+        "frame_start": 2165,
+        "frame_end": 2165,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:delivery_vehicle:20260819_151927:f001526",
+      "session_id": "20260819_151927",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787124125.5061202,
+      "end_s": 1787124137.5206351,
+      "frame": 1526,
+      "frame_start": 1526,
+      "frame_end": 1646,
+      "summary_zh": "小卖部旁有印着食品广告的白色面包车，可见车辆从车道驶至店前消防柜与围挡附近，尾门关闭。未见货物在车与店之间转移。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/001526.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/001626.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/001646.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "delivery_vehicle",
+        "source_video": "data/original-recordings/20260819_151927/realsense.mp4",
+        "evidence_frames": [
+          1526,
+          1626,
+          1646
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 153,
+            "frame": 1526,
+            "captured_at": "2026-08-19T15:22:05.506+08:00"
+          },
+          {
+            "mp4_offset_s": 163,
+            "frame": 1626,
+            "captured_at": "2026-08-19T15:22:15.518+08:00"
+          },
+          {
+            "mp4_offset_s": 165,
+            "frame": 1646,
+            "captured_at": "2026-08-19T15:22:17.520+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1526,
+        "frame_start": 1526,
+        "frame_end": 1646,
+        "landmark": "shop",
+        "vehicle_kind": "van",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260820_093735:f004566",
+      "session_id": "20260820_093735",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787190317.2375102,
+      "end_s": 1787190317.2375102,
+      "frame": 4566,
+      "frame_start": 4566,
+      "frame_end": 4566,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_093735/rgb/004566.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260820_093735/realsense.mp4",
+        "evidence_frames": [
+          4566
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 457,
+            "frame": 4566,
+            "captured_at": "2026-08-20T09:45:17.237+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 4566,
+        "frame_start": 4566,
+        "frame_end": 4566,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260820_111857:f002018",
+      "session_id": "20260820_111857",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787196143.8842556,
+      "end_s": 1787196143.8842556,
+      "frame": 2018,
+      "frame_start": 2018,
+      "frame_end": 2018,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_111857/rgb/002018.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260820_111857/realsense.mp4",
+        "evidence_frames": [
+          2018
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 202,
+            "frame": 2018,
+            "captured_at": "2026-08-20T11:22:23.884+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 2018,
+        "frame_start": 2018,
+        "frame_end": 2018,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260820_151939:f001606",
+      "session_id": "20260820_151939",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787210565.4924276,
+      "end_s": 1787210565.4924276,
+      "frame": 1606,
+      "frame_start": 1606,
+      "frame_end": 1606,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/001606.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260820_151939/realsense.mp4",
+        "evidence_frames": [
+          1606
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 161,
+            "frame": 1606,
+            "captured_at": "2026-08-20T15:22:45.492+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1606,
+        "frame_start": 1606,
+        "frame_end": 1606,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260821_093123:f001527",
+      "session_id": "20260821_093123",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787276539.7283716,
+      "end_s": 1787276539.7283716,
+      "frame": 1527,
+      "frame_start": 1527,
+      "frame_end": 1527,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_093123/rgb/001527.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260821_093123/realsense.mp4",
+        "evidence_frames": [
+          1527
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 153,
+            "frame": 1527,
+            "captured_at": "2026-08-21T09:42:19.728+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1527,
+        "frame_start": 1527,
+        "frame_end": 1527,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260821_151407:f001797",
+      "session_id": "20260821_151407",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787296891.1288388,
+      "end_s": 1787296891.1288388,
+      "frame": 1797,
+      "frame_start": 1797,
+      "frame_end": 1797,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_151407/rgb/001797.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260821_151407/realsense.mp4",
+        "evidence_frames": [
+          1797
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 180,
+            "frame": 1797,
+            "captured_at": "2026-08-21T15:21:31.128+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1797,
+        "frame_start": 1797,
+        "frame_end": 1797,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260824_093516:f001997",
+      "session_id": "20260824_093516",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787535766.6601114,
+      "end_s": 1787535766.6601114,
+      "frame": 1997,
+      "frame_start": 1997,
+      "frame_end": 1997,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/001997.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260824_093516/realsense.mp4",
+        "evidence_frames": [
+          1997
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 200,
+            "frame": 1997,
+            "captured_at": "2026-08-24T09:42:46.660+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1997,
+        "frame_start": 1997,
+        "frame_end": 1997,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260824_151650:f001717",
+      "session_id": "20260824_151650",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787556075.4146976,
+      "end_s": 1787556075.4146976,
+      "frame": 1717,
+      "frame_start": 1717,
+      "frame_end": 1717,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_151650/rgb/001717.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260824_151650/realsense.mp4",
+        "evidence_frames": [
+          1717
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 172,
+            "frame": 1717,
+            "captured_at": "2026-08-24T15:21:15.414+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1717,
+        "frame_start": 1717,
+        "frame_end": 1717,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260825_093309:f001807",
+      "session_id": "20260825_093309",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787622067.7486677,
+      "end_s": 1787622067.7486677,
+      "frame": 1807,
+      "frame_start": 1807,
+      "frame_end": 1807,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260825_093309/rgb/001807.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260825_093309/realsense.mp4",
+        "evidence_frames": [
+          1807
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 181,
+            "frame": 1807,
+            "captured_at": "2026-08-25T09:41:07.748+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1807,
+        "frame_start": 1807,
+        "frame_end": 1807,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260827_093335:f001827",
+      "session_id": "20260827_093335",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787794911.44851,
+      "end_s": 1787794911.44851,
+      "frame": 1827,
+      "frame_start": 1827,
+      "frame_end": 1827,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/001827.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260827_093335/realsense.mp4",
+        "evidence_frames": [
+          1827
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 183,
+            "frame": 1827,
+            "captured_at": "2026-08-27T09:41:51.448+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1827,
+        "frame_start": 1827,
+        "frame_end": 1827,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260827_105939:f001838",
+      "session_id": "20260827_105939",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787799778.749878,
+      "end_s": 1787799778.749878,
+      "frame": 1838,
+      "frame_start": 1838,
+      "frame_end": 1838,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_105939/rgb/001838.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260827_105939/realsense.mp4",
+        "evidence_frames": [
+          1838
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 184,
+            "frame": 1838,
+            "captured_at": "2026-08-27T11:02:58.749+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1838,
+        "frame_start": 1838,
+        "frame_end": 1838,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260827_151638:f001808",
+      "session_id": "20260827_151638",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1787815253.8149433,
+      "end_s": 1787815253.8149433,
+      "frame": 1808,
+      "frame_start": 1808,
+      "frame_end": 1808,
+      "summary_zh": "小卖部玻璃门前路面对照。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_151638/rgb/001808.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260827_151638/realsense.mp4",
+        "evidence_frames": [
+          1808
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 181,
+            "frame": 1808,
+            "captured_at": "2026-08-27T15:20:53.814+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1808,
+        "frame_start": 1808,
+        "frame_end": 1808,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:delivery_vehicle:20260831_151648:f001988",
+      "session_id": "20260831_151648",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1788160858.992823,
+      "end_s": 1788160863.9988492,
+      "frame": 1988,
+      "frame_start": 1988,
+      "frame_end": 2038,
+      "summary_zh": "小卖部旁有印着食品广告的白色面包车，车辆紧邻店门，尾门关闭。未见货物在车与店之间转移。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260831_151648/rgb/001988.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260831_151648/rgb/002038.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "delivery_vehicle",
+        "source_video": "data/original-recordings/20260831_151648/realsense.mp4",
+        "evidence_frames": [
+          1988,
+          2038
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 199,
+            "frame": 1988,
+            "captured_at": "2026-08-31T15:20:58.992+08:00"
+          },
+          {
+            "mp4_offset_s": 204,
+            "frame": 2038,
+            "captured_at": "2026-08-31T15:21:03.998+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1988,
+        "frame_start": 1988,
+        "frame_end": 2038,
+        "landmark": "shop",
+        "vehicle_kind": "van",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260901_110012:f001767",
+      "session_id": "20260901_110012",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1788231805.5368848,
+      "end_s": 1788231816.54958,
+      "frame": 1767,
+      "frame_start": 1767,
+      "frame_end": 1877,
+      "summary_zh": "小卖部玻璃门外可见道路，对侧消防柜打开，柜内可见红色瓶体。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260901_110012/rgb/001767.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260901_110012/rgb/001877.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260901_110012/realsense.mp4",
+        "evidence_frames": [
+          1767,
+          1877
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 177,
+            "frame": 1767,
+            "captured_at": "2026-09-01T11:03:25.536+08:00"
+          },
+          {
+            "mp4_offset_s": 188,
+            "frame": 1877,
+            "captured_at": "2026-09-01T11:03:36.549+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1767,
+        "frame_start": 1767,
+        "frame_end": 1877,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260902_093505:f002188",
+      "session_id": "20260902_093505",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1788313254.0386112,
+      "end_s": 1788313260.045887,
+      "frame": 2188,
+      "frame_start": 2188,
+      "frame_end": 2248,
+      "summary_zh": "小卖部玻璃门旁停有白色车辆，店门前无明显堆物。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260902_093505/rgb/002188.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260902_093505/rgb/002248.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260902_093505/realsense.mp4",
+        "evidence_frames": [
+          2188,
+          2248
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 219,
+            "frame": 2188,
+            "captured_at": "2026-09-02T09:40:54.038+08:00"
+          },
+          {
+            "mp4_offset_s": 225,
+            "frame": 2248,
+            "captured_at": "2026-09-02T09:41:00.045+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 2188,
+        "frame_start": 2188,
+        "frame_end": 2248,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260911_151539:f001847",
+      "session_id": "20260911_151539",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1789111209.7747667,
+      "end_s": 1789111212.7783878,
+      "frame": 1847,
+      "frame_start": 1847,
+      "frame_end": 1877,
+      "summary_zh": "小卖部玻璃门前可见行人，店内有货架，路对面可见消防柜。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/001847.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/001877.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260911_151539/realsense.mp4",
+        "evidence_frames": [
+          1847,
+          1877
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 185,
+            "frame": 1847,
+            "captured_at": "2026-09-11T15:20:09.774+08:00"
+          },
+          {
+            "mp4_offset_s": 188,
+            "frame": 1877,
+            "captured_at": "2026-09-11T15:20:12.778+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1847,
+        "frame_start": 1847,
+        "frame_end": 1877,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:shop_check:20260914_111154:f001677",
+      "session_id": "20260914_111154",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        67.44045720247328,
+        0.9873856547834381,
+        -0.7313360157432803
+      ],
+      "start_s": 1789355705.8694148,
+      "end_s": 1789355710.875471,
+      "frame": 1677,
+      "frame_start": 1677,
+      "frame_end": 1727,
+      "summary_zh": "小卖部玻璃门外可见空出的门前路面和对侧消防柜。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/001677.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/001727.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "shop_check",
+        "source_video": "data/original-recordings/20260914_111154/realsense.mp4",
+        "evidence_frames": [
+          1677,
+          1727
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 168,
+            "frame": 1677,
+            "captured_at": "2026-09-14T11:15:05.869+08:00"
+          },
+          {
+            "mp4_offset_s": 173,
+            "frame": 1727,
+            "captured_at": "2026-09-14T11:15:10.875+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 1677,
+        "frame_start": 1677,
+        "frame_end": 1727,
+        "landmark": "shop",
+        "transfer_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:parking_cabinet:20260914_111154:f003647",
+      "session_id": "20260914_111154",
+      "event_type": "scene_anomaly",
+      "place_id": "place:map_v1:008",
+      "position_m": [
+        -46.43939866102154,
+        67.82924714568288,
+        0.18733164943966354
+      ],
+      "start_s": 1789355903.1739807,
+      "end_s": 1789355903.1739807,
+      "frame": 3647,
+      "frame_start": 3647,
+      "frame_end": 3647,
+      "summary_zh": "停车场标牌下，金属消防柜旁地面另立两具红色灭火器。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/003647.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "parking_cabinet",
+        "source_video": "data/original-recordings/20260914_111154/realsense.mp4",
+        "evidence_frames": [
+          3647
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 365,
+            "frame": 3647,
+            "captured_at": "2026-09-14T11:18:23.173+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 3647,
+        "frame_start": 3647,
+        "frame_end": 3647,
+        "landmark": "parking_cabinet",
+        "anomaly_category": "fire_extinguishers_outside_cabinet",
+        "visible_count": 2
+      }
+    },
+    {
+      "event_id": "audit:bus_turn:20260914_111154:f002346",
+      "session_id": "20260914_111154",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:008",
+      "position_m": [
+        -46.43939866102154,
+        67.82924714568288,
+        0.18733164943966354
+      ],
+      "start_s": 1789355772.8501534,
+      "end_s": 1789355833.0893958,
+      "frame": 2346,
+      "frame_start": 2346,
+      "frame_end": 2947,
+      "summary_zh": "一辆蓝白大巴沿草地旁直道行驶，在停车场前方路口左转，随后被树木和楼体遮挡。未拍到该车驶入车位。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/002346.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/002646.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/002855.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/002877.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/002907.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/002947.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "bus_turn",
+        "source_video": "data/original-recordings/20260914_111154/realsense.mp4",
+        "evidence_frames": [
+          2346,
+          2646,
+          2855,
+          2877,
+          2907,
+          2947
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 234.8,
+            "frame": 2346,
+            "captured_at": "2026-09-14T11:16:12.850+08:00"
+          },
+          {
+            "mp4_offset_s": 264.9,
+            "frame": 2646,
+            "captured_at": "2026-09-14T11:16:42.953+08:00"
+          },
+          {
+            "mp4_offset_s": 286,
+            "frame": 2855,
+            "captured_at": "2026-09-14T11:17:03.878+08:00"
+          },
+          {
+            "mp4_offset_s": 288,
+            "frame": 2877,
+            "captured_at": "2026-09-14T11:17:06.080+08:00"
+          },
+          {
+            "mp4_offset_s": 291,
+            "frame": 2907,
+            "captured_at": "2026-09-14T11:17:09.084+08:00"
+          },
+          {
+            "mp4_offset_s": 295,
+            "frame": 2947,
+            "captured_at": "2026-09-14T11:17:13.089+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 2346,
+        "frame_start": 2346,
+        "frame_end": 2947,
+        "visible_bus_count": 1,
+        "action_kind": "left_turn",
+        "parking_confirmed": false
+      }
+    },
+    {
+      "event_id": "audit:parked_buses:20260914_111154:f003497",
+      "session_id": "20260914_111154",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:008",
+      "position_m": [
+        -46.43939866102154,
+        67.82924714568288,
+        0.18733164943966354
+      ],
+      "start_s": 1789355888.1560755,
+      "end_s": 1789355888.1560755,
+      "frame": 3497,
+      "frame_start": 3497,
+      "frame_end": 3497,
+      "summary_zh": "停车场内同时可见 3 辆大巴并排停放，无法从该画面确定入场时间。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/003497.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "mp4_rgb_review",
+        "review_subject": "parked_buses",
+        "source_video": "data/original-recordings/20260914_111154/realsense.mp4",
+        "evidence_frames": [
+          3497
+        ],
+        "source_samples": [
+          {
+            "mp4_offset_s": 350,
+            "frame": 3497,
+            "captured_at": "2026-09-14T11:18:08.156+08:00"
+          }
+        ],
+        "position_source": "place_center",
+        "frame": 3497,
+        "frame_start": 3497,
+        "frame_end": 3497,
+        "visible_bus_count": 3,
+        "action_kind": "parked",
+        "parking_confirmed": true
+      }
+    },
+    {
+      "event_id": "audit:garden_check:20260818_093717:f004040",
+      "session_id": "20260818_093717",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:008",
+      "position_m": [
+        -34.9,
+        66,
+        -0.9
+      ],
+      "frame": 4040,
+      "frame_start": 3990,
+      "frame_end": 4050,
+      "start_s": 1787017443.1098967,
+      "end_s": 1787017449.1171603,
+      "summary_zh": "大巴停车区旁草地，多名戴遮阳帽的人搬起、铺放成块的草皮。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/004040.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/003990.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/004020.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/004050.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 4040,
+        "frame_start": 3990,
+        "frame_end": 4050,
+        "evidence_frames": [
+          4040,
+          3990,
+          4020,
+          4050
+        ],
+        "source_video": "data/original-recordings/20260818_093717/realsense.mp4",
+        "review_subject": "garden_check",
+        "video_frame": 12127,
+        "video_offset_s": 404.233
+      }
+    },
+    {
+      "event_id": "audit:garden_check:20260818_151821:f003090",
+      "session_id": "20260818_151821",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:007",
+      "position_m": [
+        9.9,
+        41,
+        -0.5
+      ],
+      "frame": 3090,
+      "frame_start": 3050,
+      "frame_end": 3355,
+      "start_s": 1787037810.5013654,
+      "end_s": 1787037841.038505,
+      "summary_zh": "大草地上，多人戴遮阳帽、用长柄工具整理地面，现场有小拖车，草地上有浅色软管状物。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/003090.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/003050.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/003170.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/003343.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/003355.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 3090,
+        "frame_start": 3050,
+        "frame_end": 3355,
+        "evidence_frames": [
+          3090,
+          3050,
+          3170,
+          3343,
+          3355
+        ],
+        "source_video": "data/original-recordings/20260818_151821/realsense.mp4",
+        "review_subject": "garden_check",
+        "video_frame": 9279,
+        "video_offset_s": 309.3
+      }
+    },
+    {
+      "event_id": "audit:garden_check:20260819_093909:f000984",
+      "session_id": "20260819_093909",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        15.538,
+        -39.047,
+        -0.196
+      ],
+      "frame": 984,
+      "frame_start": 963,
+      "frame_end": 1000,
+      "start_s": 1787103651.7908328,
+      "end_s": 1787103655.495403,
+      "summary_zh": "雕塑侧绿篱后，戴草帽的绿衣人员在植株旁活动，手部被绿篱遮挡。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/000984.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/000963.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/001000.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 984,
+        "frame_start": 963,
+        "frame_end": 1000,
+        "evidence_frames": [
+          984,
+          963,
+          1000
+        ],
+        "source_video": "data/original-recordings/20260819_093909/realsense.mp4",
+        "review_subject": "garden_check",
+        "video_frame": 2967,
+        "video_offset_s": 98.9
+      }
+    },
+    {
+      "event_id": "audit:garden_check:20260819_093909:f003460",
+      "session_id": "20260819_093909",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:007",
+      "position_m": [
+        -8.82,
+        43.84,
+        -1.71
+      ],
+      "frame": 3460,
+      "frame_start": 3395,
+      "frame_end": 3490,
+      "start_s": 1787103895.351306,
+      "end_s": 1787103904.8626113,
+      "summary_zh": "大草地对面的楼边绿化带，多人蹲坐在绿地上，地上有成排红色袋状物。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/003460.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/003395.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/003490.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "zone_estimate",
+        "frame": 3460,
+        "frame_start": 3395,
+        "frame_end": 3490,
+        "evidence_frames": [
+          3460,
+          3395,
+          3490
+        ],
+        "source_video": "data/original-recordings/20260819_093909/realsense.mp4",
+        "review_subject": "garden_check",
+        "video_frame": 10395,
+        "video_offset_s": 346.5
+      }
+    },
+    {
+      "event_id": "audit:garden_check:20260820_151939:f000660",
+      "session_id": "20260820_151939",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        9.4,
+        -27.5,
+        -0.6
+      ],
+      "frame": 660,
+      "frame_start": 620,
+      "frame_end": 680,
+      "start_s": 1787210466.7733417,
+      "end_s": 1787210472.7805755,
+      "summary_zh": "升旗广场雕塑一侧绿篱旁，一人正在整理扁平水带，路面有水迹。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/000660.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/000620.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/000640.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/000680.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 660,
+        "frame_start": 620,
+        "frame_end": 680,
+        "evidence_frames": [
+          660,
+          620,
+          640,
+          680
+        ],
+        "source_video": "data/original-recordings/20260820_151939/realsense.mp4",
+        "review_subject": "garden_check",
+        "video_frame": 1991,
+        "video_offset_s": 66.367
+      }
+    },
+    {
+      "event_id": "audit:garden_check:20260821_151407:f002810",
+      "session_id": "20260821_151407",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:007",
+      "position_m": [
+        -7.68,
+        48.82,
+        -0.32
+      ],
+      "frame": 2810,
+      "frame_start": 2780,
+      "frame_end": 2830,
+      "start_s": 1787296989.6163607,
+      "end_s": 1787296994.6213982,
+      "summary_zh": "大草地对面的楼边绿化带，两人拿工具弯腰整理植被，旁边有小型货斗车。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_151407/rgb/002810.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_151407/rgb/002780.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_151407/rgb/002830.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "place_center",
+        "frame": 2810,
+        "frame_start": 2780,
+        "frame_end": 2830,
+        "evidence_frames": [
+          2810,
+          2780,
+          2830
+        ],
+        "source_video": "data/original-recordings/20260821_151407/realsense.mp4",
+        "review_subject": "garden_check",
+        "video_frame": 8438,
+        "video_offset_s": 281.267
+      }
+    },
+    {
+      "event_id": "audit:construction_check:20260914_111154:f004800",
+      "session_id": "20260914_111154",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:011",
+      "position_m": [
+        -51.1,
+        7.52,
+        0.17
+      ],
+      "frame": 4800,
+      "frame_start": 4607,
+      "frame_end": 4920,
+      "start_s": 1789355999.2901452,
+      "end_s": 1789356030.6274812,
+      "summary_zh": "草地岔路靠长椅一侧沿路排有黑黄交通锥，另一侧为绿篱和红色路面。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/004800.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/004607.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/004700.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/004920.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "camera_pose",
+        "frame": 4800,
+        "frame_start": 4607,
+        "frame_end": 4920,
+        "evidence_frames": [
+          4800,
+          4607,
+          4700,
+          4920
+        ],
+        "source_video": "data/original-recordings/20260914_111154/realsense.mp4",
+        "review_subject": "construction_check",
+        "video_frame": 14408,
+        "video_offset_s": 480.267
+      }
+    },
+    {
+      "event_id": "audit:construction:20260813_152548:f000520",
+      "session_id": "20260813_152548",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        -4.39,
+        -22.96,
+        -1.33
+      ],
+      "frame": 520,
+      "frame_start": 500,
+      "frame_end": 550,
+      "start_s": 1786606008.5473733,
+      "end_s": 1786606013.553394,
+      "summary_zh": "升旗广场边、后来的雕塑位置可见沙堆、袋装建材、小型工程车及现场作业人员。",
+      "evidence_paths": [
+        "/home/jialianzheng/park-memory/archive-backup/new-system/261130/dataset-1280x720/rgb/000520.png",
+        "/home/jialianzheng/park-memory/archive-backup/new-system/261130/dataset-1280x720/rgb/000500.png",
+        "/home/jialianzheng/park-memory/archive-backup/new-system/261130/dataset-1280x720/rgb/000550.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "zone_estimate",
+        "frame": 520,
+        "frame_start": 500,
+        "frame_end": 550,
+        "evidence_frames": [
+          520,
+          500,
+          550
+        ],
+        "source_video": "data/original-recordings/20260813_152548/realsense.mp4",
+        "source_candidate": "event:zone:20260813_152548:construction:01",
+        "action_kind": "construction",
+        "video_frame": 1568,
+        "video_offset_s": 52.267
+      }
+    },
+    {
+      "event_id": "audit:construction:20260817_093652:f001615",
+      "session_id": "20260817_093652",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        78.9,
+        -7.8,
+        -1.3
+      ],
+      "frame": 1615,
+      "frame_start": 1575,
+      "frame_end": 1630,
+      "start_s": 1786930776.848489,
+      "end_s": 1786930782.388652,
+      "summary_zh": "围挡·停车段，橙色施工围挡开口内有戴安全帽的人员在沟槽及黑色波纹管旁作业。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_093652/rgb/001615.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_093652/rgb/001575.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_093652/rgb/001600.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_093652/rgb/001630.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1615,
+        "frame_start": 1575,
+        "frame_end": 1630,
+        "evidence_frames": [
+          1615,
+          1575,
+          1600,
+          1630
+        ],
+        "source_video": "data/original-recordings/20260817_093652/realsense.mp4",
+        "action_kind": "construction",
+        "video_frame": 4857,
+        "video_offset_s": 161.9
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260813_152548:f001690",
+      "session_id": "20260813_152548",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        72.1,
+        -7.2,
+        -1.0
+      ],
+      "frame": 1690,
+      "frame_start": 1690,
+      "frame_end": 1690,
+      "start_s": 1786606127.691133,
+      "end_s": 1786606127.691133,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/home/jialianzheng/park-memory/archive-backup/new-system/261130/dataset-1280x720/rgb/001690.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1690,
+        "frame_start": 1690,
+        "frame_end": 1690,
+        "evidence_frames": [
+          1690
+        ],
+        "source_video": "data/original-recordings/20260813_152548/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 5078,
+        "video_offset_s": 169.267
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260814_094002:f001547",
+      "session_id": "20260814_094002",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        68.9,
+        -8.6,
+        -1.5
+      ],
+      "frame": 1547,
+      "frame_start": 1547,
+      "frame_end": 1547,
+      "start_s": 1786671764.261087,
+      "end_s": 1786671764.261087,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/phase2-0814-5PbeUA/20260814_094002/rgb/001547.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1547,
+        "frame_start": 1547,
+        "frame_end": 1547,
+        "evidence_frames": [
+          1547
+        ],
+        "source_video": "data/original-recordings/20260814_094002/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 4648,
+        "video_offset_s": 154.933
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260814_152853:f001548",
+      "session_id": "20260814_152853",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        68.6,
+        -9.0,
+        -1.7
+      ],
+      "frame": 1548,
+      "frame_start": 1548,
+      "frame_end": 1548,
+      "start_s": 1786692695.2905228,
+      "end_s": 1786692695.2905228,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/001548.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1548,
+        "frame_start": 1548,
+        "frame_end": 1548,
+        "evidence_frames": [
+          1548
+        ],
+        "source_video": "data/original-recordings/20260814_152853/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 4655,
+        "video_offset_s": 155.167
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260817_152825:f001612",
+      "session_id": "20260817_152825",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        68.6,
+        -8.6,
+        -1.3
+      ],
+      "frame": 1612,
+      "frame_start": 1612,
+      "frame_end": 1612,
+      "start_s": 1786951872.5975153,
+      "end_s": 1786951872.5975153,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_152825/rgb/001612.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1612,
+        "frame_start": 1612,
+        "frame_end": 1612,
+        "evidence_frames": [
+          1612
+        ],
+        "source_video": "data/original-recordings/20260817_152825/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 4851,
+        "video_offset_s": 161.7
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260818_093717:f001990",
+      "session_id": "20260818_093717",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        70.0,
+        -9.2,
+        -1.3
+      ],
+      "frame": 1990,
+      "frame_start": 1990,
+      "frame_end": 1990,
+      "start_s": 1787017242.8350606,
+      "end_s": 1787017242.8350606,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/001990.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1990,
+        "frame_start": 1990,
+        "frame_end": 1990,
+        "evidence_frames": [
+          1990
+        ],
+        "source_video": "data/original-recordings/20260818_093717/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 5977,
+        "video_offset_s": 199.233
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260818_151821:f002017",
+      "session_id": "20260818_151821",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        70.0,
+        -9.2,
+        -1.2
+      ],
+      "frame": 2017,
+      "frame_start": 2017,
+      "frame_end": 2017,
+      "start_s": 1787037707.0766225,
+      "end_s": 1787037707.0766225,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/002017.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 2017,
+        "frame_start": 2017,
+        "frame_end": 2017,
+        "evidence_frames": [
+          2017
+        ],
+        "source_video": "data/original-recordings/20260818_151821/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 6060,
+        "video_offset_s": 202.0
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260818_164820:f001808",
+      "session_id": "20260818_164820",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        70.0,
+        -9.2,
+        -1.6
+      ],
+      "frame": 1808,
+      "frame_start": 1808,
+      "frame_end": 1808,
+      "start_s": 1787043086.7634354,
+      "end_s": 1787043086.7634354,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260818_164820/rgb/001808.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1808,
+        "frame_start": 1808,
+        "frame_end": 1808,
+        "evidence_frames": [
+          1808
+        ],
+        "source_video": "data/original-recordings/20260818_164820/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 5438,
+        "video_offset_s": 181.267
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260819_093909:f002200",
+      "session_id": "20260819_093909",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        72.8,
+        -8.2,
+        0.0
+      ],
+      "frame": 2200,
+      "frame_start": 2200,
+      "frame_end": 2200,
+      "start_s": 1787103775.7069743,
+      "end_s": 1787103775.7069743,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/002200.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 2200,
+        "frame_start": 2200,
+        "frame_end": 2200,
+        "evidence_frames": [
+          2200
+        ],
+        "source_video": "data/original-recordings/20260819_093909/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 6615,
+        "video_offset_s": 220.5
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260819_151927:f001599",
+      "session_id": "20260819_151927",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        68.4,
+        -8.9,
+        -1.4
+      ],
+      "frame": 1599,
+      "frame_start": 1599,
+      "frame_end": 1599,
+      "start_s": 1787124132.8149588,
+      "end_s": 1787124132.8149588,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/001599.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1599,
+        "frame_start": 1599,
+        "frame_end": 1599,
+        "evidence_frames": [
+          1599
+        ],
+        "source_video": "data/original-recordings/20260819_151927/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 4808,
+        "video_offset_s": 160.267
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260820_093735:f003444",
+      "session_id": "20260820_093735",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        75.6,
+        -2.4,
+        -1.8
+      ],
+      "frame": 3444,
+      "frame_start": 3444,
+      "frame_end": 3444,
+      "start_s": 1787190204.9019945,
+      "end_s": 1787190204.9019945,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_093735/rgb/003444.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 3444,
+        "frame_start": 3444,
+        "frame_end": 3444,
+        "evidence_frames": [
+          3444
+        ],
+        "source_video": "data/original-recordings/20260820_093735/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 10346,
+        "video_offset_s": 344.867
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260820_111857:f002023",
+      "session_id": "20260820_111857",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        74.8,
+        -2.1,
+        -1.3
+      ],
+      "frame": 2023,
+      "frame_start": 2023,
+      "frame_end": 2023,
+      "start_s": 1787196144.3848698,
+      "end_s": 1787196144.3848698,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_111857/rgb/002023.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 2023,
+        "frame_start": 2023,
+        "frame_end": 2023,
+        "evidence_frames": [
+          2023
+        ],
+        "source_video": "data/original-recordings/20260820_111857/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 6076,
+        "video_offset_s": 202.533
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260820_151939:f001530",
+      "session_id": "20260820_151939",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        69.9,
+        -9.4,
+        0.0
+      ],
+      "frame": 1530,
+      "frame_start": 1530,
+      "frame_end": 1530,
+      "start_s": 1787210557.88324,
+      "end_s": 1787210557.88324,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/001530.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1530,
+        "frame_start": 1530,
+        "frame_end": 1530,
+        "evidence_frames": [
+          1530
+        ],
+        "source_video": "data/original-recordings/20260820_151939/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 4601,
+        "video_offset_s": 153.367
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260821_093123:f001575",
+      "session_id": "20260821_093123",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        68.5,
+        -8.8,
+        -1.3
+      ],
+      "frame": 1575,
+      "frame_start": 1575,
+      "frame_end": 1575,
+      "start_s": 1787276544.5341659,
+      "end_s": 1787276544.5341659,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_093123/rgb/001575.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1575,
+        "frame_start": 1575,
+        "frame_end": 1575,
+        "evidence_frames": [
+          1575
+        ],
+        "source_video": "data/original-recordings/20260821_093123/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 4733,
+        "video_offset_s": 157.767
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260821_151407:f001713",
+      "session_id": "20260821_151407",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        69.7,
+        -8.7,
+        -2.0
+      ],
+      "frame": 1713,
+      "frame_start": 1713,
+      "frame_end": 1713,
+      "start_s": 1787296882.7186892,
+      "end_s": 1787296882.7186892,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_151407/rgb/001713.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1713,
+        "frame_start": 1713,
+        "frame_end": 1713,
+        "evidence_frames": [
+          1713
+        ],
+        "source_video": "data/original-recordings/20260821_151407/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 5147,
+        "video_offset_s": 171.567
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260824_093516:f001952",
+      "session_id": "20260824_093516",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        69.6,
+        -8.3,
+        -1.7
+      ],
+      "frame": 1952,
+      "frame_start": 1952,
+      "frame_end": 1952,
+      "start_s": 1787535762.1547053,
+      "end_s": 1787535762.1547053,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/001952.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1952,
+        "frame_start": 1952,
+        "frame_end": 1952,
+        "evidence_frames": [
+          1952
+        ],
+        "source_video": "data/original-recordings/20260824_093516/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 5864,
+        "video_offset_s": 195.467
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260824_151650:f001687",
+      "session_id": "20260824_151650",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        70.0,
+        -9.2,
+        -1.3
+      ],
+      "frame": 1687,
+      "frame_start": 1687,
+      "frame_end": 1687,
+      "start_s": 1787556072.4110746,
+      "end_s": 1787556072.4110746,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_151650/rgb/001687.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1687,
+        "frame_start": 1687,
+        "frame_end": 1687,
+        "evidence_frames": [
+          1687
+        ],
+        "source_video": "data/original-recordings/20260824_151650/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 5069,
+        "video_offset_s": 168.967
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260825_093309:f001803",
+      "session_id": "20260825_093309",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        68.7,
+        -8.8,
+        -1.8
+      ],
+      "frame": 1803,
+      "frame_start": 1803,
+      "frame_end": 1803,
+      "start_s": 1787622067.348186,
+      "end_s": 1787622067.348186,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260825_093309/rgb/001803.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1803,
+        "frame_start": 1803,
+        "frame_end": 1803,
+        "evidence_frames": [
+          1803
+        ],
+        "source_video": "data/original-recordings/20260825_093309/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 5417,
+        "video_offset_s": 180.567
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260827_093335:f001725",
+      "session_id": "20260827_093335",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        75.7,
+        -1.9,
+        -1.2
+      ],
+      "frame": 1725,
+      "frame_start": 1725,
+      "frame_end": 1725,
+      "start_s": 1787794901.2361996,
+      "end_s": 1787794901.2361996,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/001725.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1725,
+        "frame_start": 1725,
+        "frame_end": 1725,
+        "evidence_frames": [
+          1725
+        ],
+        "source_video": "data/original-recordings/20260827_093335/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 5183,
+        "video_offset_s": 172.767
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260827_105939:f001773",
+      "session_id": "20260827_105939",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        75.9,
+        -3.5,
+        -1.4
+      ],
+      "frame": 1773,
+      "frame_start": 1773,
+      "frame_end": 1773,
+      "start_s": 1787799772.2435706,
+      "end_s": 1787799772.2435706,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_105939/rgb/001773.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1773,
+        "frame_start": 1773,
+        "frame_end": 1773,
+        "evidence_frames": [
+          1773
+        ],
+        "source_video": "data/original-recordings/20260827_105939/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 5326,
+        "video_offset_s": 177.533
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260827_151638:f001768",
+      "session_id": "20260827_151638",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:005",
+      "position_m": [
+        69.3,
+        -8.7,
+        -1.7
+      ],
+      "frame": 1768,
+      "frame_start": 1768,
+      "frame_end": 1768,
+      "start_s": 1787815249.8101006,
+      "end_s": 1787815249.8101006,
+      "summary_zh": "围挡·停车段的楼间路口立有橙色施工围挡和导向警示牌，围挡后的作业状态无法辨认。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_151638/rgb/001768.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "observation_anchor",
+        "frame": 1768,
+        "frame_start": 1768,
+        "frame_end": 1768,
+        "evidence_frames": [
+          1768
+        ],
+        "source_video": "data/original-recordings/20260827_151638/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 5311,
+        "video_offset_s": 177.033
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260831_151648:f001090",
+      "session_id": "20260831_151648",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:003",
+      "position_m": [
+        32.7,
+        -54.0,
+        -1.43
+      ],
+      "frame": 1090,
+      "frame_start": 1090,
+      "frame_end": 1190,
+      "start_s": 1788160768.984276,
+      "end_s": 1788160778.9963303,
+      "summary_zh": "从升旗广场沿雕塑一侧前行，靠近两轮车停车点的岔口对面有成排橙色施工围挡，无法确认围挡后是否正在作业。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260831_151648/rgb/001090.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260831_151648/rgb/001190.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "s26_multiview_barrier_corner_estimate",
+        "frame": 1090,
+        "frame_start": 1090,
+        "frame_end": 1190,
+        "evidence_frames": [
+          1090,
+          1190
+        ],
+        "source_video": "data/original-recordings/20260831_151648/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 3277,
+        "video_offset_s": 109.233
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260901_110012:f001050",
+      "session_id": "20260901_110012",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:003",
+      "position_m": [
+        32.7,
+        -54.0,
+        -1.43
+      ],
+      "frame": 1050,
+      "frame_start": 1000,
+      "frame_end": 1050,
+      "start_s": 1788231728.743718,
+      "end_s": 1788231733.7497633,
+      "summary_zh": "从升旗广场沿雕塑一侧前行，靠近两轮车停车点的岔口对面有成排橙色施工围挡，无法确认围挡后是否正在作业。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260901_110012/rgb/001050.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260901_110012/rgb/001000.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260901_110012/rgb/001030.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "s26_multiview_barrier_corner_estimate",
+        "frame": 1050,
+        "frame_start": 1000,
+        "frame_end": 1050,
+        "evidence_frames": [
+          1050,
+          1000,
+          1030
+        ],
+        "source_video": "data/original-recordings/20260901_110012/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 3158,
+        "video_offset_s": 105.267
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260902_093505:f001520",
+      "session_id": "20260902_093505",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:003",
+      "position_m": [
+        32.7,
+        -54.0,
+        -1.43
+      ],
+      "frame": 1520,
+      "frame_start": 1480,
+      "frame_end": 1520,
+      "start_s": 1788313183.1535807,
+      "end_s": 1788313187.158013,
+      "summary_zh": "从升旗广场沿雕塑一侧前行，靠近两轮车停车点的岔口对面有成排橙色施工围挡，无法确认围挡后是否正在作业。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260902_093505/rgb/001520.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260902_093505/rgb/001480.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "s26_multiview_barrier_corner_estimate",
+        "frame": 1520,
+        "frame_start": 1480,
+        "frame_end": 1520,
+        "evidence_frames": [
+          1520,
+          1480
+        ],
+        "source_video": "data/original-recordings/20260902_093505/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 4567,
+        "video_offset_s": 152.233
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260911_151539:f001040",
+      "session_id": "20260911_151539",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:003",
+      "position_m": [
+        32.7,
+        -54.0,
+        -1.43
+      ],
+      "frame": 1040,
+      "frame_start": 1010,
+      "frame_end": 1060,
+      "start_s": 1789111125.9403515,
+      "end_s": 1789111130.946404,
+      "summary_zh": "从升旗广场沿雕塑一侧前行，靠近两轮车停车点的岔口对面有成排橙色施工围挡，无法确认围挡后是否正在作业。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/001040.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/001010.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/001060.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "s26_multiview_barrier_corner_estimate",
+        "frame": 1040,
+        "frame_start": 1010,
+        "frame_end": 1060,
+        "evidence_frames": [
+          1040,
+          1010,
+          1060
+        ],
+        "source_video": "data/original-recordings/20260911_151539/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 3129,
+        "video_offset_s": 104.3
+      }
+    },
+    {
+      "event_id": "audit:barrier:20260914_111154:f000919",
+      "session_id": "20260914_111154",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:003",
+      "position_m": [
+        32.7,
+        -54.0,
+        -1.43
+      ],
+      "frame": 919,
+      "frame_start": 905,
+      "frame_end": 939,
+      "start_s": 1789355628.509601,
+      "end_s": 1789355631.9136775,
+      "summary_zh": "从升旗广场沿雕塑一侧前行，靠近两轮车停车点的岔口对面有成排橙色施工围挡，无法确认围挡后是否正在作业。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000919.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000905.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000926.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000939.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "s26_multiview_barrier_corner_estimate",
+        "frame": 919,
+        "frame_start": 905,
+        "frame_end": 939,
+        "evidence_frames": [
+          919,
+          905,
+          926,
+          939
+        ],
+        "source_video": "data/original-recordings/20260914_111154/realsense.mp4",
+        "action_kind": "barrier",
+        "video_frame": 2765,
+        "video_offset_s": 92.167
+      }
+    },
+    {
+      "event_id": "audit:excavator:20260914_111154:f003453",
+      "session_id": "20260914_111154",
+      "event_type": "construction_zone",
+      "place_id": "place:map_v1:008",
+      "position_m": [
+        -39.15,
+        65.66,
+        0.06
+      ],
+      "frame": 3453,
+      "frame_start": 3403,
+      "frame_end": 3505,
+      "start_s": 1789355878.744416,
+      "end_s": 1789355888.9569945,
+      "summary_zh": "从出口指示牌路段望向大巴停车区，三辆大巴右侧可见黄色挖掘机，不能据此断定正在挖掘。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/003453.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/003403.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/003470.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/003505.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_visual_audit",
+        "position_source": "camera_pose",
+        "frame": 3453,
+        "frame_start": 3403,
+        "frame_end": 3505,
+        "evidence_frames": [
+          3453,
+          3403,
+          3470,
+          3505
+        ],
+        "source_video": "data/original-recordings/20260914_111154/realsense.mp4",
+        "source_candidate": "event:zone:20260914_111154:construction:02",
+        "action_kind": "excavator",
+        "video_frame": 10367,
+        "video_offset_s": 345.567
+      }
+    },
+    {
+      "event_id": "audit:waste_cart:20260813_152548:f000797",
+      "session_id": "20260813_152548",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        16.82,
+        -30.01,
+        -0.68
+      ],
+      "frame": 797,
+      "frame_start": 737,
+      "frame_end": 808,
+      "start_s": 1786606032.275952,
+      "end_s": 1786606039.3845336,
+      "summary_zh": "路锥旁，蓝衣保洁员拉着载有黑色垃圾袋的蓝色手推车迎面经过。",
+      "evidence_paths": [
+        "/home/jialianzheng/park-memory/archive-backup/new-system/261130/dataset-1280x720/rgb/000737.png",
+        "/home/jialianzheng/park-memory/archive-backup/new-system/261130/dataset-1280x720/rgb/000773.png",
+        "/home/jialianzheng/park-memory/archive-backup/new-system/261130/dataset-1280x720/rgb/000797.png",
+        "/home/jialianzheng/park-memory/archive-backup/new-system/261130/dataset-1280x720/rgb/000808.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "waste_cart",
+        "frame": 797,
+        "frame_start": 737,
+        "frame_end": 808,
+        "cart_count": 1,
+        "encounter_id": "waste_cart:20260813_152548:f000737",
+        "state": "moving",
+        "supersedes": [
+          "event:ep:000719-000809"
+        ],
+        "evidence_frames": [
+          737,
+          773,
+          797,
+          808
+        ]
+      }
+    },
+    {
+      "event_id": "audit:waste_cart:20260814_152853:f000643",
+      "session_id": "20260814_152853",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        9.394,
+        -24.618,
+        -0.739
+      ],
+      "frame": 643,
+      "frame_start": 620,
+      "frame_end": 645,
+      "start_s": 1786692602.3784556,
+      "end_s": 1786692604.8815196,
+      "summary_zh": "蓝衣保洁员拉着装满黑色垃圾袋的蓝色手推车经过路锥。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/000620.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/000629.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/000643.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260814_152853/rgb/000645.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "waste_cart",
+        "frame": 643,
+        "frame_start": 620,
+        "frame_end": 645,
+        "cart_count": 1,
+        "encounter_id": "waste_cart:20260814_152853:f000620",
+        "state": "moving",
+        "supersedes": [
+          "event:20260814_152853:online-person:000632:16"
+        ],
+        "evidence_frames": [
+          620,
+          629,
+          643,
+          645
+        ]
+      }
+    },
+    {
+      "event_id": "audit:waste_cart:20260817_152825:f000909",
+      "session_id": "20260817_152825",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:003",
+      "position_m": [
+        30.665,
+        -44.216,
+        -0.789
+      ],
+      "frame": 909,
+      "frame_start": 872,
+      "frame_end": 916,
+      "start_s": 1786951798.5081267,
+      "end_s": 1786951802.9134204,
+      "summary_zh": "停车路口，蓝衣保洁员一手拿手机，一手拉载有黑色垃圾袋的蓝色手推车。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_152825/rgb/000872.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_152825/rgb/000897.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_152825/rgb/000909.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260817_152825/rgb/000916.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "waste_cart",
+        "frame": 909,
+        "frame_start": 872,
+        "frame_end": 916,
+        "cart_count": 1,
+        "encounter_id": "waste_cart:20260817_152825:f000872",
+        "state": "moving",
+        "supersedes": [
+          "event:20260817_152825:online-person:000847:25"
+        ],
+        "evidence_frames": [
+          872,
+          897,
+          909,
+          916
+        ]
+      }
+    },
+    {
+      "event_id": "audit:waste_cart:20260818_151821:f005605",
+      "session_id": "20260818_151821",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:011",
+      "position_m": [
+        -37.406,
+        0.197,
+        -0.408
+      ],
+      "frame": 5605,
+      "frame_start": 5570,
+      "frame_end": 5646,
+      "start_s": 1787038062.8726826,
+      "end_s": 1787038070.4816787,
+      "summary_zh": "蓝衣保洁员将载有黑色垃圾袋的蓝色手推车从广场边缘拉上红色路面。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/005570.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/005590.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/005605.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_151821/rgb/005646.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "waste_cart",
+        "frame": 5605,
+        "frame_start": 5570,
+        "frame_end": 5646,
+        "cart_count": 1,
+        "encounter_id": "waste_cart:20260818_151821:f005570",
+        "state": "moving",
+        "supersedes": [
+          "event:20260818_151821:online-person:005589:58"
+        ],
+        "evidence_frames": [
+          5570,
+          5590,
+          5605,
+          5646
+        ]
+      }
+    },
+    {
+      "event_id": "audit:waste_cart:20260819_151927:f004764",
+      "session_id": "20260819_151927",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:011",
+      "position_m": [
+        -36.849,
+        5.705,
+        -0.249
+      ],
+      "frame": 4764,
+      "frame_start": 4730,
+      "frame_end": 4770,
+      "start_s": 1787124446.3931882,
+      "end_s": 1787124450.3980246,
+      "summary_zh": "蓝衣保洁员拉着载有黑色垃圾袋的蓝色手推车，经过路旁垃圾桶。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/004730.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/004758.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/004764.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/004770.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "waste_cart",
+        "frame": 4764,
+        "frame_start": 4730,
+        "frame_end": 4770,
+        "cart_count": 1,
+        "encounter_id": "waste_cart:20260819_151927:f004730",
+        "state": "moving",
+        "supersedes": [
+          "event:20260819_151927:online-person:004746:98"
+        ],
+        "evidence_frames": [
+          4730,
+          4758,
+          4764,
+          4770
+        ]
+      }
+    },
+    {
+      "event_id": "audit:waste_cart:20260819_151927:f005004",
+      "session_id": "20260819_151927",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        -16.024,
+        -3.743,
+        -0.515
+      ],
+      "frame": 5004,
+      "frame_start": 4970,
+      "frame_end": 5010,
+      "start_s": 1787124470.4222393,
+      "end_s": 1787124474.4270184,
+      "summary_zh": "玻璃门前广场，蓝衣保洁员打电话时拉着装有黑色垃圾袋的白筐手推车。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/004970.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/004986.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/005004.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_151927/rgb/005010.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "waste_cart",
+        "frame": 5004,
+        "frame_start": 4970,
+        "frame_end": 5010,
+        "cart_count": 1,
+        "encounter_id": "waste_cart:20260819_151927:f004970",
+        "state": "moving",
+        "supersedes": [
+          "event:20260819_151927:online-person:004964:109"
+        ],
+        "evidence_frames": [
+          4970,
+          4986,
+          5004,
+          5010
+        ]
+      }
+    },
+    {
+      "event_id": "audit:waste_cart:20260820_151939:f004958",
+      "session_id": "20260820_151939",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        7.216,
+        -22.933,
+        -0.593
+      ],
+      "frame": 4958,
+      "frame_start": 4949,
+      "frame_end": 4983,
+      "start_s": 1787210900.2631981,
+      "end_s": 1787210903.6672888,
+      "summary_zh": "雕塑旁，蓝衣保洁员带着两辆载有黑色垃圾袋的手推车同行，一辆为白筐，一辆为蓝筐。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/004949.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/004958.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/004976.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/004983.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "waste_cart",
+        "frame": 4958,
+        "frame_start": 4949,
+        "frame_end": 4983,
+        "cart_count": 2,
+        "encounter_id": "waste_cart:20260820_151939:f004949",
+        "state": "moving",
+        "supersedes": [
+          "event:20260820_151939:online-person:004938:63"
+        ],
+        "evidence_frames": [
+          4949,
+          4958,
+          4976,
+          4983
+        ]
+      }
+    },
+    {
+      "event_id": "audit:waste_cart:20260820_151939:f005238",
+      "session_id": "20260820_151939",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        23.305,
+        -38.641,
+        -0.807
+      ],
+      "frame": 5238,
+      "frame_start": 5160,
+      "frame_end": 5246,
+      "start_s": 1787210921.4211526,
+      "end_s": 1787210930.065796,
+      "summary_zh": "转弯处另一位蓝衣保洁员拉着载有黑色垃圾袋的蓝色手推车经过路锥。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/005160.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/005220.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/005238.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/005246.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "waste_cart",
+        "frame": 5238,
+        "frame_start": 5160,
+        "frame_end": 5246,
+        "cart_count": 1,
+        "encounter_id": "waste_cart:20260820_151939:f005160",
+        "state": "moving",
+        "supersedes": [
+          "event:20260820_151939:online-person:005244:71"
+        ],
+        "evidence_frames": [
+          5160,
+          5220,
+          5238,
+          5246
+        ]
+      }
+    },
+    {
+      "event_id": "audit:waste_cart:20260820_151939:f009374",
+      "session_id": "20260820_151939",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        -16.217,
+        -3.318,
+        -0.477
+      ],
+      "frame": 9374,
+      "frame_start": 9359,
+      "frame_end": 9383,
+      "start_s": 1787211341.896596,
+      "end_s": 1787211344.299504,
+      "summary_zh": "玻璃门前广场，蓝衣保洁员拉着载有黑色垃圾袋的手推车经过。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/009359.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/009374.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/009382.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/009383.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "waste_cart",
+        "frame": 9374,
+        "frame_start": 9359,
+        "frame_end": 9383,
+        "cart_count": 1,
+        "encounter_id": "waste_cart:20260820_151939:f009359",
+        "state": "moving",
+        "supersedes": [
+          "event:20260820_151939:online-person:009379:105"
+        ],
+        "evidence_frames": [
+          9359,
+          9374,
+          9382,
+          9383
+        ]
+      }
+    },
+    {
+      "event_id": "audit:waste_cart:20260821_151407:f005679",
+      "session_id": "20260821_151407",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        -17.377,
+        -10.535,
+        -0.681
+      ],
+      "frame": 5679,
+      "frame_start": 5631,
+      "frame_end": 5685,
+      "start_s": 1787297275.0923648,
+      "end_s": 1787297280.4989195,
+      "summary_zh": "玻璃门前广场，蓝衣保洁员拉着两辆载有黑色垃圾袋的手推车同行。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_151407/rgb/005631.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_151407/rgb/005663.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_151407/rgb/005679.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_151407/rgb/005685.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "waste_cart",
+        "frame": 5679,
+        "frame_start": 5631,
+        "frame_end": 5685,
+        "cart_count": 2,
+        "encounter_id": "waste_cart:20260821_151407:f005631",
+        "state": "moving",
+        "supersedes": [
+          "event:20260821_151407:online-person:005665:120",
+          "event:20260821_151407:online-person:005660:119",
+          "event:20260821_151407:online-person:005635:119"
+        ],
+        "evidence_frames": [
+          5631,
+          5663,
+          5679,
+          5685
+        ]
+      }
+    },
+    {
+      "event_id": "audit:waste_cart:20260824_151650:f005669",
+      "session_id": "20260824_151650",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        -16.996,
+        -12.181,
+        -0.756
+      ],
+      "frame": 5669,
+      "frame_start": 5620,
+      "frame_end": 5672,
+      "start_s": 1787556466.2197728,
+      "end_s": 1787556471.4260824,
+      "summary_zh": "玻璃门前广场，蓝衣保洁员拉着两辆载有黑色垃圾袋的蓝色手推车同行。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_151650/rgb/005620.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_151650/rgb/005655.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_151650/rgb/005669.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_151650/rgb/005672.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "waste_cart",
+        "frame": 5669,
+        "frame_start": 5620,
+        "frame_end": 5672,
+        "cart_count": 2,
+        "encounter_id": "waste_cart:20260824_151650:f005620",
+        "state": "moving",
+        "supersedes": [
+          "event:20260824_151650:online-person:005646:48"
+        ],
+        "evidence_frames": [
+          5620,
+          5655,
+          5669,
+          5672
+        ]
+      }
+    },
+    {
+      "event_id": "audit:waste_cart:20260911_151539:f005355",
+      "session_id": "20260911_151539",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        -14.799,
+        -12.13,
+        -0.111
+      ],
+      "frame": 5355,
+      "frame_start": 5320,
+      "frame_end": 5380,
+      "start_s": 1789111557.5275042,
+      "end_s": 1789111563.5347881,
+      "summary_zh": "玻璃门前广场，两名蓝衣保洁员拉着载有黑色垃圾袋的手推车同行，一辆为蓝筐，一辆为白筐。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/005320.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/005348.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/005355.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/005367.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/005380.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "waste_cart",
+        "frame": 5355,
+        "frame_start": 5320,
+        "frame_end": 5380,
+        "cart_count": 2,
+        "encounter_id": "waste_cart:20260911_151539:f005320",
+        "state": "moving",
+        "supersedes": [
+          "event:20260911_151539:online-person:005339:76",
+          "event:20260911_151539:online-person:005350:75"
+        ],
+        "evidence_frames": [
+          5320,
+          5348,
+          5355,
+          5367,
+          5380
+        ]
+      }
+    },
+    {
+      "event_id": "audit:cargo_cart:20260818_093717:f004513",
+      "session_id": "20260818_093717",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:009",
+      "position_m": [
+        -56.474,
+        36.639,
+        -0.373
+      ],
+      "frame": 4513,
+      "frame_start": 4487,
+      "frame_end": 4513,
+      "start_s": 1787017492.903277,
+      "end_s": 1787017495.506397,
+      "summary_zh": "西侧车位旁，一名系围裙的人拉着三层手推车运送纸袋。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/004487.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/004505.png",
+        "/nvme/jialianzheng/park-memory/patrol-03-07/20260818_093717/rgb/004513.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "cargo_cart",
+        "frame": 4513,
+        "frame_start": 4487,
+        "frame_end": 4513,
+        "cart_count": 1,
+        "encounter_id": "cargo_cart:20260818_093717:f004487",
+        "state": "moving",
+        "supersedes": [
+          "event:20260818_093717:online-person:004460:122"
+        ],
+        "evidence_frames": [
+          4487,
+          4505,
+          4513
+        ]
+      }
+    },
+    {
+      "event_id": "audit:cargo_cart:20260818_164820:f005069",
+      "session_id": "20260818_164820",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:011",
+      "position_m": [
+        -49.219,
+        12.106,
+        -0.276
+      ],
+      "frame": 5069,
+      "frame_start": 5058,
+      "frame_end": 5075,
+      "start_s": 1787043412.253796,
+      "end_s": 1787043413.9558733,
+      "summary_zh": "草地岔路，两名系围裙的人同行，其中一人推三层手推车运送纸箱。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260818_164820/rgb/005058.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260818_164820/rgb/005069.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260818_164820/rgb/005075.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "cargo_cart",
+        "frame": 5069,
+        "frame_start": 5058,
+        "frame_end": 5075,
+        "cart_count": 1,
+        "encounter_id": "cargo_cart:20260818_164820:f005058",
+        "state": "moving",
+        "supersedes": [
+          "event:20260818_164820:online-person:005060:41"
+        ],
+        "evidence_frames": [
+          5058,
+          5069,
+          5075
+        ]
+      }
+    },
+    {
+      "event_id": "audit:cargo_cart:20260821_093123:f004227",
+      "session_id": "20260821_093123",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:011",
+      "position_m": [
+        -43.868,
+        6.524,
+        -0.305
+      ],
+      "frame": 4227,
+      "frame_start": 4200,
+      "frame_end": 4240,
+      "start_s": 1787276807.3845136,
+      "end_s": 1787276811.3894105,
+      "summary_zh": "草地岔路，两人伴随载有纸箱、纸袋的手推车从广场向路锥段行进。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_093123/rgb/004200.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_093123/rgb/004218.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_093123/rgb/004227.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260821_093123/rgb/004240.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "cargo_cart",
+        "frame": 4227,
+        "frame_start": 4200,
+        "frame_end": 4240,
+        "cart_count": 1,
+        "encounter_id": "cargo_cart:20260821_093123:f004200",
+        "state": "moving",
+        "supersedes": [
+          "event:20260821_093123:online-person:004209:89"
+        ],
+        "evidence_frames": [
+          4200,
+          4218,
+          4227,
+          4240
+        ]
+      }
+    },
+    {
+      "event_id": "audit:cargo_cart:20260824_093516:f005100",
+      "session_id": "20260824_093516",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:011",
+      "position_m": [
+        -23.35,
+        2.231,
+        -0.259
+      ],
+      "frame": 5100,
+      "frame_start": 5080,
+      "frame_end": 5115,
+      "start_s": 1787536075.3991284,
+      "end_s": 1787536078.9033802,
+      "summary_zh": "玻璃门前广场通往草地岔路的方向，一人推三层手推车运送纸袋。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/005080.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/005100.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/005115.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "cargo_cart",
+        "frame": 5100,
+        "frame_start": 5080,
+        "frame_end": 5115,
+        "cart_count": 1,
+        "encounter_id": "cargo_cart:20260824_093516:f005080",
+        "state": "moving",
+        "supersedes": [
+          "event:20260824_093516:online-person:005099:120"
+        ],
+        "evidence_frames": [
+          5080,
+          5100,
+          5115
+        ]
+      }
+    },
+    {
+      "event_id": "audit:cargo_cart:20260825_093309:f005336",
+      "session_id": "20260825_093309",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:011",
+      "position_m": [
+        -37.868,
+        6.729,
+        -0.127
+      ],
+      "frame": 5336,
+      "frame_start": 5310,
+      "frame_end": 5346,
+      "start_s": 1787622418.471594,
+      "end_s": 1787622422.075953,
+      "summary_zh": "草地岔路，一人推着载有纸袋的三层手推车从广场方向经过。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260825_093309/rgb/005310.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260825_093309/rgb/005336.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260825_093309/rgb/005346.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "cargo_cart",
+        "frame": 5336,
+        "frame_start": 5310,
+        "frame_end": 5346,
+        "cart_count": 1,
+        "encounter_id": "cargo_cart:20260825_093309:f005310",
+        "state": "moving",
+        "supersedes": [
+          "event:20260825_093309:online-person:005315:63"
+        ],
+        "evidence_frames": [
+          5310,
+          5336,
+          5346
+        ]
+      }
+    },
+    {
+      "event_id": "audit:cargo_cart:20260827_093335:f003435",
+      "session_id": "20260827_093335",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:008",
+      "position_m": [
+        -52.785,
+        59.012,
+        -0.219
+      ],
+      "frame": 3435,
+      "frame_start": 3405,
+      "frame_end": 3470,
+      "start_s": 1787795069.4403837,
+      "end_s": 1787795075.9481204,
+      "summary_zh": "出口停车标牌旁，一人将装有纸袋的三层手推车推向大巴停放区。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/003405.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/003435.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/003461.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/003470.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "cargo_cart",
+        "frame": 3435,
+        "frame_start": 3405,
+        "frame_end": 3470,
+        "cart_count": 1,
+        "encounter_id": "cargo_cart:20260827_093335:f003405",
+        "state": "moving",
+        "supersedes": [
+          "event:20260827_093335:online-person:003401:25"
+        ],
+        "evidence_frames": [
+          3405,
+          3435,
+          3461,
+          3470
+        ]
+      }
+    },
+    {
+      "event_id": "audit:cargo_cart:20260914_111154:f000870",
+      "session_id": "20260914_111154",
+      "event_type": "human_object_interaction",
+      "place_id": "place:map_v1:002",
+      "position_m": [
+        24.84,
+        -36.964,
+        -1.385
+      ],
+      "frame": 870,
+      "frame_start": 824,
+      "frame_end": 880,
+      "start_s": 1789355620.3997657,
+      "end_s": 1789355626.0065951,
+      "summary_zh": "一名白衬衫男子拉着一辆蓝色平板手推车运送灭火器，从停车路口沿路锥旁经过，从画面右下方离开。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000824.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000843.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000860.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000870.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000872.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000876.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000880.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "action_kind": "cargo_cart",
+        "frame": 870,
+        "frame_start": 824,
+        "frame_end": 880,
+        "cart_count": 1,
+        "encounter_id": "cargo_cart:20260914_111154:f000824",
+        "state": "moving",
+        "supersedes": [
+          "event:20260914_111154:online-person:000822:13"
+        ],
+        "evidence_frames": [
+          824,
+          843,
+          860,
+          870,
+          872,
+          876,
+          880
+        ],
+        "track_id": 11,
+        "track_frame_start": 863,
+        "track_frame_end": 872,
+        "position_start": [
+          26.006,
+          -38.055,
+          -1.085
+        ],
+        "position_end": [
+          24.84,
+          -36.964,
+          -1.385
+        ],
+        "displacement_m": 1.6,
+        "position_source": "dynamic_track_last_point",
+        "vehicle_color": "blue",
+        "mp4_last_visible_frame": 2649,
+        "track_source": "realtime/runs/patrol-08-26/20260914_111154/live/dynamic_tracks.json"
+      }
+    },
+    {
+      "event_id": "audit:parking_review:20260914_111154:f001079",
+      "session_id": "20260914_111154",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:003",
+      "position_m": [
+        37.1,
+        -42.06,
+        -0.14
+      ],
+      "frame": 1079,
+      "frame_start": 960,
+      "frame_end": 1234,
+      "start_s": 1789355634.0161927,
+      "end_s": 1789355661.4492111,
+      "summary_zh": "雕塑方向的路口可见成排电动车。相邻直路的 039 号位在 9 月 11 日 15:19 是白车，9 月 14 日 11:14 已换成深色车，无法核实是否为所问车位或具体驶离日期。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000960.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/000994.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/001079.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/001208.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260914_111154/rgb/001234.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/001360.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260911_151539/rgb/001386.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "review_subject": "parking_check",
+        "backfill_source": "rgb_mp4_review",
+        "frame": 1079,
+        "frame_start": 960,
+        "frame_end": 1234,
+        "position_source": "camera_pose",
+        "adjacent_slot": "039",
+        "prior_session_id": "20260911_151539",
+        "prior_frame": 1386,
+        "direct_departure": false
+      }
+    },
+    {
+      "event_id": "audit:cargo_transfer:20260827_093335:f003637",
+      "session_id": "20260827_093335",
+      "event_type": "cargo_transfer",
+      "place_id": "place:map_v1:008",
+      "position_m": [
+        -53.5083,
+        67.5828,
+        0.2836
+      ],
+      "frame": 3637,
+      "frame_start": 3587,
+      "frame_end": 3667,
+      "start_s": 1787795087.6609528,
+      "end_s": 1787795095.6706583,
+      "summary_zh": "大巴停车场，一人从三层手推车上取下黄色袋装物，俯身向打开的大巴侧舱内放置，随后推车上可见的袋子减少。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/003587.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/003616.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/003622.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/003630.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/003637.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/003649.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260827_093335/rgb/003667.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "position_source": "camera_pose",
+        "frame": 3637,
+        "frame_start": 3587,
+        "frame_end": 3667,
+        "evidence_frames": [
+          3587,
+          3616,
+          3622,
+          3630,
+          3637,
+          3649,
+          3667
+        ],
+        "source_samples": [
+          {
+            "frame": 3587,
+            "mp4_frame": 10769,
+            "mp4_offset_s": 358.967,
+            "captured_at": "2026-08-27T09:44:47.660+08:00"
+          },
+          {
+            "frame": 3616,
+            "mp4_frame": 10856,
+            "mp4_offset_s": 361.867,
+            "captured_at": "2026-08-27T09:44:50.564+08:00"
+          },
+          {
+            "frame": 3622,
+            "mp4_frame": 10874,
+            "mp4_offset_s": 362.467,
+            "captured_at": "2026-08-27T09:44:51.165+08:00"
+          },
+          {
+            "frame": 3630,
+            "mp4_frame": 10898,
+            "mp4_offset_s": 363.267,
+            "captured_at": "2026-08-27T09:44:51.966+08:00"
+          },
+          {
+            "frame": 3637,
+            "mp4_frame": 10928,
+            "mp4_offset_s": 364.267,
+            "captured_at": "2026-08-27T09:44:52.667+08:00"
+          },
+          {
+            "frame": 3649,
+            "mp4_frame": 10955,
+            "mp4_offset_s": 365.167,
+            "captured_at": "2026-08-27T09:44:53.868+08:00"
+          },
+          {
+            "frame": 3667,
+            "mp4_frame": 11016,
+            "mp4_offset_s": 367.2,
+            "captured_at": "2026-08-27T09:44:55.670+08:00"
+          }
+        ],
+        "source_video": "data/original-recordings/20260827_093335/realsense.mp4",
+        "transfer_confirmed": true,
+        "action_kind": "cargo_transfer",
+        "transfer_from": "handcart",
+        "transfer_to": "bus",
+        "cargo": "袋装物"
+      }
+    },
+    {
+      "event_id": "audit:unloading_check:20260819_093909:f001257",
+      "session_id": "20260819_093909",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:003",
+      "position_m": [
+        30.4718,
+        -41.1606,
+        -0.3543
+      ],
+      "frame": 1257,
+      "frame_start": 1097,
+      "frame_end": 1304,
+      "start_s": 1787103665.2071023,
+      "end_s": 1787103685.9320836,
+      "summary_zh": "路边停车位，一名戴黄色安全帽的人探入白色面包车尾部，又拉下尾门。无法辨认有货物从车厢搬出。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/001097.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/001151.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/001195.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/001237.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/001257.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/001287.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260819_093909/rgb/001304.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "position_source": "camera_pose",
+        "frame": 1257,
+        "frame_start": 1097,
+        "frame_end": 1304,
+        "evidence_frames": [
+          1097,
+          1151,
+          1195,
+          1237,
+          1257,
+          1287,
+          1304
+        ],
+        "source_samples": [
+          {
+            "frame": 1097,
+            "mp4_frame": 3306,
+            "mp4_offset_s": 110.2,
+            "captured_at": "2026-08-19T09:41:05.207+08:00"
+          },
+          {
+            "frame": 1151,
+            "mp4_frame": 3468,
+            "mp4_offset_s": 115.6,
+            "captured_at": "2026-08-19T09:41:10.613+08:00"
+          },
+          {
+            "frame": 1195,
+            "mp4_frame": 3600,
+            "mp4_offset_s": 120.0,
+            "captured_at": "2026-08-19T09:41:15.018+08:00"
+          },
+          {
+            "frame": 1237,
+            "mp4_frame": 3726,
+            "mp4_offset_s": 124.2,
+            "captured_at": "2026-08-19T09:41:19.223+08:00"
+          },
+          {
+            "frame": 1257,
+            "mp4_frame": 3786,
+            "mp4_offset_s": 126.2,
+            "captured_at": "2026-08-19T09:41:21.226+08:00"
+          },
+          {
+            "frame": 1287,
+            "mp4_frame": 3876,
+            "mp4_offset_s": 129.2,
+            "captured_at": "2026-08-19T09:41:24.229+08:00"
+          },
+          {
+            "frame": 1304,
+            "mp4_frame": 3927,
+            "mp4_offset_s": 130.9,
+            "captured_at": "2026-08-19T09:41:25.932+08:00"
+          }
+        ],
+        "source_video": "data/original-recordings/20260819_093909/realsense.mp4",
+        "transfer_confirmed": false,
+        "review_subject": "unloading_check"
+      }
+    },
+    {
+      "event_id": "audit:unloading_check:20260820_151939:f002547",
+      "session_id": "20260820_151939",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:007",
+      "position_m": [
+        7.1478,
+        40.9869,
+        -0.4834
+      ],
+      "frame": 2547,
+      "frame_start": 2467,
+      "frame_end": 2557,
+      "start_s": 1787210651.6964684,
+      "end_s": 1787210660.7073293,
+      "summary_zh": "草地旁，一人掀起白色面包车尾门并俯身探入车厢。镜头随后移开，无法确认货物转移方向。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/002467.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/002487.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/002507.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/002527.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/002547.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260820_151939/rgb/002557.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "position_source": "camera_pose",
+        "frame": 2547,
+        "frame_start": 2467,
+        "frame_end": 2557,
+        "evidence_frames": [
+          2467,
+          2487,
+          2507,
+          2527,
+          2547,
+          2557
+        ],
+        "source_samples": [
+          {
+            "frame": 2467,
+            "mp4_frame": 7412,
+            "mp4_offset_s": 247.067,
+            "captured_at": "2026-08-20T15:24:11.696+08:00"
+          },
+          {
+            "frame": 2487,
+            "mp4_frame": 7472,
+            "mp4_offset_s": 249.067,
+            "captured_at": "2026-08-20T15:24:13.698+08:00"
+          },
+          {
+            "frame": 2507,
+            "mp4_frame": 7532,
+            "mp4_offset_s": 251.067,
+            "captured_at": "2026-08-20T15:24:15.701+08:00"
+          },
+          {
+            "frame": 2527,
+            "mp4_frame": 7592,
+            "mp4_offset_s": 253.067,
+            "captured_at": "2026-08-20T15:24:17.703+08:00"
+          },
+          {
+            "frame": 2547,
+            "mp4_frame": 7652,
+            "mp4_offset_s": 255.067,
+            "captured_at": "2026-08-20T15:24:19.706+08:00"
+          },
+          {
+            "frame": 2557,
+            "mp4_frame": 7682,
+            "mp4_offset_s": 256.067,
+            "captured_at": "2026-08-20T15:24:20.707+08:00"
+          }
+        ],
+        "source_video": "data/original-recordings/20260820_151939/realsense.mp4",
+        "transfer_confirmed": false,
+        "review_subject": "unloading_check"
+      }
+    },
+    {
+      "event_id": "audit:unloading_check:20260824_093516:f005020",
+      "session_id": "20260824_093516",
+      "event_type": "scene_review",
+      "place_id": "place:map_v1:001",
+      "position_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "frame": 5020,
+      "frame_start": 5012,
+      "frame_end": 5062,
+      "start_s": 1787536068.5909226,
+      "end_s": 1787536073.5969458,
+      "summary_zh": "旋转玻璃门前，一人推着载有纸袋的三层手推车向广场外侧行进。画面中没有看到在门口取下或交接货物。",
+      "evidence_paths": [
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/005012.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/005020.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/005031.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/005041.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/005052.png",
+        "/nvme/jialianzheng/park-memory/patrol-08-26/20260824_093516/rgb/005062.png"
+      ],
+      "status": "verified",
+      "attributes": {
+        "backfill_source": "rgb_mp4_review",
+        "position_source": "place_center",
+        "frame": 5020,
+        "frame_start": 5012,
+        "frame_end": 5062,
+        "evidence_frames": [
+          5012,
+          5020,
+          5031,
+          5041,
+          5052,
+          5062
+        ],
+        "source_samples": [
+          {
+            "frame": 5012,
+            "mp4_frame": 15044,
+            "mp4_offset_s": 501.467,
+            "captured_at": "2026-08-24T09:47:48.590+08:00"
+          },
+          {
+            "frame": 5020,
+            "mp4_frame": 15068,
+            "mp4_offset_s": 502.267,
+            "captured_at": "2026-08-24T09:47:49.391+08:00"
+          },
+          {
+            "frame": 5031,
+            "mp4_frame": 15101,
+            "mp4_offset_s": 503.367,
+            "captured_at": "2026-08-24T09:47:50.493+08:00"
+          },
+          {
+            "frame": 5041,
+            "mp4_frame": 15131,
+            "mp4_offset_s": 504.367,
+            "captured_at": "2026-08-24T09:47:51.494+08:00"
+          },
+          {
+            "frame": 5052,
+            "mp4_frame": 15165,
+            "mp4_offset_s": 505.5,
+            "captured_at": "2026-08-24T09:47:52.595+08:00"
+          },
+          {
+            "frame": 5062,
+            "mp4_frame": 15194,
+            "mp4_offset_s": 506.467,
+            "captured_at": "2026-08-24T09:47:53.596+08:00"
+          }
+        ],
+        "source_video": "data/original-recordings/20260824_093516/realsense.mp4",
+        "transfer_confirmed": false,
+        "review_subject": "unloading_check",
+        "landmark": "glass_door",
+        "camera_position_m": [
+          -33.1648,
+          2.9313,
+          0.1306
+        ],
+        "camera_place_id": "place:map_v1:011",
+        "encounter_id": "cargo_cart:20260824_093516:f005080",
+        "related_event_id": "audit:cargo_cart:20260824_093516:f005100",
+        "scope": "reviewed_frames_only"
+      }
+    }
+  ]
+}

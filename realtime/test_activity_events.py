@@ -22,9 +22,100 @@ from run_activity_events import (
     write_localized_humans,
 )
 from workspace_paths import PROJECT
+from v4_review_payload import activity_events, person_reviews
 
 
 class TestActivityEvents(unittest.TestCase):
+    def test_cart_is_checked_against_local_views_of_the_same_person(self):
+        person = {"bbox_xyxy": [70, 15, 115, 155], "confidence": .9}
+        passerby = {"bbox_xyxy": [200, 50, 245, 155], "confidence": .7}
+        records = [(i, t, None, [p]) for i, (t, p) in enumerate(
+            [(0, person), (.1, person), (.3, passerby), (.5, person), (2, person)])]
+        full = {"has_person": True, "object_class": "cart", "summary_zh": "正在推车"}
+
+        def check(record, _dataset):
+            vote = {"has_person": True, "object_class": "bag", "interacts_with_object": True}
+            if record[0]:
+                vote["summary_zh"] = "一人提袋。"
+            return {"frame": record[0], "vlm": vote}
+
+        with (TemporaryDirectory() as tmp, patch.object(humans, "blind_verdict", return_value=full),
+              patch.object(humans, "strict_review_view", side_effect=check)):
+            folder = Path(tmp)
+            (folder / "rgb").mkdir()
+            Image.new("RGB", (300, 200)).save(folder / "rgb/000000.png")
+            candidate = humans.review_cluster(records, folder, None, None, 60000, frame_size=(300, 200))
+        self.assertEqual(candidate["full_frame_vlm"], full)
+        self.assertEqual(candidate["vlm"]["interaction_evidence_frames"], [0, 3])
+        self.assertEqual(candidate["vlm"]["object_class"], "bag")
+        self.assertEqual(candidate["vlm"]["summary_zh"], "一人提袋。")
+
+    def test_complete_view_must_be_nearby_and_overlap_the_peak_person(self):
+        def person(frame, x1, x2, score):
+            return frame, frame / 10, None, [{"bbox_xyxy": [x1, 25, x2, 175], "confidence": score}]
+
+        records = [person(0, 225, 295, 0.94), person(12, 20, 90, 0.93),
+                   person(19, 212, 284, 0.88), person(20, 232, 300, 0.95)]
+        self.assertEqual(humans.representative_record(records, 300, 200)[0], 19)
+        self.assertEqual(humans.representative_record(records[-1:], 300, 200)[0], 20)
+
+    def test_published_activity_uses_one_frame_for_person_crop_and_full_image(self):
+        with TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            rgb = project / "data/rgb"
+            rgb.mkdir(parents=True)
+            root = project / "activity"
+            masks = root / "activity-masks"
+            masks.mkdir(parents=True)
+            (project / "poses.ndjson").write_bytes(b"test")
+            for i in (0, 1, 2):
+                Image.new("RGB", (320, 180), (0, i * 75, 0)).save(rgb / f"{i:06d}.png")
+            event_id = "event:session:ep:000000-000002"
+            (masks / "index.json").write_text(json.dumps({"by_event": {event_id: [
+                {"frame": 0, "preview": "bad.png"}]}}))
+            (masks / "bad.png").write_bytes(b"wrong person")
+            meta = {"frame_start": 0, "frame_end": 2, "frame_count": 2, "frame": 1,
+                    "boxes": [{"bbox_xyxy": [100, 30, 160, 140]}]}
+            event = {"event_id": event_id, "metadata": meta, "event_type": "human_activity",
+                     "summary_zh": "行走", "position_m": [0, 0, 0], "event_time_s": 1,
+                     "evidence_paths": ["data/rgb/000000.png", "data/rgb/000002.png"]}
+
+            def build():
+                (root / "events.json").write_text(json.dumps(
+                    {"session_id": "session", "dataset": "data", "events": [event]}))
+                assets = {}
+                rows, _ = activity_events(project, project, assets)
+                self.assertNotIn(masks / "bad.png", assets.values())
+                return rows[0]["evidence"], assets
+
+            proof, assets = build()
+            self.assertEqual([(a["kind"], a["frame"]) for a in proof[:3]],
+                             [("person_crop", 1), ("person_full", 1), ("original", 1)])
+            with Image.open(assets[Path(proof[0]["url"]).name]) as crop:
+                self.assertLess(crop.width, 320)
+            with Image.open(assets[Path(proof[1]["url"]).name]) as full:
+                self.assertEqual(full.size, (320, 180))
+                self.assertGreater(full.getpixel((96, 80))[0], 180)
+                self.assertLess(full.getpixel((130, 80))[0], 10)
+                self.assertAlmostEqual(full.getpixel((130, 80))[1], 75, delta=3)
+            meta.update(vlm={"evidence_frame": 0},
+                        strict_views=[{"frame": 0, "focus_bbox_xyxy": [10, 30, 50, 80]}])
+            proof, _ = build()
+            self.assertEqual([a["frame"] for a in proof[:3]], [0, 0, 0])
+            meta["strict_views"][0].pop("focus_bbox_xyxy")
+            proof, _ = build()
+            self.assertEqual(proof[0]["kind"], "original")
+            self.assertFalse(any(v.get("kind") == "person_crop" for v in proof))
+
+    def test_original_frame_corrections_are_scoped_to_the_run(self):
+        self.assertFalse(person_reviews("20260827_151638", "other-run"))
+        self.assertFalse(person_reviews("other-session", "59e96ec073a7b794"))
+        rows = person_reviews("20260827_151638", "59e96ec073a7b794")
+        for key, frame in (("ep:004514-004672", 4660), ("ep:004829-004975", 4968)):
+            self.assertEqual(rows[key]["frame"], frame)
+            self.assertEqual(len(rows[key]["boxes"]), 1)
+            self.assertIn("黑袋", rows[key]["summary_zh"])
+
     def test_event_masks_use_frame_metadata_when_evidence_is_a_renamed_link(self):
         event_id = "event:session:ep:000031-000178"
         events = {

@@ -143,6 +143,22 @@ class HistoryPlan(unittest.TestCase):
         self.assertEqual(combined["aliases"], {})
         self.assertEqual(len(combined["pending"]), 1)
 
+    def test_reviewed_sign_keeps_the_full_view_and_its_later_visit(self):
+        first, later = "20260813_152548", "20260827_151638"
+        full = f"entity:{first}:dsg:5692549928996307079"
+        blurry = f"entity:{first}:dsg:7998392938210001829"
+        self.visit(first, [full, blurry])
+        self.visit(later, [full])
+        self.db.execute("UPDATE entities SET class_name='sign'")
+        # Even a new automatic proposal in reverse order must keep the reviewed primary.
+        self.category["merges"].append(dict(
+            session_id=first, primary=blurry, members=[blurry, full], target="sign"
+        ))
+        result = plan(self.db, self.ground, self.category, self.sessions)
+        self.assertEqual(result["aliases"], {blurry: full})
+        self.assertEqual([(g["session_id"], g["entity_id"]) for g in result["groups"]], [(first, full)])
+        self.assertEqual(result["groups"][0]["reason"], "reviewed_same_sign")
+
     def test_failed_plane_needs_positive_vertical_evidence_and_no_valid_revisit(self):
         self.visit("first", "AB")
         self.ground["first"]["invalid"] = ["a", "b"]

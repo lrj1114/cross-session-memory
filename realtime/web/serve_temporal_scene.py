@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 from online_proxy import ForwardedRequestHandler, relay as online_relay
 from v4_review import DEFAULT_DB as V4_REVIEW_DB, ReviewStore, same_local_origin
-from qa_service import QAService, DB as QA_DB, LOG as QA_LOG
+from qa_service import QAService, PUBLISHED_DB as QA_DB, LOG as QA_LOG
 from web_paths import PROJECT, RUNTIME_ROOT, SCENE_ROOT as ROOT
 
 RECORDING_VIDEO_ROOT = PROJECT / 'new-system/261202-gaijin/261208-cross-session-memory/video-comparison'
@@ -246,6 +246,10 @@ def main():
     if asset.name != name or asset.suffix.lower() not in GUIDE_EXTENSIONS:
      return self.send({'error':'not found'},status=404)
     kind='text/plain' if name.endswith('.md') else 'application/xml' if name.endswith('.drawio') else mimetypes.guess_type(name)[0] or 'application/octet-stream'
+    # Older guide directories only link qa.html. Keep the QA bundle usable
+    # there and in a clean checkout without republishing the main map.
+    if name in {'qa.html','qa.css','qa.js','qa_map.js'} and not (guide_root/name).is_file():
+     return self.file(Path(__file__).with_name(name),kind)
     return self.file(guide_root/name,kind)
    if path in ('/', '/index.html'):
     entry='latest.html' if args.static and (guide_root/'latest.html').is_file() else 'index.html'

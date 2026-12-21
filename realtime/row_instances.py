@@ -202,6 +202,37 @@ def _contrast_score(green, box):
     return max(scores)
 
 
+def striped_cone_supported(green, box, *, contrast=None):
+    """Check the whole cone body before accepting a small patch of stripes.
+
+    Slats and foliage can have three local bands and a plausible ground plane.
+    Real cones have a dark rubber body and lower section, or broad, repeating
+    contrast across the face even when sunshine washes out the black rubber.
+    """
+    if green is None or box is None or len(box) != 4:
+        return False
+    x, y, u, v = map(round, box)
+    if not (0 <= x < u <= green.shape[1] and 0 <= y < v <= green.shape[0]):
+        return False
+    if v - y < 23 or not 0.35 <= (u - x) / (v - y) <= 1:
+        return False
+    if contrast is None:
+        contrast = _contrast_score(green, (x, y, u, v))
+    crop = cv2.resize(green[y:v, x:u], (24, 48))
+    panel = crop[7:38, 8:16]
+    spread = np.std(panel)
+    if contrast >= 0.27 and spread >= 60:
+        # A sunlit black stripe can register as gray. Enough of the panel
+        # still alternates between strongly separated bright and dark runs.
+        return True
+    return bool(
+        contrast >= 0.13
+        and np.mean(panel < 74) >= 0.22
+        and np.mean(crop[31:40, 8:16] < 76) >= 0.20
+        and spread >= 21
+    )
+
+
 def _sign_kind(img, box, cls):
     x, y, u, v = box
     w, h = u - x, v - y

@@ -361,8 +361,10 @@ def deduplicate_session_events(
         target = None
         for cur in reversed(merged):
             ct0, ct1 = _event_span(cur)
-            if t0 - ct1 > time_gap_s:
-                break
+            if t0 - ct1 > (35.0 if (is_cart and _looks_like_cart_event(cur)) else time_gap_s):
+                if t0 - ct1 > max(35.0, time_gap_s):
+                    break
+                continue
             cet = cur.get("event_type") or ""
             # Never merge cross-session state changes with activities
             if et == "object_state_change" or cet == "object_state_change":
@@ -392,10 +394,10 @@ def deduplicate_session_events(
             )
             if not same_type:
                 continue
-            cpos = _event_pos(cur)
+            cpos = cur.get("position_end") or _event_pos(cur)
             cents = _event_entities(cur)
             shared_entity = bool(ents and cents and (ents & cents))
-            eff_dist = 20.0 if (is_cart and _looks_like_cart_event(cur)) else dist_m
+            eff_dist = 32.0 if (is_cart and _looks_like_cart_event(cur)) else dist_m
             close_in_space = (
                 pos is not None
                 and cpos is not None
@@ -451,3 +453,118 @@ def deduplicate_session_events(
         if ev.get("id"):
             target.setdefault("merged_event_ids", []).append(ev["id"])
     return merged
+
+
+def detect_person_anchored_blue_carts(
+    bgr: np.ndarray,
+    person_boxes: list[list[float]],
+) -> list[list[float]]:
+    """Detect ground-level vivid-blue handcarts anchored to nearby persons' lower bodies.
+
+    Filters out tall streetlight poles (aspect ratio / sky band) and muted blue worker
+    shirts (upper torso exclusion + high-saturation cobalt threshold). Returns merged
+    [x1, y1, x2, y2, area] boxes.
+    """
+    if bgr is None or bgr.size == 0 or not person_boxes:
+        return []
+    h, w = bgr.shape[:2]
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    mask = (
+        (hsv[:, :, 0] >= 95)
+        & (hsv[:, :, 0] <= 116)
+        & (hsv[:, :, 1] >= 145)
+        & (hsv[:, :, 2] >= 85)
+    ).astype(np.uint8) * 255
+    mask[: int(h * 0.24), :] = 0
+    k = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, k)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+
+    num_labels, _, stats, _ = cv2.connectedComponentsWithStats(mask)
+    raw = []
+    for i in range(1, num_labels):
+        x, y, bw, bh, area = stats[i]
+        if area < 65 or bw < 8 or bh < 6:
+            continue
+        ar = bh / max(1, bw)
+        if ar > 1.7 or ar < 0.18:
+            continue
+        cx, cy = x + bw * 0.5, y + bh * 0.5
+        near_person = False
+        for px1, py1, px2, py2 in person_boxes:
+            pw, ph = px2 - px1, py2 - py1
+            if (px1 <= cx <= px2) and (cy < py1 + ph * 0.50):
+                continue
+            if (px1 - max(35.0, pw * 1.4) <= cx <= px2 + max(35.0, pw * 1.4)) and (
+                py1 + ph * 0.42 <= cy <= py2 + max(28.0, ph * 0.38)
+            ):
+                near_person = True
+                break
+        if near_person:
+            raw.append([float(x), float(y), float(x + bw), float(y + bh), float(area)])
+
+    merged: list[list[float]] = []
+    for b in sorted(raw, key=lambda r: -r[4]):
+        placed = False
+        for m in merged:
+            gx = max(0.0, max(b[0] - m[2], m[0] - b[2]))
+            gy = max(0.0, max(b[1] - m[3], m[1] - b[3]))
+            if gx <= 12.0 and gy <= 10.0 and (max(b[2], m[2]) - min(b[0], m[0])) <= 1.8 * max(b[2] - b[0], m[2] - m[0]):
+                m[0] = min(m[0], b[0])
+                m[1] = min(m[1], b[1])
+                m[2] = max(m[2], b[2])
+                m[3] = max(m[3], b[3])
+                m[4] += b[4]
+                placed = True
+                break
+        if not placed:
+            merged.append(b)
+    return merged
+
+
+def project_dynamic_box_3d(
+    box_xyxy: list[float],
+    depth_img: np.ndarray | None,
+    K_inv: np.ndarray,
+    pose: np.ndarray,
+    *,
+    cam_height_m: float = 1.35,
+    max_depth_m: float = 12.0,
+    max_ray_range_m: float = 32.0,
+) -> list[float] | None:
+    """Estimate 3D master coordinates for a dynamic ground object using RGB-D + ground-plane fallback."""
+    if pose is None or not np.isfinite(pose).all() or len(box_xyxy) < 4:
+        return None
+    x1, y1, x2, y2 = [float(v) for v in box_xyxy[:4]]
+    cx, cy = 0.5 * (x1 + x2), 0.5 * (y1 + y2)
+    R = pose[:3, :3].astype(np.float64)
+    cam = pose[:3, 3].astype(np.float64)
+    ground_z = float(cam[2] - cam_height_m)
+
+    if depth_img is not None and depth_img.size > 0:
+        h, w = depth_img.shape[:2]
+        ix1 = max(0, int(x1 + 0.15 * (x2 - x1)))
+        iy1 = max(0, int(y1 + 0.15 * (y2 - y1)))
+        ix2 = min(w, int(x2 - 0.15 * (x2 - x1)))
+        iy2 = min(h, int(y2 - 0.15 * (y2 - y1)))
+        patch = depth_img[iy1:iy2, ix1:ix2]
+        if patch.size > 0:
+            d = patch.astype(np.float64) / (1000.0 if patch.dtype == np.uint16 else 1.0)
+            valid = d[(d >= 1.2) & (d <= max_depth_m)]
+            if len(valid) >= max(8, 0.20 * patch.size):
+                z_cam = float(np.median(valid))
+                p_w = R @ ((K_inv @ np.array([cx, cy, 1.0])) * z_cam) + cam
+                if abs(p_w[2] - ground_z) <= 1.2:
+                    return [float(p_w[0]), float(p_w[1]), float(p_w[2])]
+
+    d_w = R @ (K_inv @ np.array([cx, y2, 1.0]))
+    if d_w[2] >= -0.02:
+        return None
+    t = (ground_z - cam[2]) / d_w[2]
+    if t <= 0:
+        return None
+    p_w = cam + t * d_w
+    horiz = math.hypot(p_w[0] - cam[0], p_w[1] - cam[1])
+    if horiz < 1.5 or horiz > max_ray_range_m:
+        return None
+    return [float(p_w[0]), float(p_w[1]), float(ground_z)]

@@ -5,12 +5,15 @@ from __future__ import annotations
 
 import argparse
 import base64
+from contextlib import closing, nullcontext
 import hashlib
+from html import escape as html_escape
 import json
 import os
 import shutil
 import sqlite3
 from functools import partial
+from itertools import pairwise
 from pathlib import Path
 from uuid import uuid4
 
@@ -20,9 +23,10 @@ import numpy as np
 from build_memory import run_fingerprint
 from evaluate_realtime import load_gt_phase2_objects, match_objects
 from history_crops import prepare_history_crops, read_history_map
+from map_changes import map_change_events
 from retrieval import DEFAULT_DB, Memory
 from v4_review_payload import build_review_payload, comparison_file
-from workspace_paths import CROSS_SESSION, HERE, PROJECT
+from workspace_paths import CROSS_SESSION, CURRENT_PATROL, HERE, PROJECT, history_from_qa
 
 CLASS_ZH = {
     "barrier": "围挡/路障",
@@ -65,6 +69,19 @@ FURNITURE_DIR = HERE / "runs/full-0827-v41-furniture-reviewed"
 CURRENT_RUNS = (GROUND_DIR, VIEWS_DIR, ASSETS_DIR, INSTANCES_DIR, FURNITURE_DIR, GROUPED_DIR, V41_DIR)
 P2_DATASET = PROJECT / "daaam-runtime/multi-session-20261031/datasets/20260827_151638"
 REVIEWED_DB = HERE / "backup/master_memory-reviewed.sqlite3"
+INCREMENTAL_RUN = HERE / "runs/phase2-0814-current/live"
+INCREMENTAL_MANIFEST = HERE / "runs/showcase-incremental.json"
+
+
+def reviewed_rope_paths(session, track_scope):
+    """Track numbers are local to a replay. Only use its frame-verified paths."""
+    source = HERE / "reviews" / f"{session[:8]}-ropes.json"
+    if not source.is_file():
+        return []
+    data = json.loads(source.read_text(encoding="utf-8"))
+    if (data["session_id"], data["track_scope"]) != (session, track_scope):
+        return []
+    return data["paths"]
 
 
 def make_crop_jpeg(frame_idx: int, box: list[int], view=None, member_boxes=None, dataset=P2_DATASET) -> bytes:
@@ -116,7 +133,8 @@ def make_crop_jpeg(frame_idx: int, box: list[int], view=None, member_boxes=None,
     return buf.tobytes() if ok else b""
 
 
-def build_v4_payload(run: Path, *, inline_crops: bool) -> tuple[dict, dict[str, Path]]:
+def build_v4_payload(run: Path, *, inline_crops: bool, output_dir=None) -> tuple[dict, dict[str, Path]]:
+    output = output_dir or run
     eval_data = json.loads((run / "evaluation.json").read_text(encoding="utf-8"))
     tracks = json.loads((run / "tracks.json").read_text(encoding="utf-8"))
     from track_quality import select_run
@@ -153,7 +171,7 @@ def build_v4_payload(run: Path, *, inline_crops: bool) -> tuple[dict, dict[str, 
         "recall": len(selected_matches) / len(gt_objs),
         "precision": len(selected_matches) / max(1, len(selected)),
     }
-    (run / "quality.json").write_text(
+    (output / "quality.json").write_text(
         json.dumps(
             {
                 **summary,
@@ -177,7 +195,7 @@ def build_v4_payload(run: Path, *, inline_crops: bool) -> tuple[dict, dict[str, 
         crops = list(pool.map(track_crop, tracks))
 
     crop_assets = {}
-    crop_dir = run / "track-crops"
+    crop_dir = output / "track-crops"
     if not inline_crops:
         crop_dir.mkdir(exist_ok=True)
 
@@ -277,9 +295,35 @@ def build_v4_payload(run: Path, *, inline_crops: bool) -> tuple[dict, dict[str, 
 
 V4_CSS = """
 <style id="v4-showcase-style">
+#source-image.track-preview { width:auto; max-width:100%; max-height:240px; height:auto; margin:auto; }
+.ev-modal-pair.person-evidence img { max-height:60vh; object-fit:contain; }
+.ev-modal-pair .period-evidence-image.marked img { height:auto;max-height:none; }
+@media(min-width:861px) {
+  .ev-modal-pair.person-evidence { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .ev-modal-pair.person-evidence .ev-modal-col { grid-column:span 3; }
+  .ev-modal-pair.person-evidence .ev-modal-col:first-child { grid-column:span 2; }
+  .ev-modal-pair.person-evidence .ev-modal-col:nth-child(2) { grid-column:span 4; }
+  .ev-modal-pair.person-evidence .ev-modal-col:first-child img { height:50vh; }
+}
+#event-compare-photos img.person-evidence { max-height:32vh; object-fit:contain; }
 .v4-banner{margin:10px 16px 0;padding:12px 16px;background:linear-gradient(135deg,#0f3b47,#17596a);color:#fff;border-radius:10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 4px 14px rgba(15,59,71,.16)}
 .v4-group-detail{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
-.v4-kpis{display:flex;flex-wrap:wrap;gap:10px}
+.v4-kpis{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.v4-kpis[hidden],#inc-report[hidden],#inc-report>summary[hidden],.incremental-stats[hidden],#inc-group-menu[hidden],#inc-vehicles[hidden]{display:none}
+#inc-report{font-size:13px;line-height:1.7;flex:1 1 690px}
+#inc-report:not([open]){flex-basis:300px}
+#inc-report summary{cursor:pointer}
+#inc-report>summary:not([hidden])~.incremental-stats{border-top:1px solid #ffffff40;padding-top:6px;margin-top:6px}
+#inc-vehicles,#inc-areas{margin:4px 0 10px;padding:9px;border:1px solid #c7dddd;border-radius:7px;background:#f6faf9;line-height:1.55}
+#inc-vehicles summary,#inc-areas summary{cursor:pointer;font-weight:650;font-size:14px;color:#155e66}
+#inc-vehicles small{display:block;font-size:12px;color:#466369;margin:4px 0}
+#inc-vehicles button{width:100%;padding:7px 5px;font-size:13px;line-height:1.45;text-align:left}
+#inc-vehicles button span{display:block;font-size:12px}
+#inc-vehicles button:hover{background:#e3f3f0}
+#inc-vehicles details{margin-top:8px}
+#inc-vehicles a{display:inline-block;font-size:13px;color:#125c65;margin-top:6px}
+.incremental-stats b{color:#ffe082}
+.incremental-stats p{margin:5px 0 0}
 .v4-kpi{background:rgba(255,255,255,.12);padding:6px 11px;border-radius:7px;font-size:12px;line-height:1.4}
 .v4-kpi b{display:block;font-size:14px;color:#ffe082}
 .v4-actions{display:flex;gap:8px;flex-wrap:wrap}
@@ -327,13 +371,25 @@ V4_CSS = """
 #v4-frame-viewer #v4-frame-photo{cursor:zoom-out}
 #v4-frame-image{display:block;width:100%;height:auto}
 #v4-frame-box,.v4-section-box{position:absolute;box-sizing:border-box;pointer-events:none;border:2px solid #ffda00;box-shadow:0 0 0 1px #261f05,inset 0 0 0 1px #261f05}
-.map-source-bar{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}
+.period-toolbar .map-source-bar{display:contents}
+.period-toolbar #map-view-controls:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.period-toolbar #current-event-control:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.period-toolbar [aria-pressed=true]{color:white;background:#116d5b;border-color:#116d5b}
+.current-map .map-source-bar,.current-map #compare-label{display:none}
+#entity-history .current-visits{display:flex;gap:4px;flex-wrap:wrap;margin:5px 0}
+#entity-history .current-visits button{margin:0;padding:4px 6px}
+#ev-modal-img{max-height:calc(94dvh - 90px);object-fit:contain}
+.period-toolbar .source-chip{white-space:nowrap}
 .source-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid #b9cdcb;border-radius:999px;background:#fff;color:#183943;font-size:13px;font-weight:600;cursor:pointer;user-select:none;transition:all .15s}
 .source-chip:hover{border-color:#0f5e6e;background:#f2faf8}
 .source-chip.active{background:#0f5e6e;border-color:#0f5e6e;color:#fff}
 .source-chip.realtime.active{background:#157f5d;border-color:#157f5d;color:#fff}
 .source-chip input{margin:0;accent-color:#0f5e6e;cursor:pointer}
-.source-presets{display:inline-flex;align-items:center;gap:4px;margin-left:4px;padding-left:8px;border-left:1px solid #d5e2df}
+.source-presets{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;margin-left:4px;padding-left:8px;border-left:1px solid #d5e2df}
+.incremental-chip{display:inline-flex;align-items:stretch;white-space:nowrap}
+.incremental-chip .source-chip{border-radius:18px 0 0 18px;padding-right:8px}
+.incremental-chip .source-preset{border-radius:0 18px 18px 0;padding:3px 8px 3px 6px;border-left:0}
+.incremental-chip .source-chip.active + button{background:#e1f4ec;color:#075740;border-color:#157f5d}
 .source-preset{padding:4px 8px;border:1px solid #c5d6d2;border-radius:6px;background:#f7fbfa;color:#234f57;font-size:12px;cursor:pointer}
 .source-preset:hover{background:#e7f3f0;border-color:#0f5e6e}
 </style>
@@ -783,6 +839,7 @@ V4_SCRIPT = r"""
     }
     visibleTracks = filtered;
     visibleMarkers = visibleTracks.filter(t=>!t.is_group_overview);
+    updateRopeLinks();
     window.__V4_VISIBLE_COUNT__ = visibleMarkers.length;
     if (!filtered.includes(window.selectedV4Track) && !visibleMarkers.includes(window.selectedV4Track) && !window.selectedV4Track?.group?.member_track_ids.every(id=>visibleMarkers.includes(tracksById.get(id)))) window.selectedV4Track = null;
     window.hoveredV4Track = null;
@@ -890,41 +947,56 @@ V4_SCRIPT = r"""
     clearTimeout(searchTimer);
     searchTimer = setTimeout(filterV4Tracks, 120);
   };
-  // Convert v4.1 realtime activity events into map-compatible event records
+  // Preserve the evidence frame independently of the activity time span.
   const v4MapEvents = (V4.review?.events || [])
-    .filter(e => e.source === 'v4' && Array.isArray(e.position_m) && e.position_m.length >= 2)
+    .filter(e => e.source === 'v4' && e.status === 'accepted' && Array.isArray(e.position_m) && e.position_m.length >= 2)
     .map((e, idx) => {
       const evList = Array.isArray(e.evidence) ? e.evidence : [];
-      const overlay = evList.find(x => x.url && String(x.label || '').includes('掩码叠图'))?.url || evList[0]?.url || '';
-      const fullImg = evList.find(x => x.url && x.frame)?.url || overlay;
+      const person = ['human_activity','human_object_interaction'].includes(e.event_type);
+      const photo = evList.find(x => x.kind === 'person_full');
+      const crop = evList.find(x => x.kind === 'person_crop');
+      const original = evList.find(x => x.url && x.frame != null);
+      const views = !person ? undefined : photo && crop && photo.frame === crop.frame
+        ? [crop, photo].map(x => ({image:x.url, frame:x.frame, caption:x.label}))
+        : original ? [{image: original.url, frame:Number(original.frame),
+            caption:`原图 · 第 ${Number(original.frame)} 帧 · 缺少对应人物框`}] : [];
       const fStart = e.frame_start ?? 0;
       const fEnd = e.frame_end ?? fStart;
       const tStart = e.event_time_s || 0;
-      const dur = Math.max(0.1, Math.round((fEnd - fStart) * 0.1 * 10) / 10);
-      const tEnd = tStart + dur;
+      const dur = e.duration_s ?? Math.max(0.1, (fEnd - fStart) / 10);
+      const tEnd = e.timestamp_end ?? (tStart + dur);
+      const origin = e.activity_source === 'online' ? '在线活动' : '活动回放';
       const ev = {
         id: e.id,
         index: `v4-${idx + 1}`,
         event_type: e.event_type || 'human_activity',
-        label: `[v4.1 实时] ${e.summary || e.event_type}`,
+        label: `[v4.1 ${origin}] ${e.summary || e.event_type}`,
+        activity_source: e.activity_source,
         description: e.summary || '',
         summary_zh: e.summary || '',
         position: e.position_m.length === 3 ? e.position_m : [e.position_m[0], e.position_m[1], 0],
         session_id: e.session_id || V4.review.track_session,
-        frame: fStart,
+        frame: views?.[0]?.frame ?? fStart,
         frame_start: fStart,
         frame_end: fEnd,
-        frame_count: Math.max(1, fEnd - fStart + 1),
+        frame_count: e.frame_count ?? Math.max(1, fEnd - fStart + 1),
         duration_s: dur,
         timestamp: tStart,
         timestamp_end: tEnd,
+        first: tStart,
+        last: tEnd,
         timestamp_s: tStart,
         start_s: tStart,
         end_s: tEnd,
-        displacement_m: 0,
-        crop: overlay,
-        full_thumb: fullImg,
-        nearby_summary: e.interaction_basis ? `实时提取 (${e.interaction_basis})` : 'v4.1 实时提取',
+        displacement_m: null,
+        max_conf: e.max_conf,
+        nearby_objects: e.nearby_objects,
+        crop: person ? views[0]?.image : evList[0]?.url,
+        full_thumb: person ? views[1]?.image : original?.url,
+        evidence_views: views,
+        is_person_evidence: person,
+        nearby_summary: origin + (e.model_summary ? ' · 已核对原帧' : ' · 模型提取'),
+        reviewed_summary: Boolean(e.model_summary),
         status: e.status || 'accepted',
         source: 'v4',
         is_v4_event: true,
@@ -943,7 +1015,7 @@ V4_SCRIPT = r"""
       id: z.id,
       index: `Z${idx + 1}`,
       event_type: 'construction_zone',
-      label: `[${isRt ? '实时施工区' : '08-13 施工区'} · 约${Math.round(z.area_m2 || 0)}m²] ${z.summary_zh || '施工场景'}`,
+      label: `[${isRt ? (V4.runtime?.incremental ? '08-27 在线施工区' : '08-27 期末汇总施工区') : '08-13 施工区'} · 约${Math.round(z.area_m2 || 0)}m²] ${z.summary_zh || '施工场景'}`,
       description: z.summary_zh || '',
       summary_zh: z.summary_zh || '',
       position: z.position || [0, 0, 0],
@@ -957,6 +1029,8 @@ V4_SCRIPT = r"""
       duration_s: Math.max(0.1, Math.round((tEnd - tStart) * 10) / 10),
       timestamp: tStart,
       timestamp_end: tEnd,
+      first: tStart,
+      last: tEnd,
       timestamp_s: tStart,
       start_s: tStart,
       end_s: tEnd,
@@ -985,30 +1059,49 @@ V4_SCRIPT = r"""
         z.frame_start = Math.min(z.frame_start, ev.frame_start);
         z.frame_end = Math.max(z.frame_end, ev.frame_end);
         z.frame_count = Math.max(1, z.frame_end - z.frame_start + 1);
+        z.first = Math.min(z.first, ev.first);
+        z.last = Math.max(z.last, ev.last);
         z.duration_s = Math.max(0.1, Math.round((z.frame_end - z.frame_start) * 0.1 * 10) / 10);
-        z.nearby_summary += ' · 含施工人员活动';
+        z.nearby_summary += ' · 附近有人员活动';
         return false;
       }
     }
     return true;
   });
-  window.__V4_MAP_EVENTS__ = filteredV4Events.concat(rtZones);
+  const changes = V4.change_events || [];
+  for (const ev of changes) eventsById.set(ev.id, ev);
+  window.__V4_MAP_EVENTS__ = filteredV4Events.concat(rtZones, changes);
   window.__V4_VISIBLE_COUNT__ = V4.tracks.filter(t => !t.is_group_overview).length;
 
-  const mapSources = window.__MAP_SOURCES__ || (window.__MAP_SOURCES__ = { p1: true, p2: true, v4: false });
+  const sourceKeys = ['p1', ...incKeys.values(), 'p2', 'v4'];
+  const mapSources = window.__MAP_SOURCES__ = {};
   const tracksOnMap = () => Boolean(document.getElementById('layer-objects')?.checked && mapSources.v4);
   const v4Panel = document.getElementById('v4-panel');
 
   function syncSourceUI() {
-    const map = { p1: 'src-p1', p2: 'src-p2', v4: 'src-v4' };
-    for (const [k, id] of Object.entries(map)) {
-      const cb = document.getElementById(id);
-      if (!cb) continue;
+    syncCurrentControls();
+    for (const k of sourceKeys) {
+      const cb = document.getElementById('src-'+k);
       cb.checked = Boolean(mapSources[k]);
       cb.closest('.source-chip')?.classList.toggle('active', Boolean(mapSources[k]));
     }
     const groupWrap = document.getElementById('v4-array-controls');
-    if (groupWrap) groupWrap.classList.toggle('hidden', !mapSources.v4 && !mapSources.p1 && !mapSources.p2);
+    if (groupWrap) groupWrap.classList.toggle('hidden',
+        !sourceKeys.some(k => mapSources[k]) && !(currentMode && latestMap.groups?.length));
+    const selected = selectedIncrementals();
+    updateIncMenu(selected);
+    const report = document.getElementById('inc-report');
+    const summary = report.querySelector('summary');
+    report.hidden = !selected.length;
+    summary.hidden = selected.length < 2;
+    summary.textContent = '查看所选 ' + selected.length + ' 期增量的运行指标与明细下载';
+    report.open = selected.length === 1;
+    for (const stats of document.querySelectorAll('[data-inc-stats]')) {
+      stats.hidden = !mapSources[stats.dataset.incStats];
+    }
+    document.querySelector('.v4-kpis').hidden = !mapSources.v4;
+    const qa = document.getElementById('qa-tab');
+    qa.textContent = '记忆问答 ↗';
     const groupMenuEl = document.getElementById('v4-group-menu');
     if (groupMenuEl) groupMenuEl.style.display = mapSources.v4 ? '' : 'none';
     if (v4Panel) v4Panel.classList.toggle('hidden', !mapSources.v4);
@@ -1018,62 +1111,66 @@ V4_SCRIPT = r"""
 
   function applyMapSources(updateURL = true) {
     syncSourceUI();
-    const targetPeriod = (mapSources.p1 && mapSources.p2)
-      ? 'all'
-      : (mapSources.p1 ? '20260813_152548' : '20260827_151638');
-    if (typeof showPeriod === 'function') {
-      showPeriod(targetPeriod, updateURL && (mapSources.p1 || mapSources.p2));
-    }
-    if (!mapSources.v4) {
-      window.selectedV4Track = null;
-      window.hoveredV4Track = null;
-      discardFrame();
-    } else {
-      filterV4Tracks(false);
-    }
-    if (typeof setEventSource === 'function') setEventSource();
-    if (typeof describePeriod === 'function') describePeriod();
-    if (typeof refreshHistoryPanels === 'function') refreshHistoryPanels();
-    if (typeof sync3DObjects === 'function') sync3DObjects();
-    if (typeof sync3DPeriod === 'function') sync3DPeriod();
+    const targetPeriod = selectedViews()[0] || '20260827_151638';
+    clearTrackSelection();
+    window.selectedCartTrack = window.hoveredCartTrack = null;
+    showPeriod(targetPeriod, false);
+    if (!mapSources.v4) updateRopeLinks();
+    else filterV4Tracks(false);
+    window.dispatchEvent(new Event('map-sources-changed'));
     if (typeof layers === 'function') layers();
     if (typeof scheduleFlat === 'function') scheduleFlat();
     if (updateURL) {
       const url = new URL(location.href);
-      if (mapSources.v4 && !mapSources.p1 && !mapSources.p2) {
-        if (url.hash !== '#regression') url.hash = 'v4';
-      } else if (url.hash === '#v4') {
+      for (const name of ['session_id','event_session','sources','object_id','event_id','entity_id','group','track']) {
+        url.searchParams.delete(name);
+      }
+      const selected = sourceKeys.filter(k=>mapSources[k]);
+      if (currentMode) {
+        setCurrentQuery(url);
+      } else if (selected.length === 1 && !mapSources.v4) {
+        const sid = incById.get(targetPeriod)?.session_id || targetPeriod;
+        url.searchParams.set('session_id',sid);
+        if (sid !== targetPeriod) url.searchParams.set('sources',selected[0]);
+      }
+      else if (latestMap || !(selected.length===2 && mapSources.p1 && mapSources.p2)) {
+        url.searchParams.set('sources',selected.join(','));
+      }
+      if (url.hash.startsWith('#object=') || ['#v4','#regression'].includes(url.hash)) {
         url.hash = document.getElementById('layer-districts')?.checked ? 'areas' : '';
       }
+      if (mapSources.v4 && selected.length === 1 && !url.hash) url.hash = 'v4';
       history.replaceState(null, '', url);
     }
   }
   window.applyMapSources = applyMapSources;
   window.setMapSources = (next, updateURL = true) => {
-    mapSources.p1 = Boolean(next.p1);
-    mapSources.p2 = Boolean(next.p2);
-    mapSources.v4 = Boolean(next.v4);
+    currentMode = Boolean(latestMap && next.current);
+    for (const k of sourceKeys) mapSources[k] = Boolean(next[k]);
     applyMapSources(updateURL);
   };
   window.ensureV4SourceOn = () => {
     if (!mapSources.v4) {
+      currentMode = false;
       mapSources.v4 = true;
       applyMapSources(true);
     }
   };
 
-  for (const [k, id] of [['p1', 'src-p1'], ['p2', 'src-p2'], ['v4', 'src-v4']]) {
-    const cb = document.getElementById(id);
-    if (cb) {
-      cb.addEventListener('change', () => {
-        mapSources[k] = cb.checked;
-        applyMapSources(true);
-      });
-    }
+  for (const k of sourceKeys) {
+    const cb = document.getElementById('src-'+k);
+    cb.addEventListener('change', () => {
+      currentMode = false;
+      mapSources[k] = cb.checked;
+      applyMapSources(true);
+    });
+  }
+  for (const key of incKeys.values()) {
+    document.getElementById('preset-'+key).addEventListener('click', () => window.setMapSources({[key]:true}));
   }
   document.getElementById('preset-slow')?.addEventListener('click', () => window.setMapSources({ p1: true, p2: true, v4: false }));
   document.getElementById('preset-v4')?.addEventListener('click', () => window.setMapSources({ p1: false, p2: false, v4: true }));
-  document.getElementById('preset-all')?.addEventListener('click', () => window.setMapSources({ p1: true, p2: true, v4: true }));
+  document.getElementById('preset-all')?.addEventListener('click', () => window.setMapSources(Object.fromEntries(sourceKeys.map(k=>[k,true]))));
 
   function refreshTrackFilter() {
     if (v4Panel && !v4Panel.classList.contains('hidden') && document.getElementById('v4-filter-review').value !== 'all') {
@@ -1113,14 +1210,36 @@ V4_SCRIPT = r"""
     };
   }
   // Initialize source selection based on URL hash / query
-  if (location.hash === '#v4' || location.hash === '#regression') {
+  const requestedEvent = currentEventFromURL() || eventsById.get(MAP.event_aliases?.[params.get('event_id')] || params.get('event_id'));
+  const requestedInc = incKeys.get(viewId(requestedEvent) || viewId(initialObject));
+  setupCurrentControls();
+  if (useCurrentByDefault(requestedEvent, initialObject)) {
+    selectCurrentSession(requestedEvent?.session_id || params.get('event_session'));
+    window.setMapSources({current:true}, false);
+  } else if (requestedInc) {
+    window.setMapSources({[requestedInc]:true}, false);
+  } else if (requestedEvent?.is_v4_event || location.hash === '#v4' || location.hash === '#regression') {
     window.setMapSources({ p1: false, p2: false, v4: true }, false);
+  } else if (params.has('sources')) {
+    window.setMapSources(Object.fromEntries(params.get('sources').split(',').map(k=>[k,true])),false);
+  } else if (incKeys.has(params.get('session_id'))) {
+    window.setMapSources({[incKeys.get(params.get('session_id'))]:true}, false);
   } else if (params.get('session_id') === '20260813_152548') {
     window.setMapSources({ p1: true, p2: false, v4: false }, false);
   } else if (params.get('session_id') === '20260827_151638') {
     window.setMapSources({ p1: false, p2: true, v4: false }, false);
   } else {
     window.setMapSources({ p1: true, p2: true, v4: false }, false);
+  }
+  if (requestedEvent && mapEvents.includes(requestedEvent)) {
+    document.getElementById('layer-objects').checked = currentMode;
+    document.getElementById('layer-events').checked = true;
+    refreshHistoryPanels();
+    selectEvent(requestedEvent);
+    layers();
+  } else if (initialObject && document.getElementById('layer-objects').checked &&
+             (periodObjects().includes(initialObject) || incGroups.includes(initialObject))) {
+    selectObject(initialObject.id, false);
   }
 
   function selectV4Marker(hit, expandFrame = true) {
@@ -1205,15 +1324,19 @@ V4_SCRIPT = r"""
         c.beginPath();
         c.rect(viewport.left, viewport.top, viewport.right - viewport.left, viewport.bottom - viewport.top);
         c.clip();
-        const colors = ['#2563eb', '#0891b2', '#4f46e5'];
-        const activeCart = window.hoveredCartTrack || window.selectedCartTrack;
+        const colors = ['#2563eb', '#0891b2', '#4f46e5', '#7c3aed'];
+        const linkedObjEid = (typeof currentObject !== 'undefined' && currentObject?.memory_entity_id)
+          || (typeof hoveredObject !== 'undefined' && hoveredObject?.memory_entity_id) || null;
+        const convoyEventActive = typeof currentEvent !== 'undefined' && currentEvent?.id === 'event:ep:004634-004768';
+        const activeCart = window.hoveredCartTrack || window.selectedCartTrack
+          || (linkedObjEid ? window.__CART_TRAJECTORIES__.find(t => t.entity_id === linkedObjEid) : null);
         window.__CART_TRAJECTORIES__.forEach((tr, idx) => {
           const traj = tr.trajectory_xy || [];
           if (traj.length < 2) return;
           const pts = traj.map(p => projection2D([p[0], p[1], 0]));
           const col = colors[idx % colors.length];
-          const isSel = window.selectedCartTrack === tr;
-          const isHov = window.hoveredCartTrack === tr;
+          const isSel = window.selectedCartTrack === tr || (linkedObjEid && tr.entity_id === linkedObjEid);
+          const isHov = window.hoveredCartTrack === tr || convoyEventActive;
           const isFocus = isSel || isHov;
           c.save();
           c.globalAlpha = activeCart ? (isFocus ? 1.0 : 0.28) : 0.82;
@@ -1250,8 +1373,10 @@ V4_SCRIPT = r"""
           c.beginPath(); c.arc(sx, sy, isFocus ? 5.5 : 4, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = isSel ? '#ff2d55' : col; c.lineWidth = 2; c.stroke();
           c.beginPath(); c.arc(ex, ey, isFocus ? 6 : 4.5, 0, Math.PI * 2); c.fillStyle = isSel ? '#ff2d55' : col; c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke();
           // Staggered pill label to prevent overlap; show full label on focus
-          const [mx, my] = pts[Math.floor(pts.length * (0.45 + idx * 0.16))];
-          const tag = isFocus ? `移动蓝车 #${idx + 1} · ${Math.round(tr.displacement_m || 0)}m（点击看详情）` : `蓝车#${idx + 1} (${Math.round(tr.displacement_m || 0)}m)`;
+          const frac = Math.min(0.86, 0.20 + idx * 0.21);
+          const [mx, my] = pts[Math.floor((pts.length - 1) * frac)];
+          const shortLbl = tr.label ? tr.label.split('（')[0] : `蓝车#${idx + 1}`;
+          const tag = isFocus ? `${tr.label || shortLbl} · ${Math.round(tr.displacement_m || 0)}m（点击看详情）` : `${shortLbl} (${Math.round(tr.displacement_m || 0)}m)`;
           c.font = isFocus ? 'bold 12px system-ui,sans-serif' : '600 10.5px system-ui,sans-serif';
           const tw = c.measureText(tag).width + 10;
           const th = isFocus ? 20 : 16;
@@ -1273,6 +1398,7 @@ V4_SCRIPT = r"""
       c.clip();
       const selected = mapMarker(window.selectedV4Track);
       const hovered = mapMarker(window.hoveredV4Track);
+      drawRopeLinks(c);
       drawGroupFrames(c,selected,hovered);
       for (const t of visibleMarkers) {
         const isSel = selected === t;
@@ -1359,6 +1485,9 @@ V4_SCRIPT = r"""
 
   function cartTrackAt(pt, radius) {
     if (!cartTrajectoriesVisible() || use3D) return null;
+    // A cart polyline crosses several later observations. Keep their visible
+    // marker centers clickable when the recordings are overlaid.
+    if (incKeys.size && incKeys.has(viewId(historyMarkerAt(pt, 5)?.record))) return null;
     const [px, py] = pt;
     let best = null, bestDist = radius;
     window.__CART_TRAJECTORIES__.forEach((tr, idx) => {
@@ -1396,7 +1525,7 @@ V4_SCRIPT = r"""
         ? `👁️ 悬停预览 · 移动物体轨迹 #${idx + 1}`
         : `🎯 已选中 · 移动物体轨迹 #${idx + 1}`;
     }
-    if (g('object-name')) g('object-name').textContent = `移动蓝色手推车 #${idx + 1} / Moving Blue Cart`;
+    if (g('object-name')) g('object-name').textContent = `${tr.label || ('移动蓝色手推车 #' + (idx + 1))} / Moving Blue Cart`;
     if (g('object-category')) g('object-category').textContent = '08-13 首期建图 · L2 可移动物体（含轨迹）';
     const sb = g('source-badges');
     if (sb) {
@@ -1430,7 +1559,13 @@ V4_SCRIPT = r"""
       g('observation').textContent = `帧段 f${tr.frame_start} ~ f${tr.frame_end}（最佳观测帧 f${tr.best_frame} · 置信度 ${Number(tr.best_conf || 0).toFixed(2)}）`;
     }
     if (g('entity-history')) {
-      g('entity-history').textContent = `Track ID #${tr.track_id} · 类别 cart · 颜色 ${tr.color || 'blue'} · 已平滑简化为 ${(tr.trajectory_xy || []).length} 个关键路点`;
+      const eh = g('entity-history');
+      const shortEid = tr.entity_id ? tr.entity_id.slice(-6) : `#${tr.track_id}`;
+      eh.textContent = `绑定 L2 物体户口 ID ${shortEid}（与地图物体节点同源） · 类别 cart · 颜色 ${tr.color || 'blue'} · ${(tr.trajectory_xy || []).length} 个路点`;
+      const convoyEv = typeof eventsById !== 'undefined' && eventsById.get('event:ep:004634-004768');
+      if (convoyEv && typeof selectEvent === 'function') {
+        eh.append(v4DetailButton('查看关联群体推车事件', () => { window.selectedCartTrack = null; selectEvent(convoyEv); }));
+      }
     }
     if (g('native-details')) g('native-details').classList.add('hidden');
     const fullUrl = tr.evidence_url || `/frame?session=20260813_152548&index=${tr.best_frame}`;
@@ -1537,28 +1672,230 @@ V4_SCRIPT = r"""
 """
 
 
+def configure_event_display(inject):
+    """Keep captions tied to the correct evidence in the sidebar, cards and zoom."""
+    inject("<b>玫红点</b>：跨期物体变化（08-13→08-27）", """<b>玫红点</b>：已审定跨期变化
+        <div id="model-change-legend" hidden><span style="color:#e11d48">■</span> 模型变化告警（待人工核实）<div id="departure-note"></div></div>""")
+    inject("<b>蓝点</b>：动态物体运动</div>", """<b>蓝点</b>：动态物体运动</div>
+        <div id="vehicle-sighting-legend" hidden><span style="color:#08958b">●</span> 车辆出现，移动待核</div>""")
+    inject("if (ev.event_type === 'dynamic_object_motion') return '#0284c7';",
+           """if (ev.event_type === 'vehicle_sighting') return '#08958b';
+    if (ev.event_type === 'dynamic_object_motion') return '#0284c7';""")
+    inject("ev.event_type==='dynamic_object_motion'?'#0284c7':",
+           "ev.event_type==='vehicle_sighting'?'#08958b':ev.event_type==='dynamic_object_motion'?'#0284c7':")
+    inject('data-evf="dyn">🚌 动态物体运动 (2)</button>', """data-evf="dyn">🚌 动态物体运动 (2)</button>
+      <button type="button" class="audit-pill" data-evf="bus">大巴</button>
+      <button type="button" class="audit-pill" data-evf="seen">车辆出现</button>""")
+    inject("    dyn:['动态物体运动',", """    bus:['增量大巴',ev=>ev.vehicle_type==='bus'],
+    seen:['车辆出现（移动待核）',ev=>ev.event_type==='vehicle_sighting'],
+    dyn:['动态物体运动',""")
+    inject("['p2','pending','rejected','xchg'].includes(key)", "['p2','pending','rejected','xchg','bus','seen'].includes(key)")
+    inject("return [ev.id,ev.label,ev.original_label,", """const oldNumber=q.match(/^#?a([0-9]+)$/);
+        if(oldNumber && ev.source_event_indices) return ev.source_event_indices.includes(Number(oldNumber[1]));
+        return [ev.id,ev.index,ev.time_label,incLabel(viewId(ev)),ev.label,ev.original_label,""")
+    inject("if(ev.position&&ev!==currentEvent)dot(projection2D(ev.position),5.4,",
+           """if (ev.is_model_change && ev !== currentEvent) {
+                const [px,py] = projection2D(ev.position);
+                c.save();
+                c.fillStyle='#e11d48';
+                c.fillRect(px-5,py-5,10,10);
+                c.strokeStyle='#fff';
+                c.strokeRect(px-5,py-5,10,10);
+                c.restore();
+                continue;
+            }
+            if(ev.position&&ev!==currentEvent)dot(projection2D(ev.position),5.4,""")
+    inject("caption.textContent = `${view.period ?", "caption.textContent = view.caption || `${view.period ?")
+    inject("figure.className = 'period-evidence-image';", """figure.className = 'period-evidence-image';
+    if (view.box || view.boxes || view.anchor_uv) figure.classList.add('marked');""")
+    # Incremental changes can include several earlier sessions from the same
+    # calendar day. Keep their labeled original views in the recorded order.
+    inject("    const after = eventViews.filter(view => view.period === '08-27');",
+           "    const after = ev.source==='incremental' ? [] : eventViews.filter(view => view.period === '08-27');")
+    inject("function eventDescriptionLabel(ev){", """function eventDescriptionLabel(ev){
+    if(ev.record_label)return ev.record_label+' · '+ev.record_status;
+    if(ev.area_status)return '地图扩展记录';
+    if(ev.vehicle_type)return '车辆观测';
+    if(ev.source_event_indices?.length>1)return '合并活动';
+    if(ev.reviewed_summary)return '原帧复核说明';""")
+    inject("async function selectEvent(ev){", """function eventDay(ev){
+    return (ev.current_record || incKeys.has(viewId(ev))) ? ev.session_id.slice(4,6)+'-'+ev.session_id.slice(6,8) : '08-27';
+}
+function frameLabel(ev){
+    const kind=ev.change_type==='departed' ? '空位证据帧' : ev.source==='incremental' ? '证据帧' : '触发帧';
+    return `${incStamp(viewId(ev)) || eventDay(ev)} ${kind} #${ev.frame ?? '—'}`;
+}
+async function selectEvent(ev){""")
+    inject("    $('ev-modal-title').textContent = `#${ev.index} ${ev.label}`;",
+           """    $('ev-modal-title').textContent = `#${ev.index} ${ev.label}` + incPhaseSuffix(viewId(ev)) +
+        (ev.time_label ? ' · ' + ev.time_label + '（北京时间）' : '');""")
+    inject("    description.textContent = summary;", """    description.textContent = ev.vehicle_type
+        ? [summary,ev.nearby_summary].filter(Boolean).join('　') : summary;""")
+    inject("    const eventViews = ev.evidence_views || [];", """    pair.classList.toggle('person-evidence', Boolean(ev.is_person_evidence || ev.vehicle_type));
+    const eventViews = ev.evidence_views || [];""")
+    inject("            im.src=src;im.alt=cap;", """            im.src=src;im.alt=cap;
+            if(ev.is_person_evidence || ev.vehicle_type)im.classList.add('person-evidence');""")
+    inject("        const pairs=[", """        const pairs=ev.is_v4_event && ev.evidence_views ?
+            ev.evidence_views.map(view=>[view.image,view.caption]) : [""")
+    inject("        for(const [src,cap] of pairs){", """        for(const [src,cap] of (ev.source==='incremental'?pairs.slice(0,2):pairs)){""")
+    inject("            wrap.append(lbl,im);cmp.append(wrap);", """            wrap.append(lbl,im);cmp.append(wrap);
+        }
+        if(ev.source==='incremental' && pairs.length>2){
+            const all=document.createElement('button');
+            all.type='button';all.textContent='查看全部 '+pairs.length+' 张证据图';
+            all.onclick=()=>openEventZoom(ev);cmp.append(all);""")
+    inject("""if(ev.event_type==='object_state_change'){
+        $('review-note').textContent=""", """if(ev.is_model_change){
+        $('review-note').textContent='模型变化告警 · 坐标 ['+ev.position.map(v=>Number(v).toFixed(2)).join(', ')+'] m';
+    }else if(ev.vehicle_type){
+        $('review-note').textContent=ev.position_label+' ['+ev.position.map(v=>Number(v).toFixed(2)).join(', ')+'] m · '+
+            '帧 '+ev.frame_start+' → '+ev.frame_end+' · 代表帧 #'+ev.frame+' · '+ev.frame_count+' 帧观测';
+    }else if(ev.event_type==='object_state_change'){
+        $('review-note').textContent=""")
+    inject("$('observation').textContent='时间段：'+date(ev.first)",
+           """$('observation').textContent=ev.is_model_change ?
+        frameLabel(ev)+(ev.change_type==='departed'?(ev.review_stage==='local'?' · 流式复核':' · 期末复核'):'')+' · 待人工核实' : '时间段：'+date(ev.first)""")
+    inject("const source=periodViews[activePeriod].label || '主账本';",
+           """const source=sourceLabels() || '未选择期次';""")
+    inject("    $('object-category').textContent='类型：'+ev.event_type+' · 关联物体：'+(ev.nearby_summary||'无');",
+           """    $('object-category').textContent=ev.time_label
+        ? (ev.vehicle_type?'观测 ':'') + ev.time_label + '（北京时间） · ' + ev.nearby_summary
+        : '类型：'+ev.event_type+' · 关联物体：'+(ev.nearby_summary||'无');""")
+    inject("const isDyn=ev.event_type==='dynamic_object_motion';",
+           "const isDyn=ev.event_type==='dynamic_object_motion'||Boolean(ev.vehicle_type);")
+    inject('#${ev.index} ${escape(ev.label)}</div>', '#${ev.index} ${escape(ev.label)}${escape(incPhaseSuffix(viewId(ev)))}</div>')
+    inject("const typeBadge=isReviewEvent(ev)?", """const typeBadge=ev.current_record ?
+            '<span class="badge">'+escape(ev.record_label)+' · '+escape(ev.record_status)+'</span>' : ev.area_status ?
+            '<span class="badge">'+escape(ev.label)+'</span>' : ev.vehicle_type ?
+            '<span class="badge badge-dyn">'+(ev.event_type==='vehicle_sighting'?'车辆出现 · 移动待核':'车辆移动')+'</span>' : ev.is_model_change ?
+            '<span class="badge badge-xchg">跨期变化告警</span>' : ev.is_zone_event ?
+            '<span class="badge">施工区</span>' : isReviewEvent(ev)?""")
+    inject("${isXchg?`<span class=\"badge\">📅", """${ev.is_model_change ?
+                `<span class="badge">${frameLabel(ev)}</span>` : isXchg?`<span class="badge">📅""")
+    inject("${(!isDyn&&!isXchg)?", "${(!isDyn&&!isXchg&&ev.max_conf!=null)?")
+    inject("const objHtml=ev.status==='review_corrected'?", """const objHtml=ev.source==='incremental' ?
+            escape(ev.nearby_summary||'暂无关联信息') : ev.status==='review_corrected'?""")
+    inject("        i1.onclick=()=>openEventZoom(ev);", """        if (ev.is_v4_event && ev.evidence_views) {
+            [i1,i2].forEach((img,n)=>{
+                const view=ev.evidence_views[n];
+                if(view) img.alt=img.title=ev.is_zone_event && n===0 ? '施工区局部 · 点击查看证据' : view.caption;
+                else img.hidden=true;
+            });
+        }
+        i1.onclick=()=>openEventZoom(ev);""")
+    inject("kv.innerHTML=isXchg", """kv.innerHTML=ev.vehicle_type ?
+            `<b>移动时段</b><div>${escape(ev.motion_label||'无独立时段证据')}</div>
+             <b>相机路段</b><div>${escape(ev.observation_label)}</div>
+             <b>地图标记</b><div>${escape(ev.position_label)}</div>
+             <b>证据帧段</b><div>帧 ${ev.frame_start} → ${ev.frame_end}（代表帧 #${ev.frame}）</div>` : ev.is_model_change ?
+            `<b>空间位置</b><div>[${ev.position.map(v=>Number(v).toFixed(2)).join(', ')}] m</div>
+             <b>证据</b><div>${ev.evidence_views.map(v=>escape(v.caption)).join(' · ')}</div>` : isXchg""")
+    inject("+'] m · 段内位移约 '+(ev.displacement_m||0)+' m · 帧段 '",
+           "+'] m'+(ev.displacement_m==null?'':' · 段内位移约 '+ev.displacement_m+' m')+' · 帧段 '")
+    inject(" m · 位移约 ${ev.displacement_m||0} m</div>",
+           " m${ev.displacement_m==null?'':' · 位移约 '+ev.displacement_m+' m'}</div>")
+
+
 def configure_history_map(inject, place_count):
     """Apply independent layer controls to the shared historical map template."""
+    configure_event_display(inject)
+    inject("const periodViews = MAP.session_views;", """const periodViews = MAP.session_views;
+const incrementalPeriods = MAP.incrementals || (MAP.incremental ? [MAP.incremental] : []);
+// The same recording can supply both the reference map and a fresh incremental run.
+function viewId(row) { return row?.view_id || row?.session_id; }
+const incKeys = new Map(Array.from(document.querySelectorAll('[data-inc-session]'), input =>
+    [input.dataset.incView || input.dataset.incSession, input.id.slice(4)]));
+const incById = new Map(incrementalPeriods.map(inc=>[viewId(inc),inc]));
+// Older review tools read this key for the morning run. Avoid serializing two copies.
+if (!MAP.incremental && incrementalPeriods.length) MAP.incremental = incrementalPeriods[0];
+const incSession = MAP.incremental?.session_id;
+let incGroups = [];
+for (const inc of incrementalPeriods) {
+    for (const o of [...inc.objects, ...inc.groups]) objects.set(o.id, o);
+}
+""" + (HERE / "current_showcase.js").read_text(encoding="utf-8") + """
+function incStamp(id) {
+    const inc = incById.get(id);
+    if (currentMode) return latestMap.sessions.find(s=>s.view_id===id)?.stamp || '';
+    return inc ? inc.day+' '+inc.time : '';
+}
+function incLabel(id) {
+    return incById.get(id)?.label || incStamp(id);
+}
+function incPhaseSuffix(id) {
+    const phase=incById.get(id)?.phase || (currentMode && latestMap.sessions.find(s=>s.view_id===id)?.seq_no);
+    return phase ? ' · 第'+phase+'期' : '';
+}
+function selectedIncrementals() {
+    if (currentMode) return [];
+    const src = window.__MAP_SOURCES__;
+    return incrementalPeriods.filter(i=>src ? src[incKeys.get(viewId(i))] : viewId(i)===activePeriod);
+}
+function selectedViews() {
+    if (currentMode) return [eventPatrol.view_id];
+    const src = window.__MAP_SOURCES__;
+    if (!src) return [activePeriod];
+    const keys = [];
+    // The old 'all' view is the shared ledger of the two slow maps only.
+    if (src.p1 && src.p2) keys.push('all');
+    else if (src.p1) keys.push('20260813_152548');
+    keys.push(...selectedIncrementals().map(viewId));
+    if (src.p2 && !src.p1) keys.push('20260827_151638');
+    return keys;
+}
+function sourceLabels() {
+    if (currentMode) return '第 '+eventPatrol.seq_no+' 期 · '+eventPatrol.stamp;
+    const src = window.__MAP_SOURCES__;
+    if (!src) return periodViews[activePeriod].label;
+    const incremental = selectedIncrementals();
+    const labels = incremental.length > 2 ? [incremental.length + ' 期跨期增量'] :
+        incremental.map(i=>incLabel(viewId(i)));
+    return [src.p1 && '08-13 首期慢建图', ...labels,
+            src.p2 && '08-27 对照慢建图', src.v4 && '08-27 实时建图（含期末整理）']
+        .filter(Boolean).join(' + ');
+}""")
+    inject("const eventsById = new Map((MAP.events || []).map(event => [String(event.id), event]));",
+           """const eventsById = new Map((MAP.events || []).map(event => [String(event.id), event]));
+for (const inc of incrementalPeriods) for (const e of inc.events) eventsById.set(e.id, e);
+for (const e of latestMap?.events || []) eventsById.set(e.id, e);""")
+    inject("""    const view = periodViews[activePeriod];
+    return view.camera_paths ? view.camera_paths.flatMap((route, index) => index ? [null, ...route] : route) : view.camera || MAP.camera;""",
+           """    const keys = selectedViews();
+    if (window.__MAP_SOURCES__?.v4 && !keys.includes('all') && !keys.includes('20260827_151638')) keys.push('20260827_151638');
+    return keys.flatMap(k => {
+        const view=periodViews[k], route=view.camera || MAP.camera;
+        if (!view.camera_breaks?.length) return view.camera_paths || [route];
+        const cuts=[0,...view.camera_breaks,route.length];
+        return cuts.slice(1).map((end,i)=>route.slice(cuts[i],end));
+    })
+        .flatMap((route,i) => i ? [null, ...route] : route);""")
+    inject("const byDisplayId = id => objects.get(MAP.object_aliases?.[id] || id);",
+           "const byDisplayId = id => objects.get(MAP.parking_aliases?.[id] || MAP.object_aliases?.[id] || id);")
     inject("const initialObject = sourceObject || queryObject || periodObjects().find(o => o.memory_entity_id === params.get('entity_id'));",
            """const requestedEntity = params.get('entity_id');
 const canonicalEntity = MAP.entity_aliases?.[requestedEntity] ||
     byDisplayId('master:' + requestedEntity)?.memory_entity_id || requestedEntity;
 const initialObject = sourceObject || queryObject ||
+    (!params.has('session_id') && (!params.has('sources') || params.get('sources')==='current') &&
+        latestRecords.find(o => o.memory_entity_id===requestedEntity || o.memory_entity_id===canonicalEntity)) ||
+    (requestedEntity && incrementalPeriods.find(i=>i.session_id===params.get('session_id'))?.groups
+        .find(g=>g.memory_entity_id===canonicalEntity)) ||
     (canonicalEntity && periodObjects().find(o => o.memory_entity_id === canonicalEntity));""")
+    # Initializing the source toggles calls showPeriod(), which clears selection.
+    # Open the resolved object once, alongside requestedEvent after that reset.
+    inject("    if (initialObject && periodObjects().includes(initialObject)) selectObject(initialObject.id);\n", "")
     object_button = '<button id="object-tab" data-tab="objects" class="active">📦 物体记忆巡检</button>'
     inject(object_button, '<button id="history-tab" data-tab="objects" type="button" class="active">建图结果</button>')
     inject("function periodObjects() {\n    return periodViews[activePeriod].object_ids.map(id => objects.get(String(id)));\n}",
            """function periodObjects() {
-    const src = window.__MAP_SOURCES__;
-    if (src && !src.p1 && !src.p2) return [];
-    return periodViews[activePeriod].object_ids.map(id => objects.get(String(id))).filter(Boolean);
+    if (currentMode) return latestMap.objects;
+    return selectedViews().flatMap(k => periodViews[k].object_ids.map(id => objects.get(String(id)))).filter(Boolean);
 }""")
     inject("function periodEvents() {\n    return periodViews[activePeriod].event_ids.map(id => eventsById.get(String(id)));\n}",
            """function periodEvents() {
+    if (currentMode) return latestMap.events.filter(e => e.session_id===eventPatrol.session_id);
     const src = window.__MAP_SOURCES__;
-    const hist = (!src || src.p1 || src.p2)
-        ? periodViews[activePeriod].event_ids.map(id => eventsById.get(String(id))).filter(Boolean)
-        : [];
+    const hist = selectedViews().flatMap(k => periodViews[k].event_ids.map(id => eventsById.get(String(id)))).filter(Boolean);
     const histZones = ((!src || src.p1) && Array.isArray(window.__ZONE_EVENTS__))
         ? window.__ZONE_EVENTS__.filter(z => !z.is_v4_event)
         : [];
@@ -1570,32 +1907,57 @@ const initialObject = sourceObject || queryObject ||
     inject("    $('object-layer-label').textContent = `物体节点（${pool.length} 个，按类别分色）`;\n"
            "    if (mode === 'objects') $('mode-title').textContent = `物体记忆节点（${pool.length} 个）`;",
            """    const src = window.__MAP_SOURCES__ || { p1: true, p2: true, v4: false };
-    const histObjCount = pool.length;
+    const selected = selectedIncrementals();
+    const incCount = selected.reduce((n,i)=>n+i.objects.length,0);
+    const histObjCount = pool.length - incCount;
     const v4ObjCount = src.v4 ? (window.__V4_VISIBLE_COUNT__ ?? 0) : 0;
-    const totalObj = histObjCount + v4ObjCount;
-    if (histObjCount > 0 && v4ObjCount > 0) {
-        $('object-layer-label').textContent = `物体节点（${totalObj} 个：慢建图 ${histObjCount} + 实时 ${v4ObjCount}）`;
-    } else if (v4ObjCount > 0) {
-        $('object-layer-label').textContent = `物体节点（${v4ObjCount} 个，绿匹配/橙未匹配）`;
-    } else if (histObjCount > 0) {
-        $('object-layer-label').textContent = `物体节点（${histObjCount} 个，按类别分色）`;
-    } else {
-        $('object-layer-label').textContent = '物体节点（0 个，请在上方勾选期次）';
-    }
+    const totalObj = pool.length + v4ObjCount;
+    const breakdown = [histObjCount && `慢建图 ${histObjCount}`, incCount && `跨期增量 ${incCount}`,
+        v4ObjCount && `08-27 实时 ${v4ObjCount}`].filter(Boolean);
+    $('object-layer-label').textContent = `物体节点（${totalObj} 个` +
+        (breakdown.length>1 ? '，'+breakdown.join(' + ') : v4ObjCount ? '，绿匹配/橙未匹配' : pool.length ? '，按类别分色' : '')+'）';
+    $('inc-legend').hidden = !selected.length;
     const histEvCount = events.filter(e => !e.is_v4_event).length;
     const v4EvCount = events.filter(e => e.is_v4_event).length;
-    if (histEvCount > 0 && v4EvCount > 0) {
-        $('event-layer-label').textContent = `结构化事件记忆点（${events.length} 条：慢建图 ${histEvCount} + 实时 ${v4EvCount}）`;
-    } else {
-        $('event-layer-label').textContent = `结构化事件记忆点（${events.length} 条，按类型分色）`;
-    }
-    const parts = [];
-    if (src.p1) parts.push('08-13慢建图');
-    if (src.p2) parts.push('08-27慢建图');
-    if (src.v4) parts.push('08-27 v4.1实时');
-    $('period-summary').textContent = parts.length
-        ? `当前叠加：${parts.join(' + ')} · ${totalObj} 个物体 · ${events.length} 条事件`
-        : '未勾选任何建图期次，请在上方勾选';""")
+    const alertCount = events.filter(e=>e.is_model_change).length;
+    const zoneCount = events.filter(e=>e.is_v4_event && e.is_zone_event).length;
+    const motionCount = events.filter(e=>e.vehicle_type && e.event_type==='dynamic_object_motion').length;
+    const seenCount = events.filter(e=>e.event_type==='vehicle_sighting').length;
+    const peopleCount = events.filter(e=>e.source==='incremental' && e.is_person_evidence).length;
+    const onlineCount = events.filter(e=>e.is_v4_event && e.source!=='incremental' && e.activity_source==='online').length;
+    const areaCount = events.filter(e=>e.area_status).length;
+    const replayCount = v4EvCount - alertCount - zoneCount - onlineCount - motionCount - seenCount - peopleCount - areaCount;
+    $('vehicle-sighting-legend').hidden = !seenCount;
+    $('model-change-legend').hidden = !alertCount;
+    const departures = events.filter(e=>e.is_model_change && e.change_type==='departed');
+    const localDepartures = departures.filter(e=>e.review_stage==='local').length;
+    const heldDepartures = departures.length - localDepartures;
+    $('departure-note').textContent = [
+        localDepartures && `${localDepartures} 条离开告警在经过相应路段后送审。`,
+        heldDepartures && `${localDepartures ? '另有' : '其中'} ${heldDepartures} 条离开告警在整段结束后复核。`
+    ].filter(Boolean).join(' ');
+    const countText = [
+        histEvCount && `慢建图 ${histEvCount} 条事件`,
+        peopleCount && `增量人物活动与交互 ${peopleCount} 条`,
+        motionCount && `车辆移动 ${motionCount} 条`,
+        seenCount && `车辆出现 ${seenCount} 条`,
+        onlineCount && `在线活动 ${onlineCount} 条`,
+        replayCount && `活动回放 ${replayCount} 条`,
+        zoneCount && `施工区 ${zoneCount} 个`,
+        areaCount && `扩图与复访 ${areaCount} 条`,
+        alertCount && `${alertCount} 条模型变化告警`
+    ].filter(Boolean).join(' + ') || '0 条事件';
+    $('event-layer-label').textContent = `结构化事件记忆点（${countText}）`;
+    const source = sourceLabels();
+    $('period-summary').textContent = source
+        ? `当前叠加：${source} · ${totalObj} 个物体节点 · ${events.length} 条事件`
+        : '未勾选任何建图期次，请在上方勾选';
+    if (currentMode) currentSummary(pool, events);
+    const parkingCount=incGroups.filter(isParking).length;
+    if (parkingCount) {
+        $('period-summary').textContent += ' · 两轮车停车区 ' + parkingCount + ' 组';
+        $('object-layer-label').textContent += ' · 停车区 ' + parkingCount + ' 组';
+    }""")
 
     event_label = '<label><input type="checkbox" id="layer-events"> 结构化事件记忆点（按类型分色）</label>'
     inject(event_label, "")
@@ -1608,21 +1970,39 @@ const initialObject = sourceObject || queryObject ||
     inject("$('place-totals').textContent=", """$('legacy-region-label').textContent = `旧版 Hydra 区域代表点（${MAP.regions.length}）`;
 $('place-totals').textContent=""")
     inject('<div style="margin:6px 0 6px 18px;', '<div id="object-layer-legend" style="margin:6px 0 6px 18px;')
+    inject('物体节点颜色图例：</div>', '''物体节点颜色图例：</div>
+        <div id="inc-legend" hidden><span style="color:#067a69">◆</span> 跨期增量，颜色表示类别</div>
+        <div id="rope-legend" hidden>
+          <span style="display:inline-block;width:28px;border-top:3px dashed #dc2646;vertical-align:middle;margin-right:5px"></span>警戒绳（二维俯视）
+        </div>''')
     inject('<div style="margin:6px 0 4px 18px;', '<div id="event-layer-legend" style="margin:6px 0 4px 18px;')
 
     # Keep ledger counts and membership intact. Only expand parent records
     # with measured child geometry in the 2D drawing / picking pool.
-    inject("function activePool(){", """const historyLabels=[];
+    inject("function activePool(){\n    const pool = periodObjects();", """const historyLabels=[];
 function historyMembers(g){
     return (g.group_members||[]).map(id=>objects.get(String(id))).filter(o=>o?.position);
 }
 function expandedMarkers(pool){
     return [...new Set(pool.flatMap(o=>{
         const members=historyMembers(o);
-        return members.length>1 ? members : [o];
+        return members.length>1 && o.source_kind!=='current' ? members : [o];
     }))];
 }
-function activePool(){""")
+function activePool(){
+    const pool = periodObjects().concat(incGroups.filter(isParking));""")
+    # Group records have a centroid but no object box. Fit their measured
+    # members in the current rotation, including both ends of a long row.
+    inject("    if(currentObject?.box_segments?.length){", """
+    const measuredGroup = currentObject?.source_kind === 'incremental' || isParking(currentObject) ? historyMembers(currentObject) : [];
+    if (measuredGroup.length >= 2) {
+        pts = measuredGroup.map(member => member.position);
+    } else if(currentObject?.box_segments?.length){""")
+    inject("    const pad2d=currentObject?Math.max(4,span*3):2.5;",
+           "    const pad2d=measuredGroup.length>=2?Math.max(1,span*.20):currentObject?Math.max(4,span*3):2.5;")
+    inject("    if (objectLayerVisible && currentObject?.position) drawMapObjectLabel(c, currentObject);",
+           "    if (objectLayerVisible && currentObject?.position && !currentObject.group_members?.length) "
+           "drawMapObjectLabel(c, currentObject);")
     inject("    const visibleObjects = objectLayerVisible ? activePool() : [];", """
     const historicalObjects = objectLayerVisible ? activePool() : [];
     historyLabels.length=0;
@@ -1634,6 +2014,9 @@ function activePool(){""")
     const historical = ['objects','events','environment'].includes(mode);
     const showObjects = historical && $('layer-objects').checked;
     const showEvents = historical && $('layer-events').checked;
+    if (historical && latestMap) $('mode-help').textContent = currentMode
+        ? '固定物体保留最近确认的身份，可移动物体只显示最新一期所见。选择事件期次可查看该次巡逻路线和记录。'
+        : '显示各期原始观测。同一物体在多期叠加时会重复显示。';
     $('object-sidebar-tip').classList.toggle('hidden', !showObjects);
     $('object-controls').classList.toggle('hidden', !showObjects);
     $('event-controls').classList.toggle('hidden', !showEvents);
@@ -1656,9 +2039,78 @@ function selectMode(t){""")
     inject("    $('layer-objects').checked=t==='objects';\n", "")
     inject("    if(t==='objects'||t==='environment')search();\n    if(t==='events')renderEvents();", "    refreshHistoryPanels();")
     inject("    if (mode === 'events') renderEvents();\n    else search();", "    refreshHistoryPanels();")
-    inject("    if(mode==='objects')search(true);", "    if (mode!=='v4' && $('layer-objects').checked) search(true);")
-    inject("    if (key && key !== activePeriod) showPeriod(key);\n    selectMode('objects');",
-           "    if (key && key !== activePeriod) showPeriod(key);\n    $('layer-objects').checked = true;\n    refreshHistoryPanels();\n    layers();")
+    inject("const keys = Object.keys(periodViews).filter(key => key !== 'all');",
+           "const keys = Object.keys(periodViews).filter(key => key !== 'all').sort();")
+    inject("    if(mode==='objects')search(true);",
+           "    if (mode!=='v4' && $('layer-objects').checked) search(scrollToCard && !isParking(o));")
+    inject("    if (key && key !== activePeriod) showPeriod(key);\n    selectMode('objects');", """
+    key = record.view_id || key;
+    if (key && !selectedViews().includes(key)) {
+        window.setMapSources(incKeys.has(key) ? {[incKeys.get(key)]:true} :
+            {p1:key==='20260813_152548',p2:key==='20260827_151638'});
+    }
+    $('layer-objects').checked = true;
+    refreshHistoryPanels();
+    layers();""")
+    inject("    if (!object.memory_entity_id) return;\n    appendSignGroupDetails(object, container);",
+           """    if (isParking(object) || object.parking_group) showParkingEvidence(object, container);
+    if (object.visits) return showCurrentVisits(object, container);
+    showCurrentLink(object, container);
+    if (isParking(object)) return;
+    appendSignGroupDetails(object, container);
+    if (!object.memory_entity_id) return;""")
+    inject("组成员（${members.length} 块）", "组成员（${members.length} 个）")
+    inject("    if(kind==='rgbd_review')", """    if(kind==='current')return ['当前物体','badge-fg'];
+    if(kind==='incremental')return ['跨期增量 · 在线轨迹','badge-fg'];
+    if(kind==='rgbd_review')""")
+    inject("    const o=objects.get(String(id));if(!o)return;\n    currentObject=o;currentRegion=o.region;",
+           """    const o=objects.get(String(id));if(!o)return;
+    if(o.source_kind==='current')$('description-zh-label').textContent='跨期记录';
+    if(o.source_kind==='incremental')$('description-zh-label').textContent='在线观测';
+    currentObject=o;currentRegion=o.region;""")
+    inject("    if(sb)addPeriodBadge(o, sb);", """    if(sb)addPeriodBadge(o, sb);
+    if(o.source_kind==='current')$('description-zh-label').textContent='跨期记录';
+    if(o.source_kind==='incremental')$('description-zh-label').textContent='在线观测';""")
+    inject("    const text=[o.id,o.description,",
+           """    if (isParking(o) && /^#?[0-9]+$/.test(q)) {
+            const tid=q.replace(/^#/, '');
+            if (historyMembers(o).some(m=>String(m.track_id)===tid) ||
+                o.parking_reviews.some(r=>String(r.index)===tid)) return true;
+        }
+        if (o.source_kind==='current' && /^#s?[0-9]+$/.test(q)) return '#'+o.track_id===q;
+        if (o.source_kind==='incremental' && /^#s?[0-9]+$/.test(q)) {
+            return [o.index, o.track_id, ...(o.input_track_ids||[]), ...(o.merged_native_ids||[]), ...(o.parking_aliases||[])]
+                .some(n=>'#'+String(n).toLowerCase()===q);
+        }
+    const text=[o.id,o.index,incLabel(viewId(o)),o.track_id,o.input_track_ids,o.merged_native_ids,o.class_name,o.class_zh,o.description,""")
+    inject("        button.textContent = member.safety.name_zh;",
+           """        button.textContent = (member.source_kind==='incremental' ? '#'+member.index+' ' : '') + member.safety.name_zh;""")
+    inject("mb.textContent=(o.mobility==='immovable'?", "mb.textContent=isParking(o)?'停车区组框':(o.mobility==='immovable'?")
+    inject("        posInfo.textContent=`ID ${oid.slice(-6)} · ${px}${ftxt}`;",
+           """        posInfo.textContent=(o.source_kind==='incremental'||o.source_kind==='current'?o.period_label:'ID '+oid.slice(-6))+` · ${px}${ftxt}`;""")
+    for title in ("📦 物体节点详情 ·", "👁️ 悬停预览 · 物体节点"):
+        inject("    $('detail-title').textContent=`"+title+" #${o.index||''} (ID ${String(o.id).slice(-6)})`;",
+               "    $('detail-title').textContent=`"+title+" #${o.index||''}` + "
+               "(o.source_kind==='current' ? ' · '+o.period_label : o.source_kind==='incremental' ? ' · '+incStamp(viewId(o)) : ` (ID ${String(o.id).slice(-6)})`);")
+    inject("    const zoom=Math.min(8,700/cropW,520/cropH);",
+           "    const zoom=Math.min(thumbnailKind==='track_crop'?2:8,700/cropW,520/cropH);")
+    inject("const cue=o.group_member_boxes?", "const cue=isParking(o)?'橙框标出本帧两轮车聚集范围。':o.group_member_boxes?")
+    inject("function clearPhoto(){", """function showCropPreview(o){
+    const image=$('source-image');
+    image.classList.toggle('track-preview', o.source_kind==='incremental');
+    image.src=o.crop;
+}
+function clearPhoto(){
+    $('source-image').classList.remove('track-preview');""")
+    inject("    const label = objectTitle(object);",
+           "    const label = (object.source_kind==='incremental'?incStamp(viewId(object))+' ':'') + objectTitle(object);")
+    inject("function objClassColor(o){", "function objClassColor(o){\n    if(isParking(o))return '#0e7490';")
+    inject("            dot(p2d,isHov?7.0:4.4,col,isHov||o.class_name==='fire_cabinet'||o.class_name==='bench');",
+           """            if(o.source_kind==='incremental'){
+                c.save();c.translate(...p2d);c.rotate(Math.PI/4);
+                const r=isHov?5.5:4;c.fillStyle=col;c.strokeStyle='#fff';c.lineWidth=1.3;
+                c.fillRect(-r,-r,2*r,2*r);c.strokeRect(-r,-r,2*r,2*r);c.restore();
+            }else dot(p2d,isHov?7.0:4.4,col,isHov||o.class_name==='fire_cabinet'||o.class_name==='bench');""")
     inject("    if(p.curveNumber===9){selectMode('events');selectEvent(eventsById.get(String(p.customdata)))}\n"
            "    else if(p.curveNumber===2){selectMode('objects');selectObject(p.customdata)}",
            "    if(p.curveNumber===9)selectEvent(eventsById.get(String(p.customdata)));\n"
@@ -1692,10 +2144,20 @@ if($('layer-objects'))$('layer-objects').addEventListener('change',()=>{if($('la
         layers();
     };
 }""")
+    inject("    return fitView([xmin,xmax,ymin,ymax]);", """    if ($('layer-districts')?.checked) {
+        for (const {place} of window.__PLACE_HISTORY__ || []) {
+            for (const point of place.polygon_xy) {
+                const [x,y] = rotateWorld(point, deg);
+                xmin = Math.min(xmin, x); xmax = Math.max(xmax, x);
+                ymin = Math.min(ymin, y); ymax = Math.max(ymax, y);
+            }
+        }
+    }
+    return fitView([xmin,xmax,ymin,ymax]);""")
     inject("    if($('layer-places').checked){\n        MAP.places.xyz.forEach", "    window.drawDistricts?.(c);\n    if($('layer-places').checked){\n        MAP.places.xyz.forEach")
     inject("    if(currentEvent&&currentEvent.position&&!isReviewEvent(currentEvent)){", "    if($('layer-events').checked&&currentEvent&&currentEvent.position&&!isReviewEvent(currentEvent)){")
     inject("    if(currentObject?.box_segments){\n        c.strokeStyle", "    if(objectLayerVisible && currentObject?.box_segments){\n        c.strokeStyle")
-    inject("async function selectObject(id){", """async function selectObject(id){
+    inject("async function selectObject(id){", """async function selectObject(id, scrollToCard = true){
     window.discardV4Frame?.();
     window.showMapDetail?.();
     window.selectedV4Track = window.hoveredV4Track = null;
@@ -1704,11 +2166,14 @@ if($('layer-objects'))$('layer-objects').addEventListener('change',()=>{if($('la
     inject("async function selectEvent(ev){\n    if(!ev)return;", """async function selectEvent(ev){
     if(!ev)return;
     window.discardV4Frame?.();
+    $('entity-history').replaceChildren();
     photoRevision++;
     window.showMapDetail?.();
     window.selectedV4Track = window.hoveredV4Track = null;""")
     inject("const typeLbl=ev.event_type==='object_state_change'?'🔄 跨期物体变化 (08-13→08-27)':(ev.event_type==='dynamic_object_motion'?'🚌 动态物体运动':(ev.event_type==='human_object_interaction'?'🤝 人-物交互事件':'🚶 人物活动事件'));",
-           "const typeLbl=ev.event_type==='construction_zone'?'🚧 区域施工场景':(ev.event_type==='object_state_change'?'🔄 跨期物体变化 (08-13→08-27)':(ev.event_type==='dynamic_object_motion'?'🚌 动态物体运动':(ev.event_type==='human_object_interaction'?'🤝 人-物交互事件':'🚶 人物活动事件')));")
+           "const typeLbl=ev.current_record?ev.record_label:ev.area_status?ev.label:ev.vehicle_type?(ev.event_type==='vehicle_sighting'?'车辆出现 · 移动待核':'车辆移动'):ev.event_type==='construction_zone'?'🚧 区域施工场景':(ev.event_type==='object_state_change'?`🔄 跨期物体变化 (${ev.comparison_label||'08-13→'+eventDay(ev)})`:(ev.event_type==='dynamic_object_motion'?'🚌 动态物体运动':(ev.event_type==='human_object_interaction'?'🤝 人-物交互事件':'🚶 人物活动事件')));")
+    inject("$('detail-title').textContent=typeLbl+' #'+ev.index;",
+           "$('detail-title').textContent=typeLbl+' #'+ev.index+incPhaseSuffix(viewId(ev));")
     inject("""    const clickPool=$('layer-objects').checked?activePool():[];
     const fullClickPool=$('layer-unmerged')?.checked?clickPool.concat(unmergedPool):clickPool;
     const ev=($('layer-events')&&$('layer-events').checked&&mapEvents.length)?nearest(mapEvents,point,e=>e.position,14):null;
@@ -1728,12 +2193,12 @@ if($('layer-objects'))$('layer-objects').addEventListener('change',()=>{if($('la
     inject("canvas.onclick=event=>{\n    if(suppressClick)return;", """function historyMarkerAt(point, radius){
     const pool = $('layer-objects').checked ? expandedMarkers(activePool()) : [];
     const label=pool.length && $('layer-group-boxes').checked && historyLabels.find(h=>
-        Math.abs(point[0]-h.x)<45 && point[1]>=h.y && point[1]<=h.y+20);
+        Math.abs(point[0]-h.x)<h.half && point[1]>=h.y && point[1]<=h.y+20);
     if(label) return {record:label.record, event:false, distance:0};
     const object = nearest($('layer-unmerged').checked ? pool.concat(unmergedPool) : pool, point, o=>o.position, radius);
     const event = $('layer-events').checked ? nearest(mapEvents, point, e=>e.position, radius) : null;
     let best = null;
-    for (const [record, isEvent] of [[object,false],[event,true]]) {
+    for (const [record, isEvent] of [[event,true],[object,false]]) {
         if (!record) continue;
         const [x,y] = projection2D(record.position);
         const distance = Math.hypot(x-point[0], y-point[1]);
@@ -1763,15 +2228,56 @@ canvas.onclick=event=>{
     inject("        if(generation===photoRevision)$('source-caption').textContent='原图读取失败：'+error.message;",
            """        if (generation !== photoRevision) return;
         clearPhoto();
-        if (o.crop) $('source-image').src = o.crop;
+        if (o.crop) showCropPreview(o);
         $('source-caption').textContent = o.crop ? '原图读取失败，已显示带框缩略图。点击图片重试。' : '原图读取失败。';""")
     # The historical overlay shares this sidebar. Hovering it must not bypass
     # the full-frame opt-in, even with both map layers enabled.
     inject("    const gen=++photoRevision;\n    await loadPhoto(o,gen);", """
     photoRevision++;
     clearPhoto();
-    if (o.crop && o.crop !== o.frame_url) $('source-image').src = o.crop;
+    if (o.crop && o.crop !== o.frame_url) showCropPreview(o);
     $('source-caption').textContent = o.frame_url ? '点击物体查看完整原图' : '暂无原图';""")
+
+
+def sync_event_history(history, review, merged):
+    """Use the index's episode identities on the map, review cards and old links."""
+    by_id = {e["id"]: e for e in history["events"]}
+    cards = {e["id"]: e for e in review["events"] if e["source"] == "history"}
+    aliases = {}
+    for row in merged:
+        key = row["id"]
+        details = json.loads(row["attributes"])
+        parts = details["merged_event_ids"]
+        aliases.update({old: key for old in parts if old != key})
+        if key in cards:
+            cards[key]["summary"] = row["text"]
+            cards[key]["evidence"] = [
+                image for part in parts if part in cards for image in cards[part]["evidence"]
+            ]
+        if key not in by_id:
+            continue
+        ev = by_id[key]
+        ev.update(summary_zh=row["text"], actor_desc=row["text"], first=row["start_s"], last=row["end_s"])
+        for field in ("frame_start", "frame_end", "duration_s", "displacement_m", "position_end", "frame_count",
+                      "merged_event_ids"):
+            if field in details:
+                ev[field] = details[field]
+        if details.get("cart_count"):
+            ev["label"] = f"人-物交互·推车行走（{details['actor_count']}人 · {details['cart_count']}辆蓝车）"
+        else:
+            ev["evidence_views"] = [
+                view for part in parts if part in by_id for view in by_id[part].get("evidence_views", [])
+            ]
+    history["event_aliases"] = aliases
+    history["events"] = [e for e in history["events"] if e["id"] not in aliases]
+    history["meta"]["events_count"] = len(history["events"])
+    review["events"] = [e for e in review["events"] if e["id"] not in aliases]
+    for view in history["session_views"].values():
+        old = view["event_ids"]
+        view["event_ids"] = [key for key in old if key not in aliases]
+        if len(old) != len(view["event_ids"]):
+            view["note"] = view.get("note", "").replace(
+                f"{len(old)} 条单期事件", f"{len(view['event_ids'])} 条单期事件")
 
 
 def memory_payload(path, run, ledger_hash=None):
@@ -1819,6 +2325,230 @@ def memory_payload(path, run, ledger_hash=None):
     return data, assets
 
 
+def _vehicle_location(record, index, names, location):
+    """Separate camera route and estimated target location, including off-map targets."""
+    path = []
+    for sample in sorted(record.get("observation_path", []), key=lambda r: r["frame"]):
+        pid = index.assign(sample["position"])
+        if not pid:
+            continue
+        stamp = sample["timestamp"]
+        if not path or path[-1]["place_id"] != pid:
+            path.append(dict(place_id=pid, label=names[pid], first=stamp))
+        path[-1]["last"] = stamp
+    record["observation_segments"] = path
+    label = " → ".join(row["label"] for row in path)
+    place = names.get(location["place_id"], "巡检区外")
+    if not label and record["position_source"] == "camera_observer":
+        label = place
+    record["observation_label"] = label or "未定位"
+    record["position_label"] += " · " + place
+    motion = "移动时段 " + record["motion_label"] + "。" if record.get("motion_label") else ""
+    record["nearby_summary"] = motion + "相机观测路段 " + record["observation_label"] + "。地图标记为" + record["position_label"] + "。"
+
+
+def default_incremental_runs():
+    """Republish the approved list only. Other folders may contain partial or trial runs."""
+    if not INCREMENTAL_MANIFEST.exists():
+        return [INCREMENTAL_RUN] if INCREMENTAL_RUN.is_dir() else []
+    paths = json.loads(INCREMENTAL_MANIFEST.read_text(encoding="utf-8"))
+    if not isinstance(paths, list) or not paths or not all(isinstance(p, str) and p.strip() for p in paths):
+        raise ValueError(f"Invalid incremental run list in {INCREMENTAL_MANIFEST}")
+    return [(INCREMENTAL_MANIFEST.parent / p).resolve(strict=True) for p in paths]
+
+
+def load_incremental_sessions(runs, *, inline_crops=False, exploration_db=None, output_dir=None):
+    """Load the requested checkpoints in capture order and validate their shared history."""
+    from incremental_showcase import build_incremental_payload
+
+    payloads, assets = [], {}
+    for path in runs:
+        run = path.resolve(strict=True)
+        if (run / "live").is_dir():
+            run /= "live"
+        payload, images = build_incremental_payload(run, inline_crops=inline_crops,
+                                                    exploration_db=exploration_db, output_dir=output_dir)
+        sid = payload["session_id"]
+        payload["downloads"] = []
+        for filename, label in (("frame_metrics.csv", "下载逐帧耗时"), ("gpu.csv", "下载显卡采样")):
+            csv = run.parent / filename
+            if csv.is_file():
+                name = f"inc-{sid}-{filename}"
+                images[name] = csv
+                payload["downloads"].append((name, label))
+        for name, source in images.items():
+            if assets.setdefault(name, source) != source:
+                raise ValueError(f"Conflicting incremental assets for {name}")
+        payloads.append(payload)
+    payloads.sort(key=lambda p: p["session_id"])
+    for earlier, later in pairwise(payloads):
+        expected = [*earlier["history_session_ids"], earlier["session_id"]]
+        if later["history_session_ids"][:len(expected)] != expected:
+            raise ValueError(f"Duplicate or inconsistent incremental history at {later['session_id']}")
+    return payloads, assets
+
+
+def attach_incremental_session(history, memory, payload):
+    """Add a selectable recording without editing either historical ledger."""
+    from incremental_showcase import period_fields
+    from places import PlaceIndex
+
+    sid = payload["session_id"]
+    fields = period_fields(sid, payload.get("phase", 2))
+    view_id = fields["view_id"]
+    if view_id in history["session_views"] or payload.get("view_id", view_id) != view_id:
+        raise ValueError(f"Unexpected incremental recording {sid}")
+    attached = history.get("incrementals", [])
+    if "incremental" in history:
+        attached = [history["incremental"]]
+    payload = {**fields, **payload}
+    objects, groups, events = payload["objects"], payload["groups"], payload["events"]
+    for kinds, extra in ((("objects", "groups"), objects + groups), (("events",), events)):
+        ids = {str(row["id"]) for data in [history, *attached] for kind in kinds for row in data.get(kind, [])}
+        for row in extra:
+            if str(row["id"]) in ids or row["session_id"] != sid:
+                raise ValueError(f"Unexpected recording or duplicate ID {row['id']}")
+            ids.add(str(row["id"]))
+            if view_id != sid:
+                row["view_id"] = view_id
+    history["session_views"][view_id] = dict(
+        label=payload["label"],
+        object_ids=[o["id"] for o in objects],
+        event_ids=[e["id"] for e in events],
+        camera=payload.pop("camera"),
+    )
+    if payload.get("camera_breaks"):
+        history["session_views"][view_id]["camera_breaks"] = payload["camera_breaks"]
+    if attached:
+        history.pop("incremental", None)
+        history["incrementals"] = sorted([*attached, payload], key=lambda p: p["session_id"])
+    else:
+        history["incremental"] = payload
+    # The layer uses the same polygons and boundary flags as the two archived
+    # sessions. Keep only references here so images are embedded just once.
+    index = PlaceIndex(row["place"] for row in memory)
+    names = {p["place_id"]: f"{i:02d} {p.get('name', p['place_id'])}" for i, p in enumerate(index.places, 1)}
+    rows = {}
+    for row in memory:
+        item = dict(session_id=sid, view_id=view_id, objects=[], episodes=[], coverage=dict(frames=0))
+        rows[row["place"]["place_id"]] = item
+        row["history"].append(item)
+        row["history"].sort(key=lambda h: h["session_id"])
+    for point in history["session_views"][view_id]["camera"]:
+        pid = index.assign(point)
+        if pid:
+            rows[pid]["coverage"]["frames"] += 1
+    for records, kind in ((objects, "objects"), (groups, "objects"), (events, "episodes")):
+        for record in records:
+            location = index.locate(record["position"])
+            if record.get("vehicle_type"):
+                _vehicle_location(record, index, names, location)
+            for source in record.get("source_event_ids", []):
+                alias = f"{payload['prefix']}:{source}"
+                if alias != record["id"]:
+                    history.setdefault("event_aliases", {})[alias] = record["id"]
+            if location["place_id"]:
+                rows[location["place_id"]][kind].append(dict(
+                    incremental_id=record["id"], ambiguous=location["ambiguous"]))
+    payload["outside_places"] = {
+        "objects": len(objects) + len(groups) - sum(len(h["objects"]) for h in rows.values()),
+        "events": len(events) - sum(len(h["episodes"]) for h in rows.values()),
+    }
+
+
+def _incremental_control(payload):
+    from incremental_showcase import period_fields
+
+    sid = payload["session_id"]
+    # Keep old ?sources=inc bookmarks for the original incremental recording.
+    key = "inc" if sid == "20260814_094002" else "inc" + sid
+    label = payload.get("label") or period_fields(sid, payload.get("phase", 2))["label"]
+    return html_escape(key), html_escape(label)
+
+
+def inject_incremental_controls(inject, payloads):
+    from incremental_showcase import incremental_view_id
+
+    marker = '<label class="source-chip active"><input type="checkbox" id="src-p2"'
+    chips = []
+    for payload in payloads:
+        key, label = _incremental_control(payload)
+        sid = html_escape(payload["session_id"])
+        view = html_escape(incremental_view_id(payload["session_id"]))
+        chips.append(
+            f'<span class="incremental-chip"><label class="source-chip realtime">'
+            f'<input type="checkbox" id="src-{key}" data-inc-session="{sid}" data-inc-view="{view}"> {label}</label>'
+            f'<button type="button" class="source-preset" id="preset-{key}" '
+            f'title="仅查看 {label}" aria-label="仅查看 {label}">仅看</button></span>'
+        )
+    inject(marker, "\n    ".join([*chips, marker]))
+
+
+def incremental_stats(payload):
+    if not payload:
+        return ""
+    if isinstance(payload, list):
+        return "\n".join(incremental_stats(p) for p in payload)
+    key, title = _incremental_control(payload)
+    attrs = f'id="{key}-stats" class="incremental-stats" data-inc-stats="{key}" hidden'
+    events = payload["events"]
+    counts = (f'{len(payload["objects"])} 条物体轨迹 · {len(payload["groups"])} 个组 · '
+              f'{sum(bool(e.get("is_person_evidence")) for e in events)} 条人物活动与交互 · '
+              f'{sum(e.get("event_type") == "dynamic_object_motion" for e in events)} 段车辆移动 · '
+              f'{sum(e.get("event_type") == "vehicle_sighting" for e in events)} 段车辆出现 · '
+              f'{sum(bool(e.get("is_model_change")) for e in events)} 条模型变化告警 · '
+              f'{sum(bool(e.get("is_zone_event")) for e in events)} 个施工区')
+    replay = payload.get("event_replay")
+    stats = payload.get("performance")
+    notes = ""
+    if payload.get("route_revision"):
+        notes += (f'<p>轨迹版本 {html_escape(payload["route_revision"])}，'
+                  f'{payload["route_frames"]:,} 帧定位，缺口处分段显示。'
+                  '物体与原有事件保留历史坐标，性能数据来自原始建图。</p>')
+    for r in payload.get("review_exclusions", []):
+        subject = "告警" if r["kind"] == "change" else "物体"
+        notes += (f'<p>复核排除{subject} #{html_escape(str(r["index"]))} · '
+                  f'历史帧 {r["frame"]}。{html_escape(r["reason"])}</p>')
+    downloads = "　".join(f'<a href="/guide/{html_escape(name)}" download style="color:#ffe082">{html_escape(label)}</a>'
+                         for name, label in payload.get("downloads", []))
+    if not stats:
+        return f'<div {attrs}>{title}　{counts}　{downloads}{notes}</div>'
+    evidence = ""
+    audit = payload.get("instance_audit")
+    if audit:
+        sizes = {}
+        for group in audit["groups"]:
+            label = {"traffic_cone": "路锥", "temporary_sign": "停车牌"}.get(group["class"], "其他")
+            sizes.setdefault(label, []).append(group["size"])
+        summary = "，".join(label + "各组 " + "、".join(map(str, sorted(numbers, reverse=True))) + " 个"
+                           for label, numbers in sizes.items())
+        evidence = (f'<p>已核对 {audit["same_frame_verified"]} 个单体的代表帧和原图框，'
+                    f'其中 {audit["representative_reselected"]} 个更换了代表帧。'
+                    f'本期有 {audit["grouped_nodes"]} 个单体成组。'
+                    + (summary + "。" if summary else "")
+                    + f'另有 {audit["contested_departures"]} 处离场证据冲突，未计为变化。</p>')
+    deadlines = stats["frames"] - 1
+    missed = stats.get("missed_deadlines")
+    timing = ""
+    if missed is not None and deadlines > 0:
+        verdict = "未达到逐帧实时" if missed else "逐帧按时完成"
+        timing = (f'<p><b>{verdict}</b>。按采集时间戳回放已对齐的 RGB-D，'
+                  f'{deadlines - missed:,} / {deadlines:,} 帧在下一帧到达前完成，含启动和排队。'
+                  '末帧无下一帧，不计入。未测试原始 30 FPS 全帧处理。</p>')
+    timing_label = "事件已重放 · 以下为原流程实测" if replay else ""
+    if replay:
+        timing = "<p>本次重放更新人物与车辆事件。页面耗时、显卡数据及下载的性能记录均来自此前全程建图，未计入本次事件重放。</p>" + timing
+    return f"""<details {attrs}>
+      <summary><strong>{title}</strong>　{timing_label}　输入 {stats["input_fps"]:.2f} FPS　实测吞吐 <b>{stats["processed_fps"]:.2f} FPS</b>　总耗时 {stats["total_s"]:.2f} 秒　延迟 P95 <b>{stats["lag_p95_s"]:.2f} 秒</b>　查看明细</summary>
+      <p>{counts}。共 {stats["frames"]:,} 帧，含回填定位率 {stats["localized_pct"]:.2f}%。按原时间戳送入 {stats["input_s"]:.2f} 秒，停止送入时还有 {stats["outstanding_at_stop"]:,} 帧待完成。延迟从计划送入算到该帧完成，含排队。</p>
+      {evidence}
+      {notes}
+      {timing}
+      <p>单帧平均处理 {stats["frame_ms"]:.2f} 毫秒，定位 {stats["localization_ms"]:.2f} 毫秒。RGB-D 读取和解码平均 {stats["read_ms"]:.2f} 毫秒，其中未与上帧处理重叠的等待为 {stats["read_block_ms"]:.2f} 毫秒。停止送入后等待 {stats["final_wait_s"]:.2f} 秒，其中收尾 {stats["drain_s"]:.2f} 秒。</p>
+      <p>两张 {html_escape(stats["gpu_model"])}，进程显存峰值为 GPU 0 主程序 <b>{stats["gpu0_mib"]:,.0f} MiB</b>、GPU 2 视觉模型 <b>{stats["gpu2_mib"]:,.0f} MiB</b>。　{downloads}</p>
+    </details>"""
+
+
 def link(asset, name, guide_dir=GUIDE_DIR):
     dst = guide_dir / name
     if dst.is_symlink() and dst.resolve() == asset.resolve():
@@ -1862,15 +2592,35 @@ def main():
     parser.add_argument("--run-dir", type=Path, default=default_run)
     parser.add_argument("--db", type=Path)
     parser.add_argument("--guide-dir", type=Path, default=GUIDE_DIR)
+    parser.add_argument("--stage-dir", type=Path,
+                        help="Write a private output/ and guide/ tree without updating source runs or public links")
+    parser.add_argument("--exploration-ledger", type=Path,
+                        help="Read final session poses and validated area events from a cumulative ledger")
+    parser.add_argument("--current-index", type=Path,
+                        help="Use this cumulative QA index and its source ledger for the latest map")
     parser.add_argument("--preview", action="store_true", help="Build only, leave public URLs unchanged")
     parser.add_argument("--compare-run", type=Path, help="Additional physical replay for the comparison page")
+    incremental = parser.add_mutually_exclusive_group()
+    incremental.add_argument("--incremental-run", type=Path, action="append",
+                             help="Completed incremental run directory or live/ (repeat for each recording)")
+    incremental.add_argument("--without-incremental", action="store_true", help="Omit incremental recordings")
     args = parser.parse_args()
     run = args.run_dir.resolve()
+    output = run
+    if args.stage_dir:
+        stage = args.stage_dir.resolve()
+        output = stage / "output"
+        output.mkdir(parents=True, exist_ok=True)
+        args.guide_dir = stage / "guide"
     if args.db is None:
         args.db = HERE / "runs/memory-v41.sqlite3" if run in {p.resolve() for p in current_runs} else DEFAULT_DB
     if run == (HERE / "runs/full-0827-v3").resolve():
         raise ValueError("Do not overwrite v3")
     with Memory(args.db) as m:
+        merged_events = m.db.execute(
+            """SELECT id,text,start_s,end_s,attributes FROM nodes WHERE kind='Episode'
+               AND json_array_length(attributes, '$.merged_event_ids') > 1"""
+        ).fetchall()
         row = m.db.execute(
             "SELECT value FROM metadata WHERE key=?", ("run_sha256:" + P2_DATASET.name,)
         ).fetchone()
@@ -1886,13 +2636,44 @@ def main():
     if not args.preview:
         guide_dir.mkdir(parents=True, exist_ok=True)
     publish = partial(link, guide_dir=guide_dir)
-    v4, crop_assets = build_v4_payload(run, inline_crops=args.preview)
+    v4, crop_assets = build_v4_payload(run, inline_crops=args.preview, output_dir=output)
     if projection:
         aliases = projection["aliases"]
         for track in v4["tracks"]:
             track["autolink"] = aliases.get(track["autolink"], track["autolink"])
     mem, assets = memory_payload(args.db, v4, projection["ledger_sha256"] if projection else None)
     assets.update(crop_assets)
+    incremental_runs = [] if args.without_incremental else args.incremental_run or default_incremental_runs()
+    ledger = args.exploration_ledger
+    # A routine republish of the configured patrols must keep the deployed routes.
+    # Explicit run lists can be independent replays with a different history.
+    index = args.current_index
+    if index is None and ledger is None and incremental_runs and not args.incremental_run and INCREMENTAL_MANIFEST.is_file():
+        default_index = CURRENT_PATROL / "memory.sqlite3"
+        if default_index.is_file():
+            index = default_index
+    if index is not None:
+        source_ledger, _ = history_from_qa(index)
+        if ledger is not None and ledger.resolve() != source_ledger:
+            raise ValueError("--exploration-ledger disagrees with --current-index")
+        ledger = source_ledger
+    with (closing(sqlite3.connect(ledger.resolve(strict=True).as_uri() + "?mode=ro", uri=True))
+          if ledger else nullcontext()) as exploration_db:
+        if index is not None and not args.incremental_run and not args.without_incremental:
+            from current_showcase import continued_runs
+
+            incremental_runs = continued_runs(incremental_runs, exploration_db)
+        incremental_payloads, incremental_assets = load_incremental_sessions(
+            incremental_runs, inline_crops=args.preview, exploration_db=exploration_db,
+            output_dir=output if args.stage_dir else None,
+        )
+    parking, parking_aliases = [], {}
+    if index is not None:
+        from current_showcase import attach_parking
+        from two_wheeler_parking import parking_inventory
+
+        parking = parking_inventory(index)
+        parking_aliases = attach_parking(incremental_payloads, parking, incremental_assets)
     alerts = json.loads((run / "alerts.json").read_text())
     for change in v4["changes"]["gt_change_details"]:
         for alert in alerts["tier2_confirmed"] + alerts["rejected_or_pending"]:
@@ -1923,7 +2704,12 @@ def main():
     obj, rt, chg = v4["obj"], v4["runtime"], v4["changes"]
     total, frames = len(v4["tracks"]), rt["frames"]
     banner = f"""<div class="v4-banner">
-  <div class="v4-kpis">
+  <details id="inc-report" hidden>
+    <summary></summary>
+    {incremental_stats(incremental_payloads)}
+  </details>
+  <div class="v4-kpis" hidden>
+    <strong>08-27 实时建图</strong>
     <div class="v4-kpi">当帧定位 / 含回填<b>{rt["live_localized_frames"] / frames:.1%} / {rt["localized_frames"] / frames:.1%}</b></div>
     <div class="v4-kpi">前端实测 · 含读盘<b>{rt["wall_fps"]} FPS · P95 {rt["wall_ms_p95"]:.0f} ms</b></div>
     <div class="v4-kpi">合并后召回 / 对审定集精确率<b>{obj["recall_overall"]:.1%} / {obj["precision_vs_gt"]:.1%}</b></div>
@@ -1938,7 +2724,7 @@ def main():
     comparison_page = None
     if args.compare_run:
         from instance_comparison import comparison
-        comparison_page = run / "physical-comparison.html"
+        comparison_page = output / "physical-comparison.html"
         page = comparison(run,args.compare_run,make_crop_jpeg)
         temp = comparison_page.with_suffix(".tmp")
         temp.write_text(page,encoding="utf-8")
@@ -1959,7 +2745,10 @@ def main():
         html = html.replace(needle, replacement, 1)
 
     title = "园区 4D 记忆巡检 · 08-13 / 08-27"
-    html = html.replace(title, "园区 4D 记忆巡检 · v4 · 08-13 / 08-27")
+    recordings = sorted({"20260813_152548", P2_DATASET.name, *(p["session_id"] for p in incremental_payloads)})
+    days = list(dict.fromkeys(f"{sid[4:6]}-{sid[6:8]}" for sid in recordings))
+    dates = " / ".join(days) if len(days) <= 6 else f"{days[0]} 至 {days[-1]} · {len(recordings)} 期录像"
+    html = html.replace(title, "园区 4D 记忆巡检 · v4 · " + dates)
     if rt.get("semantic_gate"):
         html=html.replace("巡检 · v4 ·", "巡检 · v4.1 ·")
     review_css = (HERE / "v4_review_panel.css").read_text(encoding="utf-8")
@@ -1978,25 +2767,36 @@ def main():
     )
     inject(
         '<label for="period-select">巡检录制</label>\n  <select id="period-select" aria-describedby="period-summary"></select>',
-        """<label>建图期次（可多选叠加）</label>
+        """<div id="map-view-controls" hidden>
+    <button type="button" class="source-preset" id="preset-current" aria-pressed="true">最新园区</button>
+    <button type="button" class="source-preset" id="preset-comparison" aria-pressed="false">分期对照</button>
+    <div id="current-event-control">
+      <label for="current-events">按期查看事件</label>
+      <select id="current-events"><option value="">仅显示当前物体</option></select>
+    </div>
+  </div>
+  <label id="compare-label">原始观测（可多选叠加）</label>
   <select id="period-select" aria-describedby="period-summary" style="display:none" aria-hidden="true"></select>
   <div class="map-source-bar" role="group" aria-label="选择要在地图上显示的建图结果">
     <label class="source-chip active"><input type="checkbox" id="src-p1" checked> 08-13 首期慢建图</label>
-    <label class="source-chip active"><input type="checkbox" id="src-p2" checked> 08-27 二期慢建图</label>
+    <label class="source-chip active"><input type="checkbox" id="src-p2" checked> 08-27 对照慢建图</label>
     <label class="source-chip realtime"><input type="checkbox" id="src-v4"> 08-27 v4.1 实时建图</label>
     <span class="source-presets">
-      <button type="button" class="source-preset" id="preset-slow">仅前两期慢建图</button>
-      <button type="button" class="source-preset" id="preset-v4">仅实时建图</button>
+      <button type="button" class="source-preset" id="preset-slow">仅慢建图</button>
+      <button type="button" class="source-preset" id="preset-v4">仅 08-27 实时</button>
       <button type="button" class="source-preset" id="preset-all">全部叠加</button>
     </span>
   </div>""",
     )
+    if incremental_payloads:
+        inject_incremental_controls(inject, incremental_payloads)
     configure_history_map(inject, len(mem))
     marker = '<label><input type="checkbox" id="layer-objects" checked>'
     inject(
         marker,
         '<div id="v4-array-controls"><label><input id="layer-group-boxes" type="checkbox" checked> 框出物体组 · 各点可单独查看</label>'
-        + '<select id="v4-group-menu" style="max-width:100%;margin:0 0 12px;display:none" aria-label="定位物体组"><option value="">定位到物体组…</option></select></div>'
+        + '<select id="inc-group-menu" style="max-width:100%;margin:0 0 12px" aria-label="定位所选增量期次物体组" hidden></select>'
+        + '<select id="v4-group-menu" style="max-width:100%;margin:0 0 12px;display:none" aria-label="定位物体组"><option value="">定位 08-27 实时物体组…</option></select></div>'
         + marker,
     )
     inject(
@@ -2008,10 +2808,13 @@ def main():
     # Put streaming and finalized measurements on separate rows.
     replay = json.loads((run / "replay.json").read_text())
     original = Path(replay["source"]).resolve()
-    review, review_assets = build_review_payload(run, original, REVIEWED_DB, PROJECT, CLASS_ZH)
+    review_output = output if args.stage_dir else None
+    review, review_assets = build_review_payload(run, original, REVIEWED_DB, PROJECT, CLASS_ZH,
+                                                  output_dir=review_output)
     if rt.get("semantic_gate") and review["activity"] is None and original.name == "full-0827-v41":
         from v4_review_payload import activity_events
-        history_events, info = activity_events((HERE / "runs/full-0827-v4").resolve(),PROJECT,review_assets)
+        history_events, info = activity_events((HERE / "runs/full-0827-v4").resolve(), PROJECT, review_assets,
+                                               output_dir=review_output)
         if info:
             review["activity"] = dict(info, historical_run="full-0827-v4")
             review["events"] = history_events + review["events"]
@@ -2020,6 +2823,8 @@ def main():
         "track_scope": hashlib.sha256((run / "tracks.json").read_bytes()).hexdigest()[:16],
         "track_session": P2_DATASET.name,
     }
+    v4["rope_paths"] = reviewed_rope_paths(P2_DATASET.name, v4["review"]["track_scope"])
+    v4["change_events"] = map_change_events(review["changes"], P2_DATASET.name)
     # Attach far-field construction zone events (08-13 + realtime run) for map polygon rendering
     zone_payload = []
     for zpath, zsrc, zds in (
@@ -2064,13 +2869,12 @@ def main():
         raw_carts = json.loads(cart_path.read_text(encoding="utf-8"))
         blue_moving = [
             t for t in raw_carts
-            if t.get("color") == "blue" and t.get("num_obs", 0) >= 25 and t.get("displacement_m", 0) >= 7.0
-            and t.get("frame_start", 0) >= 4890
+            if t.get("color") == "blue" and t.get("num_obs", 0) >= 25 and t.get("displacement_m", 0) >= 10.0
         ]
-        blue_moving.sort(key=lambda t: (-t.get("num_obs", 0), -t.get("displacement_m", 0)))
-        for t in blue_moving[:3]:
+        blue_moving.sort(key=lambda t: (t.get("track_id", 999), -t.get("displacement_m", 0)))
+        for t in blue_moving:
             tc = dict(t)
-            tc["trajectory_xy"] = _smooth_simplify_xy(t.get("trajectory_xy") or [], win=7, min_step_m=1.4)
+            tc["trajectory_xy"] = _smooth_simplify_xy(t.get("trajectory_xy") or [], win=5, min_step_m=2.0)
             bf = int(t.get("best_frame") or t.get("frame_start") or 0)
             tc["evidence_url"] = f"/frame?session=20260813_152548&index={bf}"
             bbox = t.get("best_box")
@@ -2082,7 +2886,7 @@ def main():
                     else:
                         digest = hashlib.sha256(crop_bytes).hexdigest()[:20]
                         cname = f"cart-v42-{t['track_id']}-{digest}.jpg"
-                        casset = run / "track-crops" / cname
+                        casset = output / "track-crops" / cname
                         casset.parent.mkdir(exist_ok=True)
                         if not casset.is_file():
                             casset.write_bytes(crop_bytes)
@@ -2139,23 +2943,97 @@ def main():
 
     # Render only after consolidation has selected the final observation per period.
     history, start, end = read_history_map(html)
-    # Sync 08-13 deduplicated events from history-v42 ledger into MAP.events & periodViews
-    v42_ledger = HERE / "runs/history-v42/ledger.sqlite3"
-    if v42_ledger.is_file():
-        with sqlite3.connect(v42_ledger.as_uri() + "?mode=ro", uri=True) as ldb:
-            merged_away = set()
-            for eid, det in ldb.execute("SELECT event_id, details_json FROM events WHERE session_id='20260813_152548'"):
-                for old_id in json.loads(det or "{}").get("merged_event_ids") or []:
-                    if old_id != eid:
-                        merged_away.add(str(old_id))
-        if merged_away and isinstance(history.get("events"), list):
-            history["events"] = [ev for ev in history["events"] if str(ev.get("id")) not in merged_away]
+    sync_event_history(history, v4["review"], merged_events)
+    # Sync 08-13 regularized cone rows (dedup, straightened coords, unified groups, YOLO-completed 2D boxes)
+    cone_rep_path = HERE / "runs/history-v42/cone_row_report.json"
+    if cone_rep_path.is_file() and isinstance(history.get("objects"), list):
+        crep = json.loads(cone_rep_path.read_text(encoding="utf-8"))
+        merged_eids = set((crep.get("merged_aliases") or {}).keys())
+        upd_pos = crep.get("updated_positions") or {}
+        comp_boxes = crep.get("completed_boxes") or {}
+        unified_groups = crep.get("unified_groups") or []
+        old_gids_drop = {
+            og for ug in unified_groups for og in (ug.get("old_group_ids") or []) if og != ug.get("group_id")
+        }
+        gid_by_member = {
+            mid: ug["group_id"] for ug in unified_groups for mid in (ug.get("member_ids") or [])
+        }
+        ug_by_gid = {ug["group_id"]: ug for ug in unified_groups}
+
+        kept_objs = []
+        removed_obj_ids = set()
+        for o in history["objects"]:
+            meid = o.get("memory_entity_id")
+            phase = o.get("observed_phase")
+            if phase == 1 and (meid in merged_eids or meid in old_gids_drop):
+                removed_obj_ids.add(str(o.get("id")))
+                continue
+            if phase == 1 and meid in upd_pos:
+                o["position"] = list(upd_pos[meid])
+                for h in o.get("history") or []:
+                    if h.get("phase") == 1:
+                        h["position"] = list(upd_pos[meid])
+            if phase == 1 and meid in comp_boxes:
+                nb = comp_boxes[meid]["new_box"]
+                o["box"] = list(nb)
+                for h in o.get("history") or []:
+                    if h.get("phase") == 1:
+                        h["bbox"] = list(nb)
+            if phase == 1 and meid in gid_by_member:
+                o["group_entity_id"] = gid_by_member[meid]
+            if phase == 1 and meid in ug_by_gid:
+                ug = ug_by_gid[meid]
+                o["position"] = list(ug["center"])
+                o["merged_native_count"] = ug["count_after"]
+                desc = f"路锥组，共 {ug['count_after']} 个成排直线路锥。"
+                o["description"] = desc
+                if isinstance(o.get("safety"), dict):
+                    o["safety"]["description_zh"] = desc
+            kept_objs.append(o)
+        # Populate group_members on unified 08-13 cone groups so drawHistoryGroupFrames draws one box
+        p1_view_ids = set(str(i) for i in ((history.get("session_views") or {}).get("20260813_152548") or {}).get("object_ids") or [])
+        p1_ids_by_meid = {}
+        for o in kept_objs:
+            if o.get("observed_phase") == 1 and o.get("entity_kind") != "group" and o.get("memory_entity_id"):
+                p1_ids_by_meid.setdefault(o["memory_entity_id"], []).append(str(o["id"]))
+        added_p1_group_ids = []
+        for o in kept_objs:
+            meid = o.get("memory_entity_id")
+            if o.get("observed_phase") == 1 and meid in ug_by_gid:
+                ug = ug_by_gid[meid]
+                mids = []
+                for mid in ug["member_ids"]:
+                    cands = p1_ids_by_meid.get(mid, [])
+                    # Prefer the member id present in the 20260813_152548 session view
+                    chosen = next((c for c in cands if c in p1_view_ids), cands[0] if cands else None)
+                    if chosen:
+                        mids.append(chosen)
+                if mids:
+                    o["group_members"] = mids
+                    if str(o.get("id")) not in p1_view_ids:
+                        added_p1_group_ids.append(str(o.get("id")))
+        history["objects"] = kept_objs
+        if added_p1_group_ids:
+            v0813 = (history.get("session_views") or {}).get("20260813_152548")
+            if isinstance(v0813, dict) and isinstance(v0813.get("object_ids"), list):
+                v0813["object_ids"].extend(added_p1_group_ids)
+        if removed_obj_ids:
             for view in (history.get("session_views") or {}).values():
-                if isinstance(view.get("event_ids"), list):
-                    view["event_ids"] = [eid for eid in view["event_ids"] if str(eid) not in merged_away]
+                if isinstance(view.get("object_ids"), list):
+                    view["object_ids"] = [oid for oid in view["object_ids"] if str(oid) not in removed_obj_ids]
     if projection:
         apply_history_map(history, run, report=projection)
-    assets.update(prepare_history_crops(history, run, inline_crops=args.preview))
+    assets.update(prepare_history_crops(history, output, inline_crops=args.preview))
+    for name, source in incremental_assets.items():
+        if assets.setdefault(name, source) != source:
+            raise ValueError(f"Conflicting historical asset for {name}")
+    for payload in incremental_payloads:
+        attach_incremental_session(history, mem, payload)
+    if index is not None:
+        from current_showcase import build_current
+
+        history["parking_aliases"] = parking_aliases
+        history["current_state"] = build_current(index, history, assets, parking)
     html = html[:start] + script_data(history) + html[end:]
 
     inject(
@@ -2179,12 +3057,15 @@ def main():
         for label in ("实时识别", "巡检结果与人工复核", "复核内容", "实时闭环", "识别点", "#"):
             html = html.replace(f"v4 {label}", f"v4.1 {label}")
         html = html.replace('/guide/v4-report.md', '/guide/v41-report.md').replace('/guide/v4-live.md', '/guide/v41-live.md')
-    target = run / ("preview_showcase.html" if args.preview else "latest_showcase.html")
+    if index is not None:
+        inject("彩色表面来自实际重建；支持 2D 任意角度旋转缓存渲染与 3D 物体局部分辨网格展示。区域和对象均为算法结果，未人工确认。",
+               "首期底图持续更新。最新园区按实物显示节点，部分物体已经原片复核。分期对照保留各次巡检记录。")
+    target = output / ("preview_showcase.html" if args.preview else "latest_showcase.html")
     if not args.preview:
         if projection:
-            staged = run / "history-physical.tmp"
+            staged = output / "history-physical.tmp"
             staged.write_text(json.dumps(projection, ensure_ascii=False, indent=2))
-            staged.replace(run / "history-physical.json")
+            staged.replace(output / "history-physical.json")
         for name, asset in assets.items():
             publish(asset, name)
     tmp = target.with_suffix(".tmp")
@@ -2218,7 +3099,10 @@ def main():
         "latest.html",
     ):
         publish(target, name)
-    print("[publish] http://localhost:8766/guide/latest.html#areas")
+    if args.stage_dir:
+        print(f"[staged] {guide_dir / 'latest.html'}")
+    else:
+        print("[publish] http://localhost:8766/guide/latest.html#areas")
 
 
 if __name__ == "__main__":

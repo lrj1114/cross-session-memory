@@ -56,6 +56,10 @@ FIELDS = {
     "yaw_deg",
 }
 ATTRS = {
+    "area_id",
+    "area_status",
+    "map_revision",
+    "position_source",
     "entity_kind",
     "mobility",
     "change_type",

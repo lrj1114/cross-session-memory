@@ -1,0 +1,16 @@
+[
+  {
+    "event_id": "event:rt:20260914_111154:departed:instance:20260911_151539:192",
+    "session_id": "20260914_111154",
+    "entity_id": "instance:20260911_151539:192",
+    "class_name": "traffic_cone",
+    "change_type": "departed",
+    "detected_frame": 639,
+    "history_session_id": "20260911_151539",
+    "history_track_id": 192,
+    "frame": 820,
+    "box": [101, 332, 155, 403],
+    "exclude_history_track": true,
+    "reason": "历史框落在长椅端部和绿化带上，框内没有路锥。第 26 期两张图中的投影也在长椅旁，不能据此认定路锥离开。"
+  }
+]

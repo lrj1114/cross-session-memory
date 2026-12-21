@@ -1,0 +1,173 @@
+{
+  "mode": "recheck",
+  "base_events": 1750,
+  "S19": {
+    "session": "20260827_093335",
+    "source_frames": 6465,
+    "localized_frames_in_scope": 192,
+    "scope": "354–374s",
+    "submitted": 50,
+    "stats": {
+      "scanned": 14,
+      "person_crops": 38,
+      "deferred": 33,
+      "failed": 0,
+      "dropped": 0,
+      "outcomes": {
+        "negative": 11,
+        "confirmed": 2,
+        "nearby_weaker": 2,
+        "awaiting_sequence": 4,
+        "lost_crop": 3
+      },
+      "failed_categories": []
+    },
+    "zones_inserted": 2,
+    "elapsed_s": 0.5
+  },
+  "S26": {
+    "session": "20260914_111154",
+    "source_frames": 5935,
+    "localized_frames_in_scope": 5344,
+    "scope": "all localized frames",
+    "submitted": 707,
+    "stats": {
+      "scanned": 412,
+      "person_crops": 347,
+      "deferred": 389,
+      "failed": 0,
+      "dropped": 0,
+      "outcomes": {
+        "negative": 136,
+        "unverified_barrier": 29,
+        "confirmed": 24,
+        "awaiting_sequence": 3,
+        "nearby_weaker": 20,
+        "vlm_failed": 1,
+        "no_transfer": 3,
+        "single_view_only": 3,
+        "no_cart": 1
+      },
+      "failed_categories": [
+        "gardening_maintenance"
+      ]
+    },
+    "cart_failures": [],
+    "cart_inserted": 1,
+    "zones_inserted": 4,
+    "landmarks": {
+      "landmark_diff_events": 1,
+      "facility_check_events": 0,
+      "unverified_departures": 1
+    },
+    "review_issues": [
+      "gardening_maintenance"
+    ],
+    "elapsed_s": 4.5
+  },
+  "added_events": [
+    {
+      "event_id": "event:anomaly:20260827_093335:unloading_or_cargo:f003536",
+      "summary_zh": "画面中有人推拉手推车。",
+      "frame": 3536,
+      "frame_start": 3532,
+      "frame_end": 3541,
+      "action_kind": "handcart",
+      "evidence_frames": [
+        3532,
+        3536,
+        3541
+      ]
+    },
+    {
+      "event_id": "event:anomaly:20260827_093335:unloading_or_cargo:f003624:x568",
+      "summary_zh": "人将手推车上的货物搬到了公交车上。",
+      "frame": 3624,
+      "frame_start": 3624,
+      "frame_end": 3654,
+      "action_kind": "cargo_transfer",
+      "transfer_from": "handcart",
+      "transfer_to": "bus",
+      "transfer_confirmed": true,
+      "evidence_frames": [
+        3624,
+        3639,
+        3654
+      ]
+    },
+    {
+      "event_id": "event:anomaly:20260914_111154:fire_extinguisher_pile:f003651",
+      "summary_zh": "消防柜旁，成排堆放灭火器。",
+      "frame": 3651,
+      "frame_start": 3621,
+      "frame_end": 3681,
+      "action_kind": null,
+      "evidence_frames": [
+        3621,
+        3636,
+        3651,
+        3681
+      ]
+    },
+    {
+      "event_id": "event:anomaly:20260914_111154:fire_extinguisher_pile:f005403",
+      "summary_zh": "玻璃门入口前成排堆放灭火器。",
+      "frame": 5403,
+      "frame_start": 5369,
+      "frame_end": 5403,
+      "action_kind": null,
+      "evidence_frames": [
+        5369,
+        5403
+      ]
+    },
+    {
+      "event_id": "event:cart_review:20260914_111154:11",
+      "summary_zh": "行人推拉蓝色手推车运送灭火器",
+      "frame": 872,
+      "frame_start": 863,
+      "frame_end": 872,
+      "action_kind": "cargo_cart"
+    },
+    {
+      "event_id": "event:landmark_diff:glass_door:20260914_111154:f005411",
+      "summary_zh": "返程仍可见玻璃门入口处成组灭火器。",
+      "frame": 5411,
+      "frame_start": 5411,
+      "frame_end": 5411
+    },
+    {
+      "event_id": "event:zone:20260914_111154:construction:01",
+      "summary_zh": "画面中有一排橙色的施工围挡。",
+      "frame": 907,
+      "frame_start": 711,
+      "frame_end": 1026,
+      "action_kind": "barrier",
+      "evidence_frames": [
+        711,
+        840,
+        877,
+        892,
+        907,
+        911,
+        926,
+        1026
+      ]
+    },
+    {
+      "event_id": "event:zone:20260914_111154:construction:03",
+      "summary_zh": "远处的停车场中有公交车和挖掘机。",
+      "frame": 3433,
+      "frame_start": 3418,
+      "frame_end": 3505,
+      "action_kind": "excavator",
+      "evidence_frames": [
+        3418,
+        3433,
+        3448,
+        3498,
+        3505
+      ]
+    }
+  ]
+}

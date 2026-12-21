@@ -178,6 +178,27 @@ def call_qwen_vlm(endpoint: str, img_path: Path, prompt: str, timeout: float = 2
     return {"raw_text": text, "confidence": "low"}
 
 
+def departure_reference_issue(cand: dict) -> str | None:
+    """Veto an unsupported legacy detection before looking for its disappearance."""
+    if cand["change_type"] != "departed" or cand["class_name"] != "traffic_cone":
+        return None
+    history = cand.get("history_views") or []
+    if not history:
+        return "missing_reference"
+    view = history[0]
+    if view.get("subtype") != "striped_cone" and "黄黑路锥" not in str(cand.get("old_desc_zh")):
+        return None
+    from row_instances import striped_cone_supported
+
+    path = view.get("rgb_path")
+    image = cv2.imread(str(path)) if path and Path(path).is_file() else None
+    if image is None or not view.get("box"):
+        return "missing_reference"
+    if not striped_cone_supported(image[:, :, 1], view["box"]):
+        return "unverified_historical_cone"
+    return None
+
+
 def build_prompt(cand: dict) -> str:
     ctype = cand["change_type"]
     cls = cand.get("target_hint") or cand["class_name"]
@@ -207,9 +228,11 @@ def build_prompt(cand: dict) -> str:
             '"confidence":"high"/"medium"/"low","desc_zh":"用简短中文描述右图绿框内新物体的颜色与外观特征"}'
         )
     return (
-        f"左图是园区历史画面（黄框标出旧 {cls}），右图是本次巡检画面（红圈标出该旧位置）。"
-        "仅在右列两张图均能清楚看到同一位置且该物体确实不在时，判定已离开。只输出 JSON："
-        '{"same_place":true/false,"position_clear":true/false,"object_gone":true/false,'
+        f"左列为历史画面和放大图，先判断黄框内能否明确看清一个独立的 {cls}。"
+        "不要把附近同类物体或背景误当成黄框里的目标。类别不符或无法确认时填 low。"
+        "右列红圈标出本期对应位置。仅当旧框类别正确、两张右图都清楚看到同一位置且目标确实不在，才判定离开。"
+        '只输出 JSON：{"history_is_target":true/false,"same_place":true/false,'
+        '"position_clear":true/false,"object_gone":true/false,'
         '"confidence":"high"/"medium"/"low","summary_zh":"简短中文说明"}'
     )
 
@@ -244,6 +267,11 @@ class AsyncSlowWorker:
         self.confirmed_alerts: list[dict] = []
         self.rejected_candidates: list[dict] = []
         self.vlm_latencies_s: list[float] = []
+        # The updater may report a revisit both during and after inference.
+        # It already holds db_lock, so never acquire that lock inside this one.
+        self._departure_lock = threading.Lock()
+        self._provisional: dict[str, tuple[dict, dict, Path | None]] = {}
+        self._departure_conflicts: dict[str, dict] = {}
 
     def start(self):
         self._thread = threading.Thread(target=self._run, name="SlowVLMWorker", daemon=True)
@@ -263,6 +291,51 @@ class AsyncSlowWorker:
                 raise TimeoutError("VLM worker did not stop, refusing to close its database")
             if self._pq.unfinished_tasks:
                 raise RuntimeError("VLM worker failed before finishing the review queue")
+        # The input and its positive associations have now ended. Only here
+        # can we append an irreversible 'departed' state to the session ledger.
+        for eid, (cand, record, image) in list(self._provisional.items()):
+            self._commit_confirmed(cand, record["verdict"], image)
+            record.pop("provisional")
+            self._provisional.pop(eid)
+
+    def provisional_departures(self) -> list[dict]:
+        """Current model-confirmed departures still subject to a later sighting."""
+        with self._departure_lock:
+            return [dict(record) for _, record, _ in self._provisional.values()]
+
+    def _reject_departure(self, record: dict):
+        record.pop("provisional", None)
+        record.update(self._departure_conflicts[record["entity_id"]])
+        self.rejected_candidates.append(record)
+
+    def cancel_departure(self, entity_id: str, current_frame: int | None, *, contested=None):
+        """Withdraw a staged result or prevent its in-flight review from publishing."""
+        with self._departure_lock:
+            self._departure_conflicts[entity_id] = (
+                {"conflict": "contested_slot", "contested": contested} if contested is not None
+                else {"conflict": "entity_reobserved", "reobserved_frame": int(current_frame)}
+            )
+            staged = self._provisional.pop(entity_id, None)
+            if staged:
+                _, record, _ = staged
+                self.confirmed_alerts.remove(record)
+                self._reject_departure(record)
+            else:
+                for record in self.rejected_candidates:
+                    if record["change_type"] == "departed" and record["entity_id"] == entity_id:
+                        record.update(self._departure_conflicts[entity_id])
+
+    def _stage_departure(self, cand: dict, record: dict, image: Path | None):
+        eid = cand["entity_id"]
+        with self._departure_lock:
+            if eid in self._departure_conflicts:
+                self._reject_departure(record)
+            elif self._is_confirmed("departed", record["verdict"]):
+                record.update(provisional=True, new_entity_id=None)
+                self._provisional[eid] = (cand, record, image)
+                self.confirmed_alerts.append(record)
+            else:
+                self.rejected_candidates.append(record)
 
     def _is_confirmed(self, ctype: str, verdict: dict) -> bool:
         # JSON strings such as "false" are truthy in Python. Only accept
@@ -280,7 +353,7 @@ class AsyncSlowWorker:
         if ctype == "occluded":
             return verdict.get("cabinet_visible_before") is True and verdict.get("foreground_blocks") is True
         if ctype == "departed":
-            return verdict.get("position_clear") is True and verdict.get("object_gone") is True
+            return all(verdict.get(k) is True for k in ("history_is_target", "position_clear", "object_gone"))
         return False
 
     def _commit_confirmed(self, cand: dict, verdict: dict, comp_img: Path | None) -> str | None:
@@ -296,6 +369,7 @@ class AsyncSlowWorker:
             "query_views": cand.get("query_views"),
             "best_frame": cand.get("best_frame"),
             "verdict": verdict,
+            **{key: cand[key] for key in ("review_stage", "submitted_frame") if key in cand},
         }
         info = json.dumps(details, ensure_ascii=False)
         verdict_json = json.dumps(verdict, ensure_ascii=False)
@@ -402,11 +476,14 @@ class AsyncSlowWorker:
                 continue
 
             ctype = cand["change_type"]
-            comp_img = make_comparison_image(
+            issue = departure_reference_issue(cand)
+            comp_img = None if issue else make_comparison_image(
                 cand, self.img_dir / f"{seq:03d}_{ctype}_{cand['class_name']}_f{cand['detected_frame']}.jpg"
             )
             t0 = time.perf_counter()
-            if self.enable_vlm and comp_img is not None and self.vlm_calls < self.max_vlm_calls:
+            if issue:
+                verdict = {"skipped": True, "reason": issue, "confidence": "low"}
+            elif self.enable_vlm and comp_img is not None and self.vlm_calls < self.max_vlm_calls:
                 try:
                     self.vlm_calls += 1
                     verdict = call_qwen_vlm(self.vlm_endpoint, comp_img, build_prompt(cand))
@@ -431,13 +508,19 @@ class AsyncSlowWorker:
                 "total_alert_latency_s": round(
                     time.perf_counter()
                     - cand.get("enqueued_at", t0)
-                    + (cand["detected_frame"] - cand.get("first_frame", cand["detected_frame"])) / 10.0,
+                    + (cand.get("submitted_frame", cand["detected_frame"])
+                       - cand.get("first_frame", cand["detected_frame"])) / 10.0,
                     2,
                 ),
                 "comparison_image": str(comp_img) if comp_img else None,
                 "verdict": verdict,
             }
-            if self._is_confirmed(ctype, verdict):
+            for key in ("review_stage", "submitted_frame", "best_frame", "best_box"):
+                if key in cand:
+                    record[key] = cand[key]
+            if ctype == "departed" and cand.get("review_stage") == "local":
+                self._stage_departure(cand, record, comp_img)
+            elif self._is_confirmed(ctype, verdict):
                 record["new_entity_id"] = self._commit_confirmed(cand, verdict, comp_img)
                 self.confirmed_alerts.append(record)
             else:

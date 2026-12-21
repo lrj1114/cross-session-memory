@@ -6,7 +6,9 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+import cv2
 import numpy as np
 from audit_associations import audit_tracks, reference_objects
 from online_updater import (
@@ -191,6 +193,66 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual([r[0] for r in members], ["far", "mid", "near"])
         self.assertFalse(self.worker.all_candidates)
 
+    def test_segment_assignment_waits_for_competitors_and_excludes_prior_slots(self):
+        self.seed_signs({"left": -1, "mid": 0, "right": 1}, group="entry")
+        left = sign_track(1, -1, [149, 177, 171, 223])
+        mid = sign_track(2, 0, [189, 177, 211, 223])
+        for row in (left, mid):
+            self.updater.update_from_track(row, 8, defer_groups=True)
+        finish = self.updater.finalize_group_matching
+        self.assertEqual(finish([1], current_frame=36), 0)
+        left.last_frame = 37
+        self.assertEqual(finish([2], current_frame=38), 0)
+        self.assertEqual(finish([1], current_frame=70), 2)
+        self.assertEqual((left.matched_entity_id, mid.matched_entity_id), ("left", "mid"))
+        self.assertEqual(finish([1, 2], current_frame=80), 0)
+        # A second pass is closer to the occupied middle slot. The right
+        # slot is within the assignment tolerance, but is a different sign.
+        again = sign_track(3, 0.4, [194, 177, 216, 223])
+        self.updater.update_from_track(again, 100, defer_groups=True)
+        self.assertEqual(finish([3], current_frame=130), 1)
+        self.assertIsNone(again.matched_entity_id)
+        self.assertFalse(self.worker.all_candidates)
+        self.assertEqual(finish(), 0)
+        self.assertEqual(self.updater.seen_entities, {"left", "mid"})
+        self.assertEqual(self.updater.obs_counter, 2)
+
+    def test_one_finished_site_does_not_consume_another_pending_site(self):
+        self.seed_signs({"left": -1, "right": 1}, group="entry")
+        self.seed_signs({"a1": 19, "a2": 21}, group="exit")
+        near = sign_track(1, -1, [149, 177, 171, 223])
+        far = sign_track(2, 19, [149, 177, 171, 223])
+        for row in (near, far):
+            self.updater.update_from_track(row, 8, defer_groups=True)
+        self.assertEqual(self.updater.finalize_group_matching([1], current_frame=40), 1)
+        self.assertEqual(near.matched_entity_id, "left")
+        self.assertIsNone(far.matched_entity_id)
+        self.assertEqual(set(self.updater.held_group_tracks), {2})
+        self.assertEqual(self.updater.finalize_group_matching(), 1)
+        self.assertEqual(far.matched_entity_id, "a1")
+        self.assertEqual(self.updater.obs_counter, 2)
+
+    def test_provisional_groups_refresh_overviews_without_appending_partial_evidence(self):
+        self.seed_signs({"left": -1, "mid": 0, "right": 1})
+        rows = [
+            sign_track(1, -1, [149, 177, 171, 223]), sign_track(2, 0, [189, 177, 211, 223]),
+            sign_track(3, 1, [229, 177, 251, 223]), sign_track(4, 0, [145, 175, 256, 225]),
+        ]
+        for row, eid in zip(rows, ["left", "mid", "right"]):
+            row.matched_entity_id = eid
+        preview, = self.updater.record_groups(rows, provisional=True)
+        self.assertEqual(preview["overview_track_id"], 4)
+        self.assertTrue(self.updater.group_metadata(4)["group_observation"])
+        self.assertEqual(self.updater.record_groups(rows[:2], provisional=True), [])
+        self.assertEqual(self.updater.group_metadata(1), {})
+        self.assertEqual(self.updater.group_metadata(4), {})
+        self.assertEqual(self.con.execute("SELECT count(*) FROM entities WHERE entity_kind='group'").fetchone()[0], 0)
+        self.assertEqual(self.updater.record_groups(rows), [preview])
+        self.assertEqual(self.updater.record_groups(rows), [preview])
+        self.assertEqual(self.con.execute(
+            "SELECT count(*) FROM entity_observations WHERE session_id='query'"
+        ).fetchone()[0], 1)
+
     def test_compact_group_needs_independent_frames_and_complete_linkage(self):
         self.seed_signs({"a1": 0, "b1": 1, "e1": 2, "c1": 5, "d1": 8})
         rows = [sign_track(t, x, box) for t, x, box in [
@@ -289,6 +351,227 @@ class UpdateTest(unittest.TestCase):
         self.updater.update_from_track(track(1, "car", [0, 0, 5]), 8)
         self.updater.finalize_departures()
         self.assertFalse(self.worker.all_candidates)
+
+    def observe_empty_slot(self):
+        self.updater.entities["a"].update(ref_frame_path="base.png", ref_box=[20, 30, 120, 150])
+        pose = np.eye(4)
+        depth = np.full((400, 400), 7.0, np.float32)
+        self.assertFalse(self.updater.active_frustum_check(1, pose, depth, []))
+        self.assertFalse(self.updater.active_frustum_check(3, pose, depth, []))
+        self.assertEqual(self.updater.finalize_departures(current_frame=40, cam_xy=(20, 0)), 0)
+        pose[0, 3] = 1.0
+        self.assertEqual(len(self.updater.active_frustum_check(5, pose, depth, [])), 1)
+
+    def test_local_departure_needs_clear_site_and_is_not_requeued_at_end(self):
+        self.observe_empty_slot()
+        finish = self.updater.finalize_departures
+        self.assertEqual(finish(current_frame=10, cam_xy=(20, 0)), 0)
+        self.assertEqual(finish(current_frame=40, cam_xy=(12, 0)), 0)
+        pending = [track(2, "car", [0.2, 0, 5])]
+        self.assertEqual(finish(current_frame=40, cam_xy=(20, 0), pending_tracks=pending), 0)
+        self.assertEqual(finish(current_frame=50, cam_xy=(20, 0)), 1)
+        self.assertEqual(finish(current_frame=60, cam_xy=(24, 0)), 0)
+        self.assertEqual(finish(), 0)
+        candidate, = self.worker.all_candidates
+        self.assertEqual(candidate["review_stage"], "local")
+        self.assertEqual(candidate["submitted_frame"], 50)
+        self.assertEqual(candidate["detected_frame"], 5)
+        self.assertNotIn("review_stage", self.updater.departure_candidates[0])
+
+    def test_occupied_cone_blocks_spurious_departure_of_a_second_identity(self):
+        self.con.execute("UPDATE entities SET class_name='traffic_cone' WHERE entity_id='a'")
+        self.updater._load_baseline_entities()
+        self.updater.require_current_layout = True
+        self.observe_empty_slot()
+        tr = track(3, "traffic_cone", [.42, 0, 5.13])
+        tr.subtype = "striped_cone"
+        tr.matched_entity_id = "different-id"
+        self.assertEqual(self.updater.finalize_departures(settled_tracks=[tr]), 0)
+        self.assertEqual(self.updater.contested_departures[0]["reason"], "occupied_cone_footprint")
+        self.assertEqual(tr.matched_entity_id, "different-id")
+        self.assertFalse(self.worker.all_candidates)
+
+    def test_unassigned_cone_contests_departure_without_claiming_slot(self):
+        self.con.execute("UPDATE entities SET class_name='traffic_cone' WHERE entity_id='a'")
+        self.updater._load_baseline_entities()
+        self.observe_empty_slot()
+        self.con.execute(
+            "INSERT INTO entities VALUES ('b','traffic_cone','movable','live','[2.08,0,5]',1,1,'B','object')"
+        )
+        self.updater._load_baseline_entities()
+        self.updater.entities["a"].update(ref_frame_path="base.png", ref_box=[20, 30, 120, 150])
+        owner = track(145, "traffic_cone", [2.08, 0, 5])
+        other = track(116, "traffic_cone", [1.277, 0, 5.141])
+        self.assertEqual(self.updater.update_from_track(owner, 20)["entity_id"], "b")
+        self.assertEqual(self.updater.update_from_track(other, 22)["action"], "ambiguous")
+        finish = self.updater.finalize_departures
+        self.assertEqual(finish(current_frame=50, cam_xy=(20, 0), settled_tracks=[owner, other]), 0)
+        self.assertEqual(finish(settled_tracks=[owner, other]), 0)
+        conflict, = self.updater.contested_departures
+        self.assertEqual((conflict["entity_id"], conflict["track_id"]), ("a", 116))
+        self.assertEqual((conflict["distance_m"], conflict["height_delta_m"]), (1.277, 0.141))
+        self.assertFalse(conflict["submitted"])
+        self.assertEqual(self.updater.seen_entities, {"b"})
+        self.assertIsNone(other.matched_entity_id)
+        self.assertFalse(self.worker.all_candidates)
+
+    def test_departure_checks_each_unassigned_track_once_and_respects_height(self):
+        self.observe_empty_slot()
+        far_above = track(13, "car", [0, 0, 7])
+        different = track(14, "sign", [0, 0, 5])
+        with patch.object(self.updater, "_matches", wraps=self.updater._matches) as matches:
+            for i in range(3):
+                self.updater.finalize_departures(current_frame=50 + i, cam_xy=(20, 0),
+                                                 settled_tracks=[far_above, different])
+            self.assertEqual(matches.call_count, 2)
+        self.assertFalse(self.updater.contested_departures)
+        self.assertEqual(len(self.worker.all_candidates), 1)
+
+    def test_last_window_conflict_blocks_an_unsent_departure(self):
+        self.observe_empty_slot()
+        possible = track(6, "car", [1, 0, 5])
+        self.assertEqual(self.updater.finalize_departures(settled_tracks=[possible]), 0)
+        self.assertEqual(self.updater.contested_departures[0]["track_id"], 6)
+        self.assertFalse(self.worker.all_candidates)
+        self.assertFalse(self.updater.seen_entities)
+
+    def mock_departure_review(self):
+        self.observe_empty_slot()
+        self.assertEqual(self.updater.finalize_departures(current_frame=50, cam_xy=(20, 0)), 1)
+        self.worker.enable_vlm = True
+        self.enterContext(patch("slow_worker.make_comparison_image", return_value=self.root / "fake.jpg"))
+        return self.enterContext(patch("slow_worker.call_qwen_vlm", return_value={
+            "confidence": "high", "same_place": True, "position_clear": True, "object_gone": True,
+            "history_is_target": True,
+        }))
+
+    def test_unverified_history_cannot_become_a_departure(self):
+        verdict = {"confidence": "high", "same_place": True, "position_clear": True, "object_gone": True}
+        self.assertFalse(self.worker._is_confirmed("departed", verdict))
+        for value in ("true", 1, False, None):
+            self.assertFalse(self.worker._is_confirmed("departed", {**verdict, "history_is_target": value}))
+
+    def test_false_historical_cone_cannot_be_removed_even_with_clear_current_views(self):
+        self.updater.entities["a"].update(class_name="traffic_cone", subtype="striped_cone")
+        self.observe_empty_slot()
+        path = self.root / "history.png"
+        # A narrow bright pattern on foliage, without a dark rubber cone body.
+        img = np.full((180, 160, 3), 104, dtype=np.uint8)
+        for y in (65, 86, 107):
+            img[y:y+9, 63:77] = [65, 202, 208]
+        self.assertTrue(cv2.imwrite(str(path), img))
+        self.updater._held_departures["a"]["history_views"][0]["rgb_path"] = str(path)
+        self.assertEqual(self.updater.finalize_departures(current_frame=50, cam_xy=(20, 0)), 1)
+        self.worker.enable_vlm = True
+        with patch("slow_worker.call_qwen_vlm") as review:
+            self.worker._stop.set()
+            self.worker._run()
+            self.worker.stop_and_drain()
+            review.assert_not_called()
+        rejected, = self.worker.rejected_candidates
+        self.assertEqual(rejected["verdict"]["reason"], "unverified_historical_cone")
+        self.assertFalse(self.worker.confirmed_alerts)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM events").fetchone()[0], 0)
+
+    def test_early_departure_confirmation_is_durable_only_after_drain(self):
+        self.mock_departure_review()
+        # Synchronously finish inference before the end of input.
+        self.worker._stop.set()
+        self.worker._run()
+        pending, = self.worker.provisional_departures()
+        self.assertTrue(pending["provisional"])
+        self.assertEqual(pending["review_stage"], "local")
+        self.assertGreaterEqual(pending["total_alert_latency_s"], 4.9)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM events").fetchone()[0], 0)
+        self.assertEqual(self.con.execute("SELECT status FROM entities").fetchone()[0], "live")
+        self.worker.stop_and_drain()
+        self.worker.stop_and_drain()
+        self.assertFalse(self.worker.provisional_departures())
+        self.assertNotIn("provisional", self.worker.confirmed_alerts[0])
+        self.assertEqual(self.con.execute("SELECT status FROM entities").fetchone()[0], "departed")
+        self.assertEqual(self.con.execute("SELECT count(*) FROM events").fetchone()[0], 1)
+        details = json.loads(self.con.execute("SELECT details_json FROM events").fetchone()[0])
+        self.assertEqual(details["review_stage"], "local")
+        self.assertEqual(details["submitted_frame"], 50)
+
+    def test_rejected_local_probe_is_not_promoted_or_replayed_on_drain(self):
+        review = self.mock_departure_review()
+        review.return_value["object_gone"] = False
+        self.worker.start()
+        self.updater.finalize_departures()
+        self.worker.stop_and_drain(timeout_s=5)
+        review.assert_called_once()
+        self.assertFalse(self.worker.provisional_departures())
+        self.assertFalse(self.worker.confirmed_alerts)
+        self.assertEqual(len(self.worker.rejected_candidates), 1)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM events").fetchone()[0], 0)
+        self.assertEqual(self.con.execute("SELECT status FROM entities").fetchone()[0], "live")
+
+    def assert_last_window_conflict(self, completed):
+        self.mock_departure_review()
+        self.worker._stop.set()
+        if completed:
+            self.worker._run()
+            self.assertTrue(self.worker.provisional_departures())
+        possible = track(116, "car", [1.2, 0, 5])
+        self.updater.finalize_departures(settled_tracks=[possible])
+        if not completed:
+            self.worker._run()
+        self.worker.stop_and_drain()
+        self.assertFalse(self.worker.confirmed_alerts)
+        rejected, = self.worker.rejected_candidates
+        self.assertEqual(rejected["conflict"], "contested_slot")
+        self.assertEqual(rejected["contested"], self.updater.contested_departures[0])
+        self.assertTrue(rejected["contested"]["submitted"])
+        self.assertFalse(self.updater.seen_entities)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM events").fetchone()[0], 0)
+        self.assertEqual(self.con.execute("SELECT status FROM entities").fetchone()[0], "live")
+
+    def test_last_window_conflict_cancels_queued_departure(self):
+        self.assert_last_window_conflict(completed=False)
+
+    def test_last_window_conflict_withdraws_confirmed_departure(self):
+        self.assert_last_window_conflict(completed=True)
+
+    def assert_revisited(self):
+        self.assertFalse(self.worker.provisional_departures())
+        self.assertFalse(self.worker.confirmed_alerts)
+        rejected, = self.worker.rejected_candidates
+        self.assertEqual(rejected["conflict"], "entity_reobserved")
+        self.assertEqual(rejected["reobserved_frame"], 78)
+        self.assertEqual(self.con.execute("SELECT count(*) FROM events").fetchone()[0], 0)
+        self.assertEqual(tuple(self.con.execute("SELECT status,last_seen_seq FROM entities").fetchone()), ("live", 2))
+        obs = self.con.execute("SELECT observation_kind FROM entity_observations WHERE session_id='query'")
+        self.assertEqual([r[0] for r in obs], ["seen"])
+
+    def test_revisit_withdraws_already_confirmed_local_departure(self):
+        self.mock_departure_review()
+        self.worker._stop.set()
+        self.worker._run()
+        self.assertEqual(len(self.worker.confirmed_alerts), 1)
+        self.updater.update_from_track(track(3, "car", [0, 0, 5]), 78)
+        self.worker.stop_and_drain()
+        self.assert_revisited()
+
+    def test_revisit_wins_over_inflight_departure_review(self):
+        review = self.mock_departure_review()
+        started, resume = threading.Event(), threading.Event()
+
+        def paused_review(*args):
+            started.set()
+            resume.wait(timeout=5)
+            return review.return_value
+
+        review.side_effect = paused_review
+        self.worker.start()
+        try:
+            self.assertTrue(started.wait(timeout=2))
+            with self.worker.db_lock:
+                self.updater.update_from_track(track(3, "car", [0, 0, 5]), 78)
+        finally:
+            resume.set()
+            self.worker.stop_and_drain(timeout_s=5)
+        self.assert_revisited()
 
     def test_strict_vlm_boolean(self):
         v = {

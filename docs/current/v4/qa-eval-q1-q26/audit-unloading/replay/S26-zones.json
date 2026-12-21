@@ -1,0 +1,445 @@
+[
+  {
+    "id": "event:zone:20260914_111154:construction:01",
+    "session_id": "20260914_111154",
+    "event_type": "construction_zone",
+    "status": "observed",
+    "confirmed": true,
+    "action_kind": "barrier",
+    "activity_tag": "施工场景",
+    "label": "区域施工场景（约 630 m²）",
+    "summary_zh": "画面中有一排橙色的施工围挡。",
+    "frame": 907,
+    "frame_start": 711,
+    "frame_end": 1026,
+    "timestamp": 1789355609.086139,
+    "timestamp_end": 1789355640.624155,
+    "position": [
+      37.73,
+      -64.75,
+      -1.58
+    ],
+    "footprint_xy": [
+      [
+        17.23,
+        -58.0
+      ],
+      [
+        42.88,
+        -53.18
+      ],
+      [
+        57.77,
+        -66.4
+      ],
+      [
+        60.28,
+        -69.52
+      ],
+      [
+        54.1,
+        -74.5
+      ],
+      [
+        21.71,
+        -72.18
+      ],
+      [
+        17.91,
+        -61.95
+      ]
+    ],
+    "area_m2": 629.4,
+    "best_bbox_xyxy": [
+      555.7,
+      205.7,
+      1207.1,
+      285.7
+    ],
+    "evidence_frames": [
+      711,
+      840,
+      877,
+      892,
+      907,
+      911,
+      926,
+      1026
+    ],
+    "sightings": 8
+  },
+  {
+    "id": "event:zone:20260914_111154:construction:02",
+    "session_id": "20260914_111154",
+    "event_type": "construction_zone",
+    "status": "candidate",
+    "confirmed": false,
+    "action_kind": "equipment",
+    "activity_tag": "施工场景",
+    "label": "区域施工场景（约 16 m²）",
+    "summary_zh": "画面中有一块施工区域，地面有管道和施工材料。",
+    "frame": 1908,
+    "frame_start": 1908,
+    "frame_end": 1908,
+    "timestamp": 1789355728.997352,
+    "timestamp_end": 1789355728.997352,
+    "position": [
+      65.95,
+      9.35,
+      -2.07
+    ],
+    "footprint_xy": [
+      [
+        64.64,
+        11.8
+      ],
+      [
+        68.42,
+        10.5
+      ],
+      [
+        67.12,
+        6.72
+      ],
+      [
+        63.49,
+        8.45
+      ]
+    ],
+    "area_m2": 15.07,
+    "best_bbox_xyxy": [
+      912.9,
+      505.7,
+      985.7,
+      542.9
+    ],
+    "evidence_frames": [
+      1908
+    ],
+    "sightings": 1,
+    "review_reason": "single_view_only"
+  },
+  {
+    "id": "event:zone:20260914_111154:construction:03",
+    "session_id": "20260914_111154",
+    "event_type": "construction_zone",
+    "status": "observed",
+    "confirmed": true,
+    "action_kind": "excavator",
+    "activity_tag": "施工场景",
+    "label": "区域施工场景（约 65 m²）",
+    "summary_zh": "远处的停车场中有公交车和挖掘机。",
+    "frame": 3433,
+    "frame_start": 3418,
+    "frame_end": 3505,
+    "timestamp": 1789355880.2462342,
+    "timestamp_end": 1789355888.9569945,
+    "position": [
+      -67.22,
+      94.77,
+      -1.27
+    ],
+    "footprint_xy": [
+      [
+        -69.34,
+        99.29
+      ],
+      [
+        -66.34,
+        99.29
+      ],
+      [
+        -61.44,
+        93.19
+      ],
+      [
+        -64.32,
+        90.42
+      ],
+      [
+        -69.4,
+        91.26
+      ],
+      [
+        -72.05,
+        94.25
+      ],
+      [
+        -72.29,
+        96.58
+      ]
+    ],
+    "area_m2": 63.79,
+    "best_bbox_xyxy": [
+      844.3,
+      237.1,
+      938.6,
+      290.0
+    ],
+    "evidence_frames": [
+      3418,
+      3433,
+      3448,
+      3498,
+      3505
+    ],
+    "sightings": 5
+  },
+  {
+    "id": "event:zone:20260914_111154:construction:04",
+    "session_id": "20260914_111154",
+    "event_type": "construction_zone",
+    "status": "candidate",
+    "confirmed": false,
+    "action_kind": "equipment",
+    "activity_tag": "施工场景",
+    "label": "区域施工场景（约 16 m²）",
+    "summary_zh": "远处的停车场中有几辆公交车和一些工程设备。",
+    "frame": 3453,
+    "frame_start": 3453,
+    "frame_end": 3453,
+    "timestamp": 1789355883.750745,
+    "timestamp_end": 1789355883.750745,
+    "position": [
+      -66.09,
+      95.19,
+      -1.29
+    ],
+    "footprint_xy": [
+      [
+        -65.96,
+        98.02
+      ],
+      [
+        -63.26,
+        95.06
+      ],
+      [
+        -66.22,
+        92.37
+      ],
+      [
+        -68.91,
+        95.32
+      ]
+    ],
+    "area_m2": 16.0,
+    "best_bbox_xyxy": [
+      851.4,
+      221.4,
+      921.4,
+      270.0
+    ],
+    "evidence_frames": [
+      3453
+    ],
+    "sightings": 1,
+    "review_reason": "single_view_only"
+  },
+  {
+    "id": "event:zone:20260914_111154:construction:05",
+    "session_id": "20260914_111154",
+    "event_type": "construction_zone",
+    "status": "candidate",
+    "confirmed": false,
+    "action_kind": "barrier",
+    "activity_tag": "施工场景",
+    "label": "区域施工场景（约 16 m²）",
+    "summary_zh": "园区内有施工围挡和警示锥，前方有警示标语。",
+    "frame": 4346,
+    "frame_start": 4346,
+    "frame_end": 4346,
+    "timestamp": 1789355973.158189,
+    "timestamp_end": 1789355973.158189,
+    "position": [
+      -77.91,
+      17.37,
+      -1.05
+    ],
+    "footprint_xy": [
+      [
+        -76.89,
+        20.01
+      ],
+      [
+        -75.27,
+        16.35
+      ],
+      [
+        -78.93,
+        14.73
+      ],
+      [
+        -80.55,
+        18.39
+      ]
+    ],
+    "area_m2": 16.02,
+    "best_bbox_xyxy": [
+      554.3,
+      275.7,
+      592.9,
+      350.0
+    ],
+    "evidence_frames": [
+      4346
+    ],
+    "sightings": 1,
+    "review_reason": "single_view_only"
+  },
+  {
+    "id": "event:anomaly:20260914_111154:unloading_or_cargo:f000855",
+    "session_id": "20260914_111154",
+    "event_type": "unloading_activity",
+    "anomaly_category": "unloading_or_cargo",
+    "frame": 855,
+    "frame_start": 851,
+    "frame_end": 860,
+    "timestamp": 1789355623.1030557,
+    "timestamp_end": 1789355624.0041628,
+    "position": [
+      21.854,
+      -33.958,
+      -0.313
+    ],
+    "position_source": "camera_pose",
+    "best_bbox_xyxy": [
+      371.2,
+      108.0,
+      908.8,
+      446.4
+    ],
+    "evidence_frames": [
+      851,
+      855,
+      860
+    ],
+    "clip_margin": 0.0767,
+    "sightings": 1,
+    "status": "observed",
+    "confirmed": true,
+    "action_kind": "cargo_cart",
+    "activity_tag": "载货推车",
+    "label": "载货推车",
+    "summary_zh": "画面中有一人推拉蓝色的载货推车，推车上有货物。",
+    "change_type": null,
+    "count_estimate": null,
+    "transfer_confirmed": null
+  },
+  {
+    "id": "event:anomaly:20260914_111154:fire_extinguisher_pile:f003651",
+    "session_id": "20260914_111154",
+    "event_type": "scene_anomaly",
+    "anomaly_category": "fire_extinguisher_pile",
+    "frame": 3651,
+    "frame_start": 3621,
+    "frame_end": 3681,
+    "timestamp": 1789355900.5708613,
+    "timestamp_end": 1789355906.5780056,
+    "position": [
+      -53.851,
+      64.168,
+      0.23
+    ],
+    "position_source": "camera_pose",
+    "best_bbox_xyxy": [
+      371.2,
+      273.6,
+      908.8,
+      633.6
+    ],
+    "evidence_frames": [
+      3621,
+      3636,
+      3651,
+      3681
+    ],
+    "clip_margin": 0.1071,
+    "sightings": 4,
+    "status": "observed",
+    "confirmed": true,
+    "action_kind": null,
+    "activity_tag": "灭火器堆放",
+    "label": "灭火器堆放",
+    "summary_zh": "消防柜旁，成排堆放",
+    "change_type": null,
+    "count_estimate": 2,
+    "transfer_confirmed": null
+  },
+  {
+    "id": "event:anomaly:20260914_111154:unloading_or_cargo:f004489",
+    "session_id": "20260914_111154",
+    "event_type": "unloading_activity",
+    "anomaly_category": "unloading_or_cargo",
+    "frame": 4489,
+    "frame_start": 4489,
+    "frame_end": 4489,
+    "timestamp": 1789355987.4754326,
+    "timestamp_end": 1789355987.4754326,
+    "position": [
+      -71.78,
+      17.648,
+      0.355
+    ],
+    "position_source": "camera_pose",
+    "best_bbox_xyxy": [
+      0.0,
+      273.6,
+      537.6,
+      633.6
+    ],
+    "evidence_frames": [
+      4489
+    ],
+    "clip_margin": 0.0551,
+    "sightings": 1,
+    "status": "candidate",
+    "confirmed": false,
+    "action_kind": "cargo_cart",
+    "activity_tag": "载货推车",
+    "label": "载货推车",
+    "summary_zh": "两个人骑着一辆摩托车，旁边有一个人推着一个装有货物的推车。",
+    "change_type": null,
+    "count_estimate": null,
+    "transfer_confirmed": null,
+    "review_reason": "no_cart"
+  },
+  {
+    "id": "event:anomaly:20260914_111154:fire_extinguisher_pile:f005403",
+    "session_id": "20260914_111154",
+    "event_type": "scene_anomaly",
+    "anomaly_category": "fire_extinguisher_pile",
+    "frame": 5403,
+    "frame_start": 5369,
+    "frame_end": 5403,
+    "timestamp": 1789356075.5816066,
+    "timestamp_end": 1789356078.9857364,
+    "position": [
+      -9.368,
+      -2.676,
+      0.06
+    ],
+    "position_source": "camera_pose",
+    "best_bbox_xyxy": [
+      742.4,
+      108.0,
+      1280.0,
+      446.4
+    ],
+    "evidence_frames": [
+      5369,
+      5403
+    ],
+    "clip_margin": 0.1067,
+    "sightings": 2,
+    "status": "observed",
+    "confirmed": true,
+    "action_kind": null,
+    "activity_tag": "灭火器堆放",
+    "label": "灭火器堆放",
+    "summary_zh": "玻璃门入口前成排堆放",
+    "change_type": null,
+    "count_estimate": 5,
+    "transfer_confirmed": null
+  }
+]

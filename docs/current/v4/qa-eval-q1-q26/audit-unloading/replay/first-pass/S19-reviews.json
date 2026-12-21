@@ -1,0 +1,150 @@
+{
+  "stats": {
+    "scanned": 14,
+    "person_crops": 38,
+    "deferred": 33,
+    "failed": 0,
+    "dropped": 0,
+    "outcomes": {
+      "negative": 11,
+      "confirmed": 2,
+      "nearby_weaker": 2,
+      "awaiting_sequence": 4,
+      "lost_crop": 3
+    }
+  },
+  "reviews": [
+    {
+      "frame": 3536,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.0663
+    },
+    {
+      "frame": 3536,
+      "category": "unloading_or_cargo",
+      "outcome": "confirmed",
+      "margin": 0.0708
+    },
+    {
+      "frame": 3536,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0258
+    },
+    {
+      "frame": 3551,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.1099
+    },
+    {
+      "frame": 3551,
+      "category": "unloading_or_cargo",
+      "outcome": "nearby_weaker",
+      "margin": 0.0792
+    },
+    {
+      "frame": 3566,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0162
+    },
+    {
+      "frame": 3584,
+      "category": "unloading_or_cargo",
+      "outcome": "awaiting_sequence",
+      "margin": 0.0969
+    },
+    {
+      "frame": 3606,
+      "category": "unloading_or_cargo",
+      "outcome": "awaiting_sequence",
+      "margin": 0.103
+    },
+    {
+      "frame": 3624,
+      "category": "unloading_or_cargo",
+      "outcome": "awaiting_sequence",
+      "margin": 0.0997
+    },
+    {
+      "frame": 3641,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0249
+    },
+    {
+      "frame": 3675,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0263
+    },
+    {
+      "frame": 3675,
+      "category": "unloading_or_cargo",
+      "outcome": "awaiting_sequence",
+      "margin": 0.0922
+    },
+    {
+      "frame": 3690,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.1021
+    },
+    {
+      "frame": 3690,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0195
+    },
+    {
+      "frame": 3705,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.1199
+    },
+    {
+      "frame": 3705,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0318
+    },
+    {
+      "frame": 3720,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.1371
+    },
+    {
+      "frame": 3735,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.1403
+    },
+    {
+      "frame": 3584,
+      "category": "unloading_or_cargo",
+      "outcome": "lost_crop",
+      "margin": 0.0969
+    },
+    {
+      "frame": 3606,
+      "category": "unloading_or_cargo",
+      "outcome": "lost_crop",
+      "margin": 0.103
+    },
+    {
+      "frame": 3675,
+      "category": "unloading_or_cargo",
+      "outcome": "lost_crop",
+      "margin": 0.0922
+    },
+    {
+      "frame": 3624,
+      "category": "unloading_or_cargo",
+      "outcome": "confirmed",
+      "margin": 0.0997
+    }
+  ]
+}

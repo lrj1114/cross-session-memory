@@ -1,5 +1,6 @@
 """Retrieval contract checks and optional real two-recording evidence checks."""
 
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -96,7 +97,15 @@ class Retrieval(unittest.TestCase):
         self.assertEqual(len(p["history"]), 2)
         self.assertNotIn("tracks", p["history"][1])
         self.assertTrue(p["history"][1]["coverage"]["frames"])
-        self.assertEqual(len(self.m.place_history("区域12", P2, True)["history"]), 1)
+        self.assertEqual(len(self.m.place_history("区域11", P2, True)["history"]), 1)
+        bench = self.m.place_history("区域11")["history"][0]
+        self.assertIn("event:ep:008688-008831", {e["id"] for e in bench["episodes"]})
+        bus = self.m.place_history("出口指示牌路段", P2)
+        self.assertEqual(bus["place"]["place_id"], "place:map_v1:008")
+        self.assertTrue(any(
+            e["attributes"]["change_type"] == "appeared" and "大巴" in e["text"]
+            for e in bus["history"][0]["episodes"]
+        ))
         seen = []
         for (place,) in self.m.db.execute("SELECT id FROM nodes WHERE kind='Place'"):
             for row in self.m.place_history(place)["history"]:
@@ -105,7 +114,14 @@ class Retrieval(unittest.TestCase):
                 for obj in row["objects"]:
                     self.assertTrue(obj["evidence_refs"] and (PROJECT / obj["evidence_refs"][0]).is_file())
         self.assertEqual(len(seen), len(set(seen)))
-        self.assertEqual(len(seen), 67)
+        # The 67 source records include two consecutive slices on the same bench.
+        self.assertEqual(len(seen), 66)
+        self.assertNotIn("event:ep:008832-008929", seen)
+        merged = self.m.db.execute(
+            "SELECT attributes,evidence_refs FROM nodes WHERE id='event:ep:008688-008831'"
+        ).fetchone()
+        self.assertEqual(json.loads(merged["attributes"])["frame_end"], 8929)
+        self.assertEqual(len(json.loads(merged["evidence_refs"])), 6)
         for d in ["rejected_background", "superseded_by_independent_sign_review"]:
             self.assertEqual(
                 self.m.call("P02", {"field": "decision", "value": d}, {"collection": "observations"})[
@@ -113,6 +129,20 @@ class Retrieval(unittest.TestCase):
                 ],
                 0,
             )
+
+    def test_event_projection_keeps_qa_handles(self):
+        from park_qa import _Question
+
+        projection = json.loads(self.m.db.execute(
+            "SELECT value FROM metadata WHERE key='event_projection'"
+        ).fetchone()[0])
+        old = "event:ep:008832-008929"
+        kept = "event:ep:008688-008831"
+        q = _Question(self.m, {"event_id": old})
+        self.assertEqual(q.prev["event_id"], kept)
+        for number, ref in enumerate(projection["slots"], 1):
+            self.assertEqual(q.ids[f"E{number:02d}"], kept if ref == old else ref)
+        self.assertNotIn(old, q.codes)
 
     def test_bad_scope_and_fields(self):
         for s in [

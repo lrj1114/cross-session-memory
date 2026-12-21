@@ -13,15 +13,18 @@ from PIL import Image, ImageDraw
 
 from .common import db_read, normalized_event, read_dataset, read_json, read_transform, rgb_path, workspace_path, write_json
 from . import build_rich_events as legacy
+from .object_quality import _iou
 
 
 REVIEW_PROMPT = (
     "请仔细查看图中框出的人物及紧邻画面。"
+    "区分手提袋和推车。袋子悬挂在手中时用 bag，只有能看清车体、车轮和推行动作时才用 cart。"
+    "路锥、雕塑和倒影不算人。"
     "严格只根据画面肉眼真实可见的内容回答，禁止猜测画面中看不见的物体，也禁止在描述中出现“检测框/紫框/橙框/红框”等字样！只输出一个JSON对象："
     '{"has_person":true或false（框内是否真的有人）,'
     '"activity_tag":"4-8字动作标签，如步行经过/骑车通过/坐在长椅上/车旁停留/多人交谈/推车行走",'
     '"interacts_with_object":true或false（画面中人是否明确正在接触、使用或紧挨着车/长椅/推车/消防柜/门等物体）,'
-    '"object_class":"与人明确交互的唯一可见物体类别，优先用以下代码 car,bus,bench,cart,bicycle,motorcycle,fire_cabinet,door,trash_can,barrier,sign,chair，若无或无法确定则为 null",'
+    '"object_class":"与人明确交互的唯一可见物体类别，优先用以下代码 car,bus,bench,bag,cart,bicycle,motorcycle,fire_cabinet,door,trash_can,barrier,sign,chair，若无或无法确定则为 null",'
     '"summary_zh":"1-2句简洁客观的中文自然语言描述，说明人数、正在做什么以及与周围物体的实际关系（不要提检测框或框的颜色）"}'
 )
 STRICT_REVIEW_PROMPT = (
@@ -90,6 +93,25 @@ def peak_score(record, image_area):
 
 def best_person(record):
     return max(record[3], key=lambda person: float(person["confidence"]))
+
+
+def representative_record(cluster, width, height):
+    """Prefer a complete view of the peak subject within the same second."""
+    area = width * height
+    peak = max(cluster, key=lambda record: peak_score(record, area))
+    target = best_person(peak)["bbox_xyxy"]
+    margin = 0.05 * min(width, height)
+
+    def score(record):
+        space = min(min(x, y, width - right, height - bottom)
+                    for x, y, right, bottom in (p["bbox_xyxy"] for p in record[3]))
+        return peak_score(record, area) - 0.2 * max(0, 1 - space / margin)
+
+    # A different passer-by in the same episode must not displace the subject.
+    nearby = (record for record in cluster
+              if abs(record[1] - peak[1]) <= 1 and len(record[3]) == len(peak[3])
+              and _iou(target, best_person(record)["bbox_xyxy"]) >= 0.25)
+    return max(nearby, key=score, default=peak)
 
 
 def project_person(record, intrinsics, poses):
@@ -181,9 +203,10 @@ def resolve_multiframe_verdict(views, peak_frame):
             "person_evidence_frames": [view["frame"] for view in positive_views]}
 
 
-def review_cluster(cluster, dataset, poses, intrinsics, image_area, *, strict=False):
+def review_cluster(cluster, dataset, poses, intrinsics, image_area, *, strict=False, frame_size=None):
     first, last = cluster[0], cluster[-1]
-    peak = max(cluster, key=lambda record: peak_score(record, image_area))
+    peak = (representative_record(cluster, *frame_size) if frame_size else
+            max(cluster, key=lambda record: peak_score(record, image_area)))
     peak_frame, _, _, people = peak
     position, position_source = project_person(peak, intrinsics, poses)
     position_start, start_source = project_person(first, intrinsics, poses)
@@ -213,10 +236,32 @@ def review_cluster(cluster, dataset, poses, intrinsics, image_area, *, strict=Fa
         "evidence_frames": evidence_frames, "evidence_paths": [workspace_path(path) for path in evidence if path.is_file()],
         "vlm": verdict,
     }
-    if strict:
-        records = strict_review_records(cluster, peak, image_area)
+    # A full-frame model can mistake a hanging bag for a wheeled cart.
+    # Check the same person locally before publishing a cart interaction.
+    check_cart = (len(people) == 1 and verdict.get("has_person") is True and
+                  (verdict.get("object_class") == "cart" or
+                   re.search(r"购物车|推车|推着[^，。]{0,8}车", str(verdict.get("summary_zh", "")))))
+    if strict or check_cart:
+        if strict:
+            records = strict_review_records(cluster, peak, image_area)
+        else:
+            candidate["full_frame_vlm"] = verdict
+            records = [peak]
+            for other in sorted(cluster, key=lambda r: abs(r[1] - peak[1])):
+                if (abs(other[1] - peak[1]) <= 1 and len(other[3]) == 1
+                        and all(abs(other[1] - r[1]) >= .25 for r in records)
+                        and _iou(people[0]["bbox_xyxy"], other[3][0]["bbox_xyxy"]) >= .25):
+                    records.append(other)
+                    if len(records) == 3:
+                        break
         views = [strict_review_view(record, dataset) for record in records]
         gate = resolve_multiframe_verdict(views, peak_frame)
+        if gate.get("status") == "visual_interaction" and not gate.get("summary_zh"):
+            gate["summary_zh"] = next(
+                (view["vlm"]["summary_zh"] for view in views
+                 if view["frame"] in gate["interaction_evidence_frames"] and view["vlm"].get("summary_zh")),
+                gate.get("activity_tag"),
+            )
         if gate.get("has_person") is True:
             supporting = gate.get("interaction_evidence_frames") or gate["person_evidence_frames"]
             localized = min(
@@ -246,7 +291,7 @@ def review(args):
     candidates = []
     for index, cluster in enumerate(clusters, 1):
         candidate = review_cluster(cluster, args.dataset, poses, intrinsics, width * height,
-                                   strict=args.strict_human_events)
+                                   strict=args.strict_human_events, frame_size=(width, height))
         candidates.append(candidate)
         print(f"Human {index}/{len(clusters)} {candidate['id']}: {candidate['vlm'].get('has_person')}", flush=True)
     counts.update({"visual_passed": sum(c["vlm"].get("has_person") is True for c in candidates),

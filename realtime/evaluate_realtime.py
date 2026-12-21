@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -155,6 +155,113 @@ def match_changes(truth, alerts):
     return details, {
         "candidates_hit": int(np.any(distances < 6, axis=1).sum()),
         "vlm_confirmed_hit": int(np.any(distances[:, : len(confirmed)] < 6, axis=1).sum()),
+    }
+
+
+def evaluate_stream(snapshot, timings, timestamps, gt_objs, gt_changes):
+    """Score the end of input without consulting any post-stream decisions."""
+    elapsed = snapshot["frame_loop_s"]
+    frame_ms = [row["wall_ms"] for row in timings]
+    if (len(timings) != snapshot["frames"]
+            or abs(sum(frame_ms) / 1000 - elapsed) > .001 + len(timings) * .0000005):
+        raise ValueError("Frame timings do not match this recording's stream snapshot")
+    # Replay uses unpaced reads. Simulate a serial, no-drop consumer using
+    # the actual capture intervals. This is not a sensor-to-screen measurement.
+    arrivals = [float(timestamps[row["frame_idx"]]) for row in timings]
+    delays = []
+    finish = arrivals[0]
+    for arrival, work in zip(arrivals, frame_ms):
+        finish = max(arrival, finish) + work / 1000
+        delays.append(finish - arrival)
+
+    held = set(snapshot["pending_group_ids"])
+    tracking = set(snapshot.get("tracking_ids", []))
+    not_ready = held | tracking
+    available = [r for r in snapshot["tracks"]
+                 if r["track_id"] not in not_ready and not r.get("group_observation")]
+    pairs, _, _ = match_objects(gt_objs, available)
+    changes, _ = match_changes(gt_changes, snapshot)
+    return {
+        "input_span_s": round(arrivals[-1] - arrivals[0], 3),
+        "frame_loop_s": elapsed,
+        "frame_loop_fps": round(len(timings) / max(.001, elapsed), 2),
+        "estimated_no_drop_delay_s": {
+            "median": round(float(np.median(delays)), 3),
+            "p95": round(float(np.percentile(delays, 95)), 3),
+            "max": round(max(delays), 3),
+            "last": round(delays[-1], 3),
+        },
+        "pending_group_tracks": len(held),
+        "tracking_tracks": len(tracking),
+        "activity_events": snapshot.get("activity_events", 0),
+        "online_groups": snapshot.get("online_groups", 0),
+        "provisional_departures": sum(bool(a.get("provisional")) for a in snapshot["tier2_confirmed"]),
+        "non_pending_tracks": len(available),
+        "matched_objects": len(pairs),
+        "tier1_alerts": len(snapshot["tier1_alerts"]),
+        "submitted": snapshot["submitted_candidates"],
+        "model_confirmations": len(snapshot["tier2_confirmed"]),
+        "matched_changes": sum(row["vlm_confirmed"] for row in changes),
+        "gt_change_details": changes,
+    }
+
+
+def evaluate_incremental(run_dir):
+    """Verify every box against its respective detector log, independent of ground truth."""
+    from vehicle_passages import VEHICLE_EVENTS
+    progress = [json.loads(line) for line in (run_dir / "live_progress.ndjson").read_text().splitlines()]
+    state = json.loads((run_dir / "live_map.json").read_text())
+    if state["stage"] != "finished" or not progress or progress[-1]["frame"] > state["frame"]:
+        raise ValueError("Expected a finished incremental run")
+    if any(b["frame"] <= a["frame"] for a, b in zip(progress, progress[1:])):
+        raise ValueError("Live progress must be strictly chronological")
+    first = {key: next((p["frame"] for p in progress if p.get(key)), None)
+             for key in ("settled", "groups", "events", "changes", "zones", "contested_departures")}
+    people = {}
+    with (run_dir / "activity/humans-detected.jsonl").open(encoding="utf-8") as f:
+        for line in f:
+            row = json.loads(line)
+            people[row["frame_index"]] = {tuple(p["bbox_xyxy"]) for p in row["humans"]}
+    vehicles = {}
+    vehicle_log = run_dir / "activity/vehicles-detected.jsonl"
+    if vehicle_log.is_file():
+        with vehicle_log.open(encoding="utf-8") as f:
+            for line in f:
+                row = json.loads(line)
+                vehicles[row["frame_index"]] = {tuple(p["bbox_xyxy"]) for p in row["vehicles"]}
+    views = merged = vehicle_views = vehicle_events = 0
+    for event in state["events"]:
+        m = event["metadata"]
+        found = False
+        vehicle = event["event_type"] in VEHICLE_EVENTS
+        vehicle_events += vehicle
+        detections = vehicles if vehicle else people
+        merged += not vehicle and len(m["evidence_views"]) > 1
+        for view in m["evidence_views"]:
+            frame = view["frame"]
+            if (not m["frame_start"] <= frame <= m["frame_end"] <= state["frame"]
+                    or not view["boxes"]
+                    or any(tuple(b["bbox_xyxy"]) not in detections.get(frame, set()) for b in view["boxes"])):
+                subject = "vehicle" if vehicle else "person"
+                raise ValueError(f"Unverified {subject} evidence in {event['event_id']} at frame {frame}")
+            vehicle_views += vehicle
+            views += not vehicle
+            if frame == m["frame"] and view["boxes"] == m["boxes"] and view["position"] == event["position_m"]:
+                found = True
+        if not found:
+            raise ValueError(f"Representative view differs from event {event['event_id']}")
+    return {
+        "first_published_frame": first,
+        "person_evidence_views": views,
+        "merged_activities": merged,
+        "activity_types": dict(Counter(e["event_type"] for e in state["events"])),
+        "activities": len(state["events"]) - vehicle_events,
+        "vehicle_events": vehicle_events,
+        "vehicle_evidence_views": vehicle_views,
+        "groups": len(state["groups"]),
+        "zones": len(state["zones"]),
+        "contested_departures": len(state.get("contested_departures", [])),
+        "local_confirmations": sum(c.get("review_stage") == "local" for c in state["changes"]),
     }
 
 
@@ -306,6 +413,15 @@ def evaluate_run(run_dir: Path, reviewed_db: Path, dataset_dir: Path, gt_align_p
         "object_detection": obj_metrics,
         "change_detection": change_metrics,
     }
+    snapshot_path = run_dir / "stream_snapshot.json"
+    if runtime.get("stream_snapshot", snapshot_path.is_file()) and not (run_dir / "replay.json").exists():
+        time_source = run_dir if runtime.get("live_input") else dataset_dir
+        report["stream"] = evaluate_stream(
+            json.loads(snapshot_path.read_text()), timings,
+            json.loads((time_source / "timestamps.json").read_text()), gt_objs, gt_changes,
+        )
+        if runtime.get("incremental"):
+            report["incremental"] = evaluate_incremental(run_dir)
     (run_dir / "evaluation.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8"
     )
@@ -388,6 +504,48 @@ def evaluate_run(run_dir: Path, reviewed_db: Path, dataset_dir: Path, gt_align_p
             )
         if runtime["reused_poses"]:
             lines.append("- 本轮复用位姿，不可作为完整重定位速度。")
+    if "stream" in report:
+        stream = report["stream"]
+        delay = stream["estimated_no_drop_delay_s"]
+        lines += [
+            "",
+            "## 6. 末帧快照（收尾前）",
+            "",
+            f"- 输入时间跨度 {stream['input_span_s']} 秒。连续读盘处理 {stream['frame_loop_s']} 秒，"
+            f"平均 {stream['frame_loop_fps']} 帧/秒，不含启动和收尾。",
+            f"- 按录制时间戳和逐帧实测耗时模拟串行、不丢帧的处理延迟，"
+            f"中位 {delay['median']} 秒，P95 为 {delay['p95']} 秒，最大 {delay['max']} 秒。"
+            "该估算不含摄像头传输、异步模型和页面刷新。",
+            f"- 有 {stream['tracking_tracks']} 条轨迹等待局部融合，{stream['pending_group_tracks']} 条轨迹等待组内匹配。"
+            f"已处理的 {stream['non_pending_tracks']} 条单体轨迹与 {len(gt_objs)} 个审定单体一对一匹配，"
+            f"命中 {stream['matched_objects']} 个。多条轨迹可能对应同一物体。",
+            f"- 在线物体组 {stream['online_groups']} 个，人物事件 {stream['activity_events']} 条。"
+            f"可撤销的离开告警 {stream['provisional_departures']} 条计入下方模型确认数。",
+            f"- 一级预警 {stream['tier1_alerts']} 条。送审 {stream['submitted']} 条，"
+            f"模型已确认 {stream['model_confirmations']} 条，严格命中 {stream['matched_changes']}/{len(gt_changes)} 条审定变化。"
+            "上文第 3、4 节含收尾时的组内匹配、离开复核与异步队列排空。",
+        ]
+    if "incremental" in report:
+        inc = report["incremental"]
+        first = inc["first_published_frame"]
+        worker = runtime["online_activity"]
+        lines += [
+            "",
+            "## 7. 增量地图",
+            "",
+            "| 首次出现 | 局部融合 | 物体组 | 人物事件 | 模型变化 | 施工区 |",
+            "|---|---:|---:|---:|---:|---:|",
+            "| 输入帧号 | " + " | ".join(str(first[k]) if first[k] is not None else "—"
+                                      for k in ("settled", "groups", "events", "changes", "zones")) + " |",
+            "",
+            f"- 收尾后有 {inc['groups']} 个物体组、{inc['zones']} 个施工区、{inc['vehicle_events']} 条车辆记录和 {inc['activities']} 条人物事件。"
+            f"其中 {inc['merged_activities']} 条合并了多个识别窗口。",
+            f"- {inc['person_evidence_views']} 张证据的框均能对应同帧人物检测。"
+            "该校验只验证取图和框来源，动作和交互类别仍需复核。",
+            f"- 人物识别队列过载跳过 {worker.get('dropped', 0)} 个窗口，调用失败 {worker.get('failed', 0)} 次。"
+            f"最终变化中 {inc['local_confirmations']} 条在局部阶段送审。"
+            f"另有 {inc['contested_departures']} 处空位存在相反证据，未确认为离开。",
+        ]
     (run_dir / "验收报告.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"[eval] Saved {run_dir / 'evaluation.json'} and {run_dir / '验收报告.md'}")
     print("\n".join(lines[:30]))

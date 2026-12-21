@@ -67,6 +67,47 @@ def reserve_arrays(updater, tracks, layouts):
     return reserved
 
 
+def projected_fixed_candidates(updater, track):
+    """Flag possible repeat views outside the normal 3-D gate, never merge on proximity alone.
+
+    Distant depth can come from a foreground hedge. Require the historical
+    center in multiple real boxes across a moving camera before withholding
+    a new ID. Competing identities remain reviewable in the track ledger.
+    """
+    if track.mobility != "immovable":
+        return []
+    views = {}
+    for obs in track.observations:
+        frame = obs["frame_idx"]
+        if frame in updater.query_poses and not obs.get("truncated") and obs.get("box"):
+            views[frame] = (updater.query_poses[frame], obs["box"])
+    if len(views) < 5:
+        return []
+    candidates = []
+    for eid, ent in updater.entities.items():
+        if (
+            ent["class_name"] != track.cls
+            or ent["mobility"] != "immovable"
+            or ent["entity_kind"] != "object"
+            or np.linalg.norm(ent["pos"] - track.center) > 5
+        ):
+            continue
+        votes = []
+        for pose, (x, y, u, v) in views.values():
+            xyz = pose[:3, :3].T @ (ent["pos"] - pose[:3, 3])
+            if xyz[2] < 1:
+                continue
+            px, py, depth = updater.k @ xyz
+            if x <= px / depth <= u and y <= py / depth <= v:
+                votes.append(pose[:3, 3])
+        if (
+            len(votes) >= max(5, 0.7 * len(views))
+            and np.linalg.norm(np.ptp(votes, axis=0)) >= 0.5
+        ):
+            candidates.append(eid)
+    return sorted(candidates)
+
+
 def register_observations(updater, rows, restored):
     """Record a clear unassociated multi-view object without claiming a change.
 
@@ -116,6 +157,15 @@ def register_observations(updater, rows, restored):
                 continue
             views = tr.observations
             if len({o["frame_idx"] for o in views}) < 5:
+                continue
+            if tr.cls != "building" and (
+                possible := projected_fixed_candidates(updater, tr)
+            ):
+                row["association"].update(
+                    action="ambiguous",
+                    candidate_ids=possible,
+                    reason="projected_fixed_object",
+                )
                 continue
             name = {
                 "building": "建筑立面",

@@ -10,9 +10,9 @@ import json
 import math
 import sqlite3
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from contextlib import closing
 from pathlib import Path
-from typing import Iterable
 
 from workspace_paths import CROSS_SESSION, HERE
 
@@ -20,17 +20,16 @@ MANIFEST = HERE / "map_index/manifest.json"
 FREE_SPACE = CROSS_SESSION / "viewer-backup/web-gdino-sam2/map-evidence-gdino-sam2.json"
 REVIEWED = HERE / "backup/master_memory-reviewed.sqlite3"
 SEED_RADIUS_M = 28.0
-TARGET_PLACES = 9
+# Counterclockwise from the entrance, with the opposite long road at the top.
+LOOP_ROLES = ("入口", "下方右段", "右下角", "右侧直路", "右上角", "上方右段",
+              "上方左段", "左上角", "左侧直路", "左下角", "下方左段")
+MIN_SPACING_M = 10.0
+MAX_BORDER_SHIFT_M = 3.0
+ROW_CLEARANCE_M = 0.25
 FREE_MARGIN_M = 6.0
 BORDER_M = 1.5
 HEIGHT_M = 3.0
-ANCHORS = {"reference_keyframe", "map_local_anchor", "map_global_reloc"}
-
-# Nearby landmarks bias seed choice. Secondary background objects like trees
-# and lamp posts are excluded so they cannot pull centers off main facilities.
-WEIGHTS = {"door": 4, "bench": 3, "car": 2, "sign": 1, "temporary_sign": 1,
-           "railing": 1.5, "fire_cabinet": 1.75, "electrical_box": 2,
-           "barrier": 1}
+ANCHORS = {"reference_keyframe", "map_local_anchor", "map_global_reloc", "map_surface_anchor"}
 
 
 def _distance(a, b):
@@ -66,63 +65,115 @@ def _corner_seeds(route):
     corners = []
     for cu, cv in ((u_min, v_min), (u_max, v_min), (u_max, v_max), (u_min, v_max)):
         idx = min(range(len(route)), key=lambda i: math.hypot(uv[i][0] - cu, uv[i][1] - cv))
-        if all(_distance(route[idx], route[c]) > 10.0 for c in corners):
+        if all(_distance(route[idx], route[c]) > MIN_SPACING_M for c in corners):
             corners.append(idx)
     return corners
 
 
-def _split_groups(route, seeds, object_groups):
-    if not object_groups:
-        return 0
-    centers = [route[i] for i in seeds]
-    splits = 0
-    for pts in object_groups:
-        if len(pts) < 2:
-            continue
-        assigned = {min(range(len(centers)), key=lambda c: _distance(centers[c], p)) for p in pts}
-        if len(assigned) > 1:
-            splits += 1
-    return splits
+def _loop_seeds(route):
+    """Fit the entrance, four turns and six paired straights to real keyframes."""
+    corners = _corner_seeds(route)
+    if len(corners) != 4:
+        return []
+
+    def along(a, b, t):
+        return (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+
+    # The PCA axes can flip sign. Orient the loop using the edge nearest the
+    # entrance, retaining the counterclockwise winding of the corners.
+    x, y = route[0][:2]
+    edges = []
+    for i, j in zip(corners, corners[1:] + corners[:1]):
+        a, b = route[i], route[j]
+        u = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / _distance(a, b)**2
+        foot = along(a, b, max(0., min(1., u)))
+        edges.append((_distance(route[0], foot), u))
+    start = min(range(4), key=lambda i: edges[i][0])
+    distance, u = edges[start]
+    left, right, far_right, far_left = corners[start:] + corners[:start]
+    a, b, c, d = (route[i] for i in (left, right, far_right, far_left))
+    base = _distance(a, b)
+    short_approach = min(u, 1 - u)
+    if (short_approach * base < 2 * MIN_SPACING_M
+            or base < max(_distance(b, c), _distance(d, a)) or distance > base / 4):
+        return []
+
+    # Symmetric offsets from the projected entrance. Use half the longer
+    # approach, leaving at least a quarter of the shorter one for its turn.
+    offset = min((1 - short_approach) / 2, .75 * short_approach,
+                 short_approach - MIN_SPACING_M / base)
+    targets = [(a, b, u + offset), (b, c, .5), (c, d, 1/3),
+               (c, d, 2/3), (d, a, .5), (a, b, u - offset)]
+    mids = []
+    for first, last, t in targets:
+        target = along(first, last, t)
+        idx = min(range(len(route)), key=lambda i: _distance(route[i], target))
+        # A missing side (e.g. a U-shaped path) has no real road here.
+        if _distance(route[idx], target) > min(10., _distance(first, last) / 5):
+            return []
+        mids.append(idx)
+    seeds = [0, mids[0], right, mids[1], far_right, mids[2],
+             mids[3], far_left, mids[4], left, mids[5]]
+    if any(_distance(route[i], route[j]) < MIN_SPACING_M
+           for n, i in enumerate(seeds) for j in seeds[:n]):
+        return []
+    return seeds
 
 
-def _cluster(route, landmarks, object_groups=()):
-    """Anchor entrance + 4 loop corners, fill to TARGET_PLACES, and avoid splitting object groups."""
-    weight = [sum(WEIGHTS.get(kind, 0) * max(0, 1 - _distance(p, xy) / 10)
-                  for xy, kind, _, _ in landmarks) for p in route]
-    fixed = [0]
-    for c in _corner_seeds(route):
-        if all(_distance(route[c], route[f]) > 10.0 for f in fixed):
-            fixed.append(c)
-    seeds = list(fixed)
-    while len(seeds) < TARGET_PLACES:
+def _cluster(route):
+    """Use geometry alone. Fall back to distance sampling on other routes."""
+    seeds = _loop_seeds(route)
+    if seeds:
+        return seeds, LOOP_ROLES
+    seeds = [0]
+    while len(seeds) < len(LOOP_ROLES):
         nearest = [min(_distance(p, route[j]) for j in seeds) for p in route]
-        if max(nearest) <= (10.0 if len(fixed) >= 4 else SEED_RADIUS_M):
+        if max(nearest) <= SEED_RADIUS_M:
             break
-        seeds.append(max(range(len(route)),
-                         key=lambda j: nearest[j] * (1 + min(.1 * weight[j], .35))))
+        seeds.append(max(range(len(route)), key=nearest.__getitem__))
+    return sorted(seeds), (None,) * len(seeds)
 
-    for _ in range(15):
-        groups = defaultdict(list)
-        for i, p in enumerate(route):
-            groups[min(seeds, key=lambda j: _distance(route[j], p))].append(i)
-        updated = []
-        for idx_s, seed in enumerate(seeds):
-            if idx_s < len(fixed):
-                updated.append(seed)
-                continue
-            group = groups[seed]
-            mean = [sum(route[j][k] for j in group) / len(group) for k in (0, 1)]
-            updated.append(min(
-                group,
-                key=lambda j: _distance(route[j], mean)
-                - min(1.5, .20 * weight[j])
-                + 50.0 * _split_groups(route, seeds[:idx_s] + [j] + seeds[idx_s + 1:], object_groups),
-            ))
-        if updated == seeds:
-            break
-        seeds = updated
-    # Number by first visit. A second pass on the same path yields no new IDs.
-    return list(dict.fromkeys(min(seeds, key=lambda i: _distance(route[i], p)) for p in route))
+
+def _distance2(p, c):
+    return (p[0] - c[0])**2 + (p[1] - c[1])**2
+
+
+def _owner(p, centers, weights):
+    return min(range(len(centers)), key=lambda i: _distance2(p, centers[i]) - weights[i])
+
+
+def _row_weights(centers, groups):
+    """Expand only cells cut through a row. Power weights keep shared edges coincident."""
+    weights = [0.] * len(centers)
+
+    def owners(group, w):
+        return {_owner(p, centers, w) for p in group}
+
+    intact, split = [], []
+    for group in groups:
+        (intact if len(owners(group, weights)) == 1 else split).append(group)
+    for group in split:
+        current = owners(group, weights)
+        if len(current) == 1:
+            intact.append(group)
+            continue
+        candidates = []
+        for i in sorted(current):
+            # In a power diagram, increasing w_i by 2 * distance(i,j) * s
+            # moves the shared boundary with j by s metres towards j.
+            others = [(j, _distance(centers[i], c)) for j, c in enumerate(centers) if j != i]
+            needed = max(_distance2(p, centers[i]) - _distance2(p, centers[j])
+                         + weights[j] + 2 * dist * ROW_CLEARANCE_M
+                         for p in group for j, dist in others)
+            trial = weights.copy()
+            trial[i] = max(weights[i], needed)
+            shift = trial[i] / (2 * min(dist for _, dist in others))
+            if shift <= MAX_BORDER_SHIFT_M and all(len(owners(g, trial)) == 1 for g in intact):
+                candidates.append((shift, i, trial))
+        if candidates:
+            weights = min(candidates)[2]
+            intact.append(group)
+    return weights
 
 
 def _cross(a, b, p):
@@ -138,21 +189,22 @@ def _hull(points):
             out.append(p)
         return out[:-1]
 
-    pts = sorted(set((p[0], p[1]) for p in points))
+    pts = sorted({(p[0], p[1]) for p in points})
     return chain(pts) + chain(reversed(pts)) if len(pts) > 1 else pts
 
 
-def _boundary(nodes, center, centers):
-    """Intersect the free-space hull plus roadside margin with a Voronoi cell."""
-    ring = [(FREE_MARGIN_M * math.cos(math.pi * i / 8),
-             FREE_MARGIN_M * math.sin(math.pi * i / 8)) for i in range(16)]
+def _boundary(nodes, i, centers, weights):
+    """Intersect the free-space hull plus roadside margin with its power cell."""
+    center = centers[i]
+    ring = [(FREE_MARGIN_M * math.cos(math.pi * n / 8),
+             FREE_MARGIN_M * math.sin(math.pi * n / 8)) for n in range(16)]
     poly = _hull((x + dx, y + dy) for x, y in _hull(nodes) for dx, dy in ring)
-    for c in centers:
-        if c == center:
+    for j, c in enumerate(centers):
+        if i == j:
             continue
-        # Clip by the perpendicular bisector, keeping the half nearer center.
+        # Use exactly the same weighted distance comparison as _owner.
         nx, ny = c[0] - center[0], c[1] - center[1]
-        k = ((center[0] + c[0]) * nx + (center[1] + c[1]) * ny) * .5
+        k = ((center[0] + c[0]) * nx + (center[1] + c[1]) * ny + weights[i] - weights[j]) * .5
         clipped = []
         for a, b in zip(poly[-1:] + poly[:-1], poly):
             da = nx * a[0] + ny * a[1] - k
@@ -207,7 +259,7 @@ def _describe(group):
     kinds = [
         ("bench", "长椅", ["长椅", "座椅"], ["parking_sign", "traffic_cone", "trash_can"]),
         ("car", "停车", ["停车区", "车位"], ["barrier", "building", "electrical_box", "sign"]),
-        ("parking_sign", "停车标牌", ["停车标牌"], ["electrical_box", "sign"]),
+        ("parking_sign", "停车标牌", ["停车标牌"], ["electrical_box"]),
         ("fire_cabinet", "消防柜", ["消防柜"], ["railing", "sign"]),
         ("traffic_cone", "路锥", ["路锥"], ["bench", "sign"]),
         ("sign", "标牌", ["标牌"], ["electrical_box", "barrier"]),
@@ -288,46 +340,55 @@ class PlaceIndex:
             for gid, pos in db.execute("""
                 SELECT ge.dst_id, eo.position_m FROM graph_edges ge
                 JOIN entity_observations eo ON eo.entity_id = ge.src_id
-                WHERE ge.edge_type='IN_GROUP' AND eo.session_id=? AND eo.observation_kind='seen'
+                JOIN entities g ON g.entity_id = ge.dst_id
+                WHERE ge.edge_type='IN_GROUP' AND ge.session_id=eo.session_id AND eo.session_id=?
+                  AND eo.observation_kind='seen' AND g.status!='archived'
+                ORDER BY ge.dst_id, eo.obs_id
             """, (session,)):
                 grp_map[gid].append(json.loads(pos)[:2])
             object_groups = [pts for pts in grp_map.values() if len(pts) >= 2]
 
-        seeds = _cluster(route, landmarks, object_groups)
+        seeds, roles = _cluster(route)
         centers = [route[i] for i in seeds]
+        weights = _row_weights(centers, object_groups)
         groups = [[c] for c in centers]
         for point in nodes:
             if min(_distance(point, p) for p in route) <= 8.0:
-                groups[min(range(len(centers)), key=lambda i: _distance(centers[i], point))].append(point)
+                groups[_owner(point, centers, weights)].append(point)
 
         places = []
         for i, (seed, center, group) in enumerate(zip(seeds, centers, groups)):
             pid = f"place:{version}:{i + 1:03d}"
-            polygon = _boundary(group, center, centers)
+            polygon = _boundary(group, i, centers, weights)
             members = [lm for lm in landmarks if _gap(lm[0], polygon) == 0]
             label, aliases, evidence = _describe(members)
             alias = f"区域{i + 1:02d}"
+            role = roles[i]
+            if role:
+                aliases.append(role)
+            title = f"{role} · {label}" if role and role not in label else label
             name = (names or {}).get(pid, label)
             refs = [f"view:{session}:{indices[seed]:06d}", *evidence]
-            places.append(dict(place_id=pid, name=name, map_version=version,
-                               aliases=list(dict.fromkeys([alias, label, *aliases])),
-                               position_m=center, polygon_xy=polygon,
-                               summary_zh=f"{alias} · {label}。首期参考帧 {indices[seed]}，"
-                                          f"含 {len(group) - 1} 个自由空间采样点。",
-                               evidence_refs=refs))
+            places.append({"place_id": pid, "name": name, "map_version": version,
+                           "aliases": list(dict.fromkeys([alias, label, *aliases])),
+                           "position_m": center, "polygon_xy": polygon,
+                           "road_role": role,
+                           "summary_zh": f"{alias} · {title}。首期参考帧 {indices[seed]}，"
+                                         f"含 {len(group) - 1} 个自由空间采样点。",
+                           "evidence_refs": refs})
         counts = Counter(p["name"] for p in places)
         for place in places:
             if counts[place["name"]] > 1:
-                place["name"] += f"（{place['aliases'][0]}）"
+                place["name"] += f"（{place['road_role'] or place['aliases'][0]}）"
         index = cls(places)
-        index.reference_poses = [dict(frame_idx=i, pose=p, method="reference_keyframe", status="localized")
+        index.reference_poses = [{"frame_idx": i, "pose": p, "method": "reference_keyframe", "status": "localized"}
                                  for i, p in zip(indices, poses)]
         return index
 
     def locate(self, position_m) -> dict:
         """Return the containing place plus candidates at uncertain boundaries."""
-        result = dict(place_id=None, distance_m=None, alternative_ids=[], ambiguous=False,
-                      basis="invalid_position")
+        result = {"place_id": None, "distance_m": None, "alternative_ids": [], "ambiguous": False,
+                  "basis": "invalid_position"}
         if not _valid_position(position_m):
             return result
         x, y = position_m[:2]
@@ -345,16 +406,16 @@ class PlaceIndex:
             return result
         candidates.sort()
         _, distance, pid = candidates[0]
-        return dict(place_id=pid, distance_m=round(distance, 3),
-                    alternative_ids=[s[2] for s in candidates[1:]], ambiguous=len(candidates) > 1,
-                    basis="polygon_xy")
+        return {"place_id": pid, "distance_m": round(distance, 3),
+                "alternative_ids": [s[2] for s in candidates[1:]], "ambiguous": len(candidates) > 1,
+                "basis": "polygon_xy"}
 
     def assign(self, position_m) -> str | None:
         return self.locate(position_m)["place_id"]
 
     def coverage(self, poses: Iterable[dict]) -> dict:
         """Count visits, not visibility. Exclude lost frames even with a pose."""
-        stats = {p["place_id"]: dict(frames=0, first_frame=None, last_frame=None, anchor_frames=0)
+        stats = {p["place_id"]: {"frames": 0, "first_frame": None, "last_frame": None, "anchor_frames": 0}
                  for p in self.places}
         seen = set()
         for row in poses:

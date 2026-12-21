@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>园区巡逻 · 原片复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f4f0;color:#132c2b;font:16px/1.6 system-ui,"Noto Sans CJK SC",sans-serif}main{max-width:1470px;margin:auto;padding:3.3vh 4vw}header,footer,.meta{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}
+h1{font-size:clamp(23px,2.2vw,36px);letter-spacing:.04em;margin:0}a{color:#125f5a;text-underline-offset:4px}
+header{border-bottom:1px solid #bacbc4;padding-bottom:1.1rem}small,footer{color:#4e6764;font-size:14px}
+section{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(290px,1fr);gap:2.5vw;padding:25px 0}
+video{display:block;width:100%;background:#0e211f;aspect-ratio:16 / 9;border-radius:8px}
+.meta{font-variant-numeric:tabular-nums;margin:1em 0 .6em;font-size:15px}#description{margin:0;font-weight:500;font-size:clamp(17px,1.4vw,23px)}
+aside{display:flex;flex-direction:column;max-height:72vh;min-height:340px}nav{overflow-y:auto;margin-top:10px;padding-right:4px}
+button,select{font:inherit;font-size:15px;color:inherit;border:1px solid #bfcbc6;border-radius:6px;padding:10px 12px;background:transparent;cursor:pointer;width:100%}
+button{display:block;text-align:left;border:none;margin-bottom:4px}button span{display:block;font-size:13px;color:#48625d;font-variant-numeric:tabular-nums}button:hover{background:#dde7df}
+button[aria-current=true]{background:#124f49;color:white}button[aria-current=true] span{color:#c5e6db}footer{border-top:1px solid #bacbc4;padding-top:1em}
+@media(max-width:760px){section{grid-template-columns:1fr}aside{max-height:40vh;min-height:220px;margin-top:1em}header{gap:5px}main{padding:20px 16px}footer{gap:4px}.meta{gap:5px}}
+</style>
+<main><header><h1>园区巡逻 · 原片复核</h1><small>2026 年 8 月 13 日至 9 月 14 日　/　26 段现场录像节选</small></header>
+<p><strong>全园货物转移复核</strong>　<a href="../audit-unloading/s19-cart-bus.mp4">第 19 期大巴旁全景</a>　<a href="../audit-unloading/s19-cart-bus-closeup.mp4">取放动作局部慢放</a>　<a href="../audit-unloading/s16-door-cart.mp4">第 16 期玻璃门前推车</a></p>
+<section><article><video controls playsinline preload="auto" id="video" muted></video>
+<div class="meta"><b id="stamp"></b><a id="original">打开原始 MP4</a></div><p id="description"></p><p id="error" hidden>请在本机项目目录打开此页。若片段尚未生成，请运行同目录的 export.py。</p></article>
+<aside><select aria-label="按题号筛选视频" id="filter"><option value="">全部题号</option></select><nav aria-label="选择片段"></nav></aside></section>
+<footer><span>时间为原 MP4 的播放位置。片段保留原速和完整画幅，转码为 H.264。未拍到的时段无法推断。</span><a href="../Q1-Q26原片复核与验收.md">查看逐题报告</a></footer></main>
+<script>
+const clips=[
+  {
+    "id": "cart",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 81,
+    "end": 91,
+    "questions": "Q08、Q09、Q14",
+    "description": "白衬衫男子拉蓝色平板车通过路锥旁，车上运着灭火器。出画前仍在移动。"
+  },
+  {
+    "id": "residual",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 537,
+    "end": 545,
+    "questions": "Q01、Q21",
+    "description": "接近玻璃门，右侧玻璃墙下仍有成组灭火器。"
+  },
+  {
+    "id": "left",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 516,
+    "end": 523,
+    "questions": "Q01、Q21",
+    "description": "返程远景，旋转门左右两侧均可见红色瓶体。"
+  },
+  {
+    "id": "pile",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 547,
+    "end": 561,
+    "questions": "Q01、Q21",
+    "description": "门前大量灭火器伸向广场，可与 9 月 14 日对照。"
+  },
+  {
+    "id": "early",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 24,
+    "end": 30,
+    "questions": "Q01",
+    "description": "从门内经玻璃向外看，00:26 已可见成排红色瓶体。"
+  },
+  {
+    "id": "august",
+    "seq": "S21",
+    "session": "20260827_151638",
+    "start": 522,
+    "end": 530,
+    "questions": "Q15",
+    "description": "8 月 27 日下午的入口，画面中未辨认出成排灭火器。其余七期见入口对照图。"
+  },
+  {
+    "id": "turf",
+    "seq": "S07",
+    "session": "20260818_151821",
+    "start": 307,
+    "end": 320,
+    "questions": "Q02",
+    "description": "草地上的人员、软管状物和长柄工具。没有清楚的浇花水流。"
+  },
+  {
+    "id": "hose",
+    "seq": "S13",
+    "session": "20260820_151939",
+    "start": 62,
+    "end": 71,
+    "questions": "Q02",
+    "description": "绿篱旁有人整理扁平水带，路面有水迹。"
+  },
+  {
+    "id": "white",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 136,
+    "end": 142,
+    "questions": "Q03",
+    "description": "相邻直路 039 号位有白车，无法确认就是所问车位。"
+  },
+  {
+    "id": "dark",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 121,
+    "end": 127,
+    "questions": "Q03",
+    "description": "同一号位已换成深色车。两段录像之间的驶离过程缺失。"
+  },
+  {
+    "id": "work",
+    "seq": "S04",
+    "session": "20260817_093652",
+    "start": 159,
+    "end": 165,
+    "questions": "Q11",
+    "description": "工人在施工围挡开口内的波纹管和沟槽旁作业。"
+  },
+  {
+    "id": "barrier",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 89,
+    "end": 95,
+    "questions": "Q11",
+    "description": "停车岔口对面的橙色围挡，未看清围挡后有无作业。"
+  },
+  {
+    "id": "excavator",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 342,
+    "end": 353,
+    "questions": "Q11、Q13",
+    "description": "停车区可见挖掘机以及并排停放的三辆大巴。"
+  },
+  {
+    "id": "van1",
+    "seq": "S10",
+    "session": "20260819_151927",
+    "start": 153,
+    "end": 165,
+    "questions": "Q05、Q26",
+    "description": "食品广告面包车来到疑似小卖部附近。"
+  },
+  {
+    "id": "van2",
+    "seq": "S22",
+    "session": "20260831_151648",
+    "start": 198,
+    "end": 206,
+    "questions": "Q05、Q26",
+    "description": "相似车辆停在店前，未见卸货动作。"
+  },
+  {
+    "id": "handover",
+    "seq": "S13",
+    "session": "20260820_151939",
+    "start": 249,
+    "end": 257,
+    "questions": "Q05、Q26",
+    "description": "另一条路上有人打开尾门，未拍清货物转移。"
+  },
+  {
+    "id": "boxes",
+    "seq": "S16",
+    "session": "20260824_093516",
+    "start": 508,
+    "end": 515,
+    "questions": "Q05、Q26",
+    "description": "从广场方向运送纸袋的手推车，未拍清货物来源。"
+  },
+  {
+    "id": "shop",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 166,
+    "end": 175,
+    "questions": "Q17、Q20",
+    "description": "本周唯一一次巡逻所见的疑似小卖部门前和对侧消防柜。"
+  },
+  {
+    "id": "junction",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 477,
+    "end": 485,
+    "questions": "Q07",
+    "description": "草地岔路有交通锥和绿篱，画面不足以确认施工。"
+  },
+  {
+    "id": "blocked",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 121,
+    "end": 127,
+    "questions": "Q10",
+    "description": "两轮车紧贴消防柜。"
+  },
+  {
+    "id": "cones",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 468,
+    "end": 476,
+    "questions": "Q12",
+    "description": "同一排交通锥跨越相邻的地图分区。"
+  },
+  {
+    "id": "waste",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 532,
+    "end": 540,
+    "questions": "Q18",
+    "description": "保洁员推拉载黑袋的车经过广场。"
+  },
+  {
+    "id": "people",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 486,
+    "end": 496,
+    "questions": "Q19",
+    "description": "小路旁可见短暂停留的人员，聚集标签仍待确认。"
+  },
+  {
+    "id": "turn",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 283,
+    "end": 299,
+    "questions": "Q13、Q24",
+    "description": "蓝白大巴在停车区前方左转，入位过程不可见。"
+  },
+  {
+    "id": "wrapped",
+    "seq": "S02",
+    "session": "20260814_094002",
+    "start": 51,
+    "end": 58,
+    "questions": "Q04、Q22",
+    "description": "广场边的雕塑处于覆膜状态。"
+  },
+  {
+    "id": "unwrapped",
+    "seq": "S12",
+    "session": "20260820_111857",
+    "start": 51,
+    "end": 58,
+    "questions": "Q04、Q22",
+    "description": "雕塑已拆膜。"
+  }
+]
+;
+const el=id=>document.getElementById(id), video=el('video'), nav=document.querySelector('nav'), filter=el('filter');
+const fmt=n=>[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':');
+const titles=['蓝色手推车运送灭火器','门右侧仍有灭火器','返程时的入口全景','伸向广场的长排','从门内向外看','8 月 27 日入口','草地作业和工具','绿篱旁的水带','039 号位白车','039 号位深色车','沟槽旁的工人','停车岔口施工围挡','挖掘机和三辆大巴','食品广告面包车到店','店前停靠车辆','有人打开面包车尾门','广场方向的载货推车','店面和对侧消防柜','草地岔路','电动车围住消防柜','分区边界的交通锥','推车运送黑色垃圾袋','小路旁的人员','大巴在路口左转','雕塑仍覆膜','雕塑已拆膜'];
+for(const q of [...new Set(clips.flatMap(c=>c.questions.split('、')))].sort())filter.add(new Option(q,q));
+function choose(c,user=false){
+ el('error').hidden=true;
+ video.src=c.id+'.mp4';video.load();
+ if(user)video.play().catch(()=>{});
+ el('description').textContent=c.description;
+ el('stamp').textContent=c.questions+'　·　'+c.seq+'　'+c.session.slice(0,8)+'　'+fmt(c.start)+'–'+fmt(c.end);
+ el('original').href='../../../../../data/original-recordings/'+c.session+'/realsense.mp4#t='+c.start;
+ for(const b of nav.children)b.setAttribute('aria-current',b.dataset.id===c.id?'true':'false');
+}
+video.addEventListener('error',()=>el('error').hidden=false);
+function list(user=false){
+ nav.replaceChildren();let first;
+ clips.forEach((c,i)=>{
+  if(filter.value&&!c.questions.split('、').includes(filter.value))return;
+  first??=c;const b=document.createElement('button'),s=document.createElement('span');
+  s.textContent=c.questions+'　·　'+c.seq+'　'+fmt(c.start);
+  b.dataset.id=c.id;b.append(s,titles[i]);b.onclick=()=>choose(c,true);nav.append(b);
+ });nav.scrollTop=0;choose(first,user);
+}
+filter.onchange=()=>list(true);list();
+</script></html>

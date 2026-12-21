@@ -8,7 +8,7 @@ import json
 import re
 import unicodedata
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from build_memory import DEFAULT_READ_DB as DEFAULT_DB
 from build_memory import LABEL
@@ -17,34 +17,35 @@ from retrieval import Memory
 _EXAMPLES = {
     "地点与记录": (
         "玻璃门入口发生过哪些事件？",
-        "8月27日区域12有哪些物体？",
-        "区域16有人坐过长椅吗？",
-        "入口左侧停车标牌附近发生过什么？",
+        "8月27日出口指示牌路段有哪些物体？",
+        "哪些地点有人坐过长椅？",
+        "8月27日有人扶门吗？",
         "两次巡检之间，哪些地点记录了变化？",
     ),
     "事件前后": (
         "大巴新增之前和之后发生了什么？",
         "清扫广场前后一分钟有什么事件？",
         "E26 前后有哪些事件？",
-        "E63 之后在同一区域还发生了什么？",
+        "反光立柱新增之前和之后发生了什么？",
         "8月13日工程翻斗车行驶前后有其他事件吗？",
     ),
     "事件关联物体": (
         "大巴新增事件关联了哪些物体？",
-        "区域05的换车事件涉及哪两辆车？",
-        "推车移动这件事和哪个物体直接相关？",
+        "「红色大众」的换车事件涉及哪两辆车？",
+        "反光立柱新增关联了哪些物体？",
         "E04 附近 5 米内有哪些物体？",
-        "E67 里的人员与什么物体发生了交互？",
+        "E10 关联了哪些物体？",
     ),
     "物体关联事件": (
         "这辆蓝白大巴发生过什么事件？",
-        "区域01的手推车和哪些事件有关？",
-        "区域16的长椅附近发生过什么？",
+        "O081 和哪些事件有关？",
+        "O168 附近发生过什么？",
         "O023 涉及过哪些事件？",
-        "区域03的长椅有哪些关联事件？",
+        "O014 有哪些关联事件？",
     ),
 }
 EXAMPLES = [{"category": k, "question": q} for k, queries in _EXAMPLES.items() for q in queries]
+PARK_TIME = timezone(timedelta(hours=8))
 STATUS = {
     "pending": "待核",
     "legacy_import": "历史导入",
@@ -120,7 +121,20 @@ BEFORE = re.compile(r"之前|以前|上一|前(?=后|一|面|发生|有|是|的|
 AFTER = re.compile(r"之后|以后|下一|随后|接下来|紧接着|后(?=一|面|发生|有|是|的|还|又|续|\d|$)")
 LINK = re.compile(r"关联|涉及|联系|相关|有关|交互|互动|牵涉")
 EVENT = re.compile(r"事件|活动|事情|件事|发生|干了|做了|变化|改变|换车|新增|更换|换了|记录|出现过什么")
+EXPLORATION = re.compile(r"新(?:增|的|发现的)?(?:区域|片区|路段|路线|支路)|(?:底图|地图)(?:之|以)?外|扩图|地图扩展|底图扩展")
+VISIT = re.compile(r"到访|经过|到过|去过|去到|走到|走过|走遍|没去|未去|覆盖|途经|漏走|访问")
 THING = re.compile(r"物体|物品|物件|东西|设施|对象|设备|哪辆|哪两辆|什么车|哪些车")
+
+
+def route_question(question):
+    """Prefer ledger evidence for map extensions and visits. Leave object questions to the usual engine."""
+    q = _compact(question)
+    if THING.search(q) or re.search(r"车辆|大巴|行人|人物|多少人|几个人", q):
+        return False
+    return bool(EXPLORATION.search(q) or
+                (VISIT.search(q) and re.search(r"区域|地点|P\d+|分区", q)))
+
+
 NEAR = re.compile(r"附近|周围|旁边|多远|周边|米内")
 HERE = re.compile(
     r"这里|这儿|那里|那儿|此处|该地|这个地方|同一(?:个)?(?:地点|地区|区域)|这(?:个|一)?(?:地点|地区|区域|片区)"
@@ -128,8 +142,9 @@ HERE = re.compile(
 NUMBERS = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
 
-def examples():
-    return [dict(item) for item in EXAMPLES]
+def examples(db_path=DEFAULT_DB):
+    """Only offer prompts that resolve to evidence in the configured snapshot."""
+    return [dict(item) for item in EXAMPLES if ask(item["question"], db_path=db_path)["status"] == "ok"]
 
 
 def _number(text):
@@ -165,6 +180,12 @@ def _name(o):
 
 
 def _title(e):
+    if e.get("class_name") == "new_area":
+        return "新区域复访" if e["attributes"]["area_status"] == "revisit" else "新区域探索"
+    if e["attributes"].get("review_subject") == "unloading_check":
+        return "卸货线索（未确认）"
+    if e["attributes"].get("transfer_confirmed") is True:
+        return e["attributes"].get("activity_tag") or "货物转移"
     return e["attributes"].get("activity_tag") or CHANGE.get(e["attributes"].get("change_type"), "事件")
 
 
@@ -180,10 +201,13 @@ class _Question:
         self.choices = []
         self.followups = []
         self.pid = self.sid = None
+        self.photo_note = ""
         self.intent = "unknown"
+        recordings = mem.db.execute("SELECT * FROM recordings ORDER BY seq_no").fetchall()
+        self.seq = {r["session_id"]: r["seq_no"] for r in recordings}
         self.recordings = {
-            r["session_id"]: datetime.fromisoformat(r["captured_at"])
-            for r in mem.db.execute("SELECT * FROM recordings ORDER BY seq_no")
+            r["session_id"]: datetime.fromisoformat(r["captured_at"]).astimezone(PARK_TIME)
+            for r in recordings
         }
         self.places = {
             r["id"]: r["attributes"]["place"] for r in self.search("places", "P01", {}, "读取地点名与别名")
@@ -194,7 +218,10 @@ class _Question:
             "P": list(self.places),
             "E": [
                 r[0]
-                for r in mem.db.execute("SELECT id FROM nodes WHERE kind='Episode' ORDER BY session_id,start_s,id")
+                for r in mem.db.execute(
+                    """SELECT id FROM nodes WHERE kind='Episode'
+                       ORDER BY class_name IS 'new_area',session_id,start_s,id"""
+                )
             ],
             "O": [
                 r[0]
@@ -212,6 +239,14 @@ class _Question:
             old = previous.get("object_id")
             if old in aliases:
                 self.prev = dict(previous, object_id=aliases[old])
+        projection = mem.db.execute("SELECT value FROM metadata WHERE key='event_projection'").fetchone()
+        if projection:
+            retired = json.loads(projection[0])
+            ordered["E"] = retired["slots"]
+            aliases.update(retired["aliases"])
+            old = previous.get("event_id")
+            if old in retired["aliases"]:
+                self.prev = dict(self.prev, event_id=retired["aliases"][old])
         self.codes = {
             ref: f"{prefix}{i:0{3 if prefix == 'O' else 2}d}"
             for prefix, refs in ordered.items()
@@ -259,11 +294,11 @@ class _Question:
 
     def time(self, row):
         sid, timestamp = row["session_id"], row["start_s"]
-        label = self.day(sid)
-        if timestamp is not None:
-            sec = max(0, round(timestamp - self.recordings[sid].timestamp()))
-            label += f" · +{sec // 60:02d}:{sec % 60:02d}"
-        return label
+        if timestamp is None:
+            label = self.recordings[sid].strftime("%Y-%m-%d 时间未记录")
+        else:
+            label = datetime.fromtimestamp(timestamp, PARK_TIME).strftime("%Y-%m-%d %H:%M:%S")
+        return f"第 {self.seq[sid]} 次巡逻 · {label}"
 
     def place(self, pid):
         if not pid:
@@ -282,7 +317,9 @@ class _Question:
                 row,
                 code=code,
                 title=code + " · " + (_title(row) if event else _name(row)),
-                place_name=self.place(row["place_id"]) if row["place_id"] else "区域未定",
+                place_name=self.place(row["place_id"]) if row["place_id"] else (
+                    "新区域 " + row["attributes"]["area_id"] if row["class_name"] == "new_area" else "区域未定"
+                ),
                 time_label=self.time(row),
                 status_label=status,
                 relation=relation,
@@ -311,7 +348,11 @@ class _Question:
             ordinal = re.fullmatch(r"(?:就|选)?第?([一二两三四五六七八九十\d]{1,3})(?:个|条|项)?", q)
             i = _number(ordinal[1]) if ordinal else -1
             for n, (code, full) in enumerate(options, 1):
-                if n == i or q in (code, "选" + code):
+                if n == i or q in (code, "选" + code, _compact(full)):
+                    # A click submits the full question, while typing a short
+                    # code or an ordinal resolves the same photo candidate.
+                    if self.prev.get("choice_scope"):
+                        self.prev = dict(self.prev, selected=True, **self.prev["choice_scope"])
                     q = _compact(full)
                     break
         previous = self.prev.get("event_codes", [])
@@ -325,7 +366,7 @@ class _Question:
 
     def resolve_date(self, q):
         date = DATE.search(q)
-        phase = re.search(r"第?([一二两三四五六七八九十\d]{1,3})期", q)
+        phase = re.search(r"(?<![哪每同])第?([一二两三四五六七八九十\d]{1,3})(?:期|次巡[逻检])", q)
         sids = list(self.recordings)
         if "两期" in q or "两次" in q or len(DATE.findall(q)) > 1:
             return DATE.sub("", q)
@@ -340,17 +381,22 @@ class _Question:
                 raise LookupError("没有找到唯一匹配的录制日期。可查日期为 " + "、".join(map(self.day, sids)) + "。")
             self.sid = found[0]
             q = q.replace(date[0], "")
-        elif "最新" in q or "最近一期" in q:
+        elif "最新" in q or re.search("最近(?:一次|一期|发生|有|记录)", q):
             self.sid = sids[-1]
         elif phase:
             i = _number(phase[1])
-            if not 1 <= i <= len(sids):
+            self.sid = next((sid for sid in sids if self.seq[sid] == i), None)
+            if self.sid is None:
                 raise LookupError("这期录制尚未收录。")
-            self.sid = sids[i - 1]
             q = q.replace(phase[0], "")
         elif "首期" in q:
             self.sid = sids[0]
-        elif (HERE.search(q) and not re.search(r"[EO]\d", q)) or "同一期" in q or "这期" in q:
+        elif (
+            self.prev.get("selected")
+            or (HERE.search(q) and not re.search(r"[EO]\d", q))
+            or "同一期" in q
+            or "这期" in q
+        ):
             self.sid = self.prev.get("session_id")
             if self.sid not in self.recordings:
                 self.sid = None
@@ -395,7 +441,9 @@ class _Question:
                 )
             self.pid = candidates[0]
             return q.replace(name, "")
-        if HERE.search(q) and not re.search(r"E\d|O\d|这件事|该事件|这条事件", q):
+        if self.prev.get("selected"):
+            self.pid = self.prev.get("place_id")
+        elif HERE.search(q) and not re.search(r"E\d|O\d|这件事|该事件|这条事件", q):
             self.pid = self.prev.get("place_id")
             if self.pid not in self.places:
                 return self.clarify(
@@ -412,6 +460,58 @@ class _Question:
             rows = self.search(collection, "P01", {}, "读取历史记录")
         return rows
 
+    def route_answer(self):
+        if EXPLORATION.search(self.original):
+            self.intent = "new_area"
+            rows = self.field("episodes", "class_name", "new_area", "检索扩图事件和复访")
+            rows = self.scope("episodes", rows)
+            rows.sort(key=lambda r: (self.seq[r["session_id"]], r["start_s"], r["id"]))
+            if not rows:
+                return self.result("当前检索范围没有已入账的新区域探索或复访记录。", "empty")
+            areas = {r["attributes"]["area_id"] for r in rows}
+            discoveries = sum(r["attributes"]["area_status"] == "confirmed" for r in rows)
+            lines = [f"共涉及 {len(areas)} 个区域，首次扩图 {discoveries} 次，复访 {len(rows)-discoveries} 次。"]
+            for row in rows:
+                meta = row["attributes"]
+                code = self.cite(row, _title(row))
+                nearest = meta.get("nearest_reference_place_id")
+                nearby = f"最近的底图关键帧位于 {self.codes[nearest]} {self.place(nearest)}。" if nearest else ""
+                lines.append(
+                    f"第 {self.seq[row['session_id']]} 期 {code} · {_title(row)}，"
+                    f"第 {meta['frame_start']} 至 {meta['frame_end']} 帧。{nearby}"
+                    f"证据帧 {meta['frame_idx']}，地图坐标 ({row['x']:.1f}, {row['y']:.1f}) 米。"
+                )
+            self.context["event_codes"] = [self.codes[r["id"]] for r in rows]
+            return self.result("\n".join(lines))
+        self.intent = "route_coverage"
+        rows = self.mem.db.execute(
+            """SELECT c.*,r.seq_no FROM coverage c JOIN recordings r USING(session_id)
+               WHERE (? IS NULL OR c.session_id=?) AND (? IS NULL OR c.place_id=?)
+               ORDER BY r.seq_no,c.place_id""", (self.sid, self.sid, self.pid, self.pid),
+        ).fetchall()
+        self.actions.append({"tool": "coverage", "detail": "按定位点统计各底图分区的到访帧数", "count": len(rows)})
+        if not rows:
+            return self.result("这一范围缺少可用的轨迹统计。", "empty")
+        lines = ["按已定位轨迹统计，首期使用底图关键帧。没有定位点的区域无法据此确认是否到访。"]
+        if not self.sid and not self.pid:
+            by_seq = defaultdict(list)
+            for row in rows:
+                by_seq[row["seq_no"]].append(row)
+            for seq, records in by_seq.items():
+                missing = [self.codes[r["place_id"]] for r in records if not r["frames"]]
+                line = f"第 {seq} 期有定位点的分区为 {len(records)-len(missing)}/{len(records)}"
+                lines.append(line + ("，未记录到访 " + "、".join(missing) if missing else "") + "。")
+            return self.result("\n".join(lines))
+        for row in rows:
+            pid = row["place_id"]
+            line = f"第 {row['seq_no']} 期 {self.codes[pid]} {self.place(pid)}"
+            if row["frames"]:
+                line += f" · {row['frames']} 帧，首末帧 {row['first_frame']} 和 {row['last_frame']}。"
+            else:
+                line += " · 未记录到访。"
+            lines.append(line)
+        return self.result("\n".join(lines))
+
     def observations(self, eid=None, for_events=False):
         if eid:
             rows = self.field("observations", "entity_id", eid, "查找该实体历次观测")
@@ -421,7 +521,8 @@ class _Question:
                 valid = [r for r in rows if self.recordings[r["session_id"]] <= self.recordings[self.sid]]
                 if self.pid:
                     valid = [r for r in valid if r["place_id"] == self.pid]
-                return sorted(valid, key=lambda r: self.recordings[r["session_id"]])
+                current = [r for r in valid if r["session_id"] == self.sid]
+                return sorted(current or valid, key=lambda r: (self.recordings[r["session_id"]], r["start_s"] or 0))
         else:
             rows = None
             if self.obj_word:
@@ -616,6 +717,29 @@ class _Question:
         self.followups = [f"{self.codes[k]} 关联过哪些事件？" for k in list(objects)[:3]]
         return self.result("\n".join(lines))
 
+    def neighboring_objects(self, oid):
+        anchors = self.observations(oid)
+        if not anchors:
+            return self.result("在所选范围内未查到该物体的观测。", "empty")
+        self.context.update(object_id=oid, place_id=anchors[-1]["place_id"])
+        lines = []
+        found = False
+        for anchor in anchors:
+            code = self.cite(anchor, "所查物体")
+            rows = [r for r in self.nearby(anchor, "observations") if r["entity_id"] != oid]
+            found = found or bool(rows)
+            lines.append(
+                f"{self.time(anchor)}，{code} {_name(anchor)} 周围 {self.radius:g} 米内有 {len(rows)} 条同期观测。"
+            )
+            for row in rows[:8]:
+                label = f"相距 {row['distance_m']:.1f} 米"
+                lines.append(f"{self.cite(row, label)} {_name(row)} · {label}")
+            if len(rows) > 8:
+                lines.append("仅列出最近的 8 条观测，可缩小半径继续查。")
+        if found:
+            lines.append("空间邻近不能证明同框或交互。")
+        return self.result("\n".join(lines), "ok" if found else "empty")
+
     def object_events(self, oid):
         groups = defaultdict(list)
         for obj in self.observations(oid, for_events=True):
@@ -641,7 +765,7 @@ class _Question:
         lines = [
             f"{code} {_name(obj)}，可查到 "
             + "、".join(
-                dict.fromkeys(self.day(o["session_id"]) + " " + self.place(o["place_id"]) for o in observations)
+                dict.fromkeys(self.time(o) + " " + self.place(o["place_id"]) for o in observations)
             )
             + "的观测。"
         ]
@@ -701,6 +825,21 @@ class _Question:
             return self.result("在所选范围内没有检索到匹配的物体观测。未观测到不能证明已经离开。", "empty")
         if len({r["entity_id"] for r in rows}) == 1:
             self.context["object_id"] = rows[0]["entity_id"]
+            if rows[-1]["place_id"]:
+                self.context["place_id"] = rows[-1]["place_id"]
+            if oid or (self.obj_word and re.search("观测|几次|多少次", self.q)):
+                # A single entity can have several independent observations
+                # within the same patrol. Only inventories deduplicate by ID.
+                sessions = len({row["session_id"] for row in rows})
+                lines = [f"{_name(rows[-1])}在 {sessions} 次巡逻中累计观测 {len(rows)} 次。"]
+                for row in rows:
+                    code = self.cite(row, "物体观测")
+                    cite = self.citations[row["id"]]
+                    lines.append(f"{code} · {cite['time_label']} · {cite['place_name']}（{cite['status_label']}）")
+                if not re.search("几次|多少次|几条|多少条|次数", self.q):
+                    lines.append(_short(rows[-1]["text"]) + "。")
+                self.followups = [f"{code} 关联过哪些事件？", f"{code} 附近 5 米内有哪些物体？"]
+                return self.result("\n".join(lines))
         lines = []
         by_session = defaultdict(dict)
         for r in rows:
@@ -708,11 +847,11 @@ class _Question:
         for sid, by_id in by_session.items():
             items = list(by_id.values())
             groups = sum(o["attributes"].get("entity_kind") == "group" for o in items)
-            if oid or self.obj_word and len(items) <= 6 and not re.search("多少|几个|几辆", self.q):
+            if self.obj_word and len(items) <= 6 and not re.search("多少|几个|几辆", self.q):
                 for o in items:
                     code = self.cite(o, "物体观测")
                     lines.append(
-                        f"{self.day(sid)} {self.place(o['place_id'])}有 {code}（{self.citations[o['id']]['status_label']}），{_short(o['text'])}。"
+                        f"{self.time(o)} {self.place(o['place_id'])}有 {code}（{self.citations[o['id']]['status_label']}），{_short(o['text'])}。"
                     )
             else:
                 classes = Counter(_name(o) for o in items)
@@ -738,8 +877,62 @@ class _Question:
         status = "empty" if not self.citations else "ok"
         return self.result(objects["answer"] + "\n\n" + events["answer"], status)
 
+    def photo_anchor(self):
+        """Treat a close visual hit as a clue, never as a verified identity."""
+        photo = self.prev["image_match"]
+        self.intent = "image"
+        self.actions.append(
+            {"tool": "CLIP", "detail": f"{photo['model']} 比对物体和事件证据图", "count": photo["count"]}
+        )
+        hits = [hit for hit in photo["matches"] if hit["similarity"] >= 0.55]
+        if not hits:
+            return self.result("当前范围没有足够相似的证据图。请换一张局部清晰的图片，或直接选择地图目标。", "empty")
+        # Scores are cosine similarities, not calibrated probabilities. Require
+        # both a high score and separation before using a candidate directly.
+        top = hits[0]["similarity"]
+        distinct = len(hits) == 1 or round(top - hits[1]["similarity"], 4) >= 0.025
+        use_top = top >= 0.88 and distinct
+        for hit in hits:
+            collection = "episodes" if hit["kind"] == "Episode" else "observations"
+            rows = self.search(collection, "P01", {"ids": [hit["id"]]}, "核对相似图片的原记录")
+            if not rows:
+                raise ValueError("图片对应的记忆已更新，请重新上传")
+            row = rows[0]
+            code = self.cite(row, "图片相似候选")
+            citation = self.citations[row["id"]]
+            if use_top:
+                self.photo_note = f"图片与 {code} 的证据图相似（余弦相似度 {top:.3f}），仅作检索线索。"
+                if self.prev.get("entity_id"):
+                    return None
+                if row["kind"] == "Episode":
+                    self.prev = dict(self.prev, event_id=row["id"])
+                else:
+                    self.prev = dict(self.prev, entity_id=row["entity_id"])
+                return None
+            self.choices.append(
+                {
+                    "code": code,
+                    "label": f"{citation['title']} · {citation['place_name']} · 相似度 {hit['similarity']:.3f}",
+                    "question": (code + " " + self.original)[:512],
+                }
+            )
+        scope = {key: self.prev[key] for key in ("place_id", "session_id") if key in self.prev}
+        if scope:
+            self.context["choice_scope"] = scope
+        return self.result("无法只凭这张图确认目标。请选择相似的候选记录，再继续检索。", "ambiguous")
+
     def run(self, question):
         self.original = self.select(question)
+        if self.prev.get("selected"):
+            for key, allowed in (("place_id", self.places), ("session_id", self.recordings)):
+                if key in self.prev and self.prev[key] not in allowed:
+                    raise ValueError("所选地点或巡逻期次不在当前索引中，请刷新地图")
+            if "entity_id" in self.prev and not self.codes.get(self.prev["entity_id"], "").startswith("O"):
+                raise ValueError("所选物体不在当前索引中，请刷新地图")
+            if self.prev.get("image_match"):
+                result = self.photo_anchor()
+                if result is not None:
+                    return result
         if len(set(re.findall(r"[EO]\d+", self.original))) > 1:
             return self.result("一次只能围绕一条事件或一个物体查找，请选一个短号。", "unsupported")
         q = self.resolve_date(self.original)
@@ -764,6 +957,8 @@ class _Question:
             self.context["place_id"] = self.pid
         if self.sid:
             self.context["session_id"] = self.sid
+        if route_question(self.original) and not (self.prev.get("entity_id") or self.prev.get("image_match")):
+            return self.route_answer()
         event_code = re.search(r"(?:E|事件(?:编号|号)?[＃#]?)(\d{1,5})", q)
         object_code = re.search(r"(?:O|物体(?:编号|号)?[＃#]?)(\d{1,5})", q)
         eid = oid = None
@@ -777,6 +972,9 @@ class _Question:
                 else:
                     oid = self.ids[code]
 
+        if not eid and not oid and self.prev.get("selected"):
+            oid = self.prev.get("entity_id")
+            eid = self.prev.get("event_id")
         self.obj_word = _match(OBJECT_WORDS, q)
         if not self.obj_word and re.search("几辆车|多少辆车", q):
             self.obj_word = "汽车"
@@ -829,14 +1027,22 @@ class _Question:
             if not eid and not self.obj_word and re.search(r"它|这个物体|该物体|这辆车|这一个", q):
                 oid = self.prev.get("object_id")
                 if not oid:
-                    return self.result("请给出物体名称或短号，例如 O217。", "unsupported")
+                    return self.result("请在地图上选取物体，或给出物体名称或短号。", "unsupported")
 
         mentions_event = bool(EVENT.search(q))
         asks_objects = bool(THING.search(q))
         event_objects = asks_objects and (eid or self.change or self.activity or LINK.search(q) or self.keyword)
         if eid and (self.near or LINK.search(q)):
             event_objects = True
-        if oid:
+        if oid and self.near and asks_objects and not mentions_event:
+            self.intent = "nearby_objects"
+            return self.neighboring_objects(oid)
+        if (
+            (oid or self.obj_word) and re.search("观测|几次|多少次|几条记录|多少条记录", q)
+            and not (eid or self.near or LINK.search(q) or re.search("事件|变化|发生", q))
+        ):
+            self.intent = "objects"
+        elif oid:
             self.intent = "object_events" if mentions_event or LINK.search(q) or self.near else "objects"
         elif when:
             self.intent = "event_context"
@@ -865,6 +1071,9 @@ class _Question:
             self.intent = "events"
         elif asks_objects or (self.pid and re.search("有什么|有啥", q)):
             self.intent = "objects"
+        elif self.pid and re.search("介绍|概览|概况|摘要|概括|说说|在哪|哪里|什么地方", q):
+            self.intent = "place_summary"
+            return self.place_summary()
         elif self.pid and not q:
             self.intent = "events"
         else:
@@ -895,7 +1104,7 @@ class _Question:
             or re.search(r"全部|所有|园区|巡检期间|待核|已确认|已复核|已核实", q)
         ):
             return self.result(
-                "还不能确定要查的地点或事件。试试“区域12发生过什么”或“E63 前后发生了什么”。", "unsupported"
+                "还不能确定要查的地点或事件。请先选取地图目标，或输入地点名称和事件短号。", "unsupported"
             )
         else:
             events = self.events()
@@ -923,11 +1132,14 @@ def ask(question, context=None, db_path=DEFAULT_DB):
     with Memory(db_path) as mem:
         turn = _Question(mem, context or {})
         try:
-            return turn.run(question)
+            result = turn.run(question)
         except LookupError as exc:
             if type(exc) is not LookupError:
                 raise
-            return turn.result(str(exc), "empty")
+            result = turn.result(str(exc), "empty")
+        if turn.photo_note:
+            result["answer"] = turn.photo_note + "\n" + result["answer"]
+        return result
 
 
 if __name__ == "__main__":
@@ -937,6 +1149,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     print(
         json.dumps(
-            ask(args.question, db_path=args.db) if args.question else examples(), ensure_ascii=False, indent=2
+            ask(args.question, db_path=args.db) if args.question else examples(args.db), ensure_ascii=False, indent=2
         )
     )

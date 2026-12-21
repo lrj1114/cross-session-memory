@@ -6,12 +6,46 @@
   const unit = g => g.class_name === 'temporary_sign' && g.subtype !== 'reflective_post' ? '块' : '个';
   const groupMembers = g => g.member_track_ids.map(id => tracksById.get(id)).filter(Boolean);
   const groupCaption = g => g.name+' · '+g.member_track_ids.length+' '+unit(g);
+  // A rope can turn onto a post outside the cone group, or stop at a gap
+  // within the group. Form pairs before filtering so hidden points never get skipped over.
+  const ropePaths = (V4.rope_paths || []).map(path => path.track_ids.map(id => tracksById.get(id)));
+  const ropePairs = ropePaths.flatMap(path => path.slice(1).map((t,i) => [path[i],t]));
+  let ropeLinks = [];
+  function updateRopeLinks() {
+    ropeLinks = mapSources.v4 ? ropePairs.filter(([a,b]) =>
+      visibleMarkers.includes(a) && visibleMarkers.includes(b)) : [];
+    document.getElementById('rope-legend').hidden = !ropeLinks.length;
+  }
+  function drawRopeLinks(c) {
+    if (!ropeLinks.length) return;
+    c.save();
+    c.beginPath();
+    for (const [a,b] of ropeLinks) {
+      c.moveTo(...projection2D(a.position_m));
+      c.lineTo(...projection2D(b.position_m));
+    }
+    c.strokeStyle = '#fff';
+    c.lineWidth = 3.5;
+    c.stroke();
+    c.setLineDash([6, 5]);
+    c.strokeStyle = '#dc2646';
+    c.lineWidth = 2.5;
+    c.stroke();
+    c.restore();
+  }
   const focusMarker = t => {
-    const members = t.group ? groupMembers(t.group) : [];
-    const pts = (members.length ? members : [t]).map(i => rotateWorld(i.position_m));
+    const members = t.group ? groupMembers(t.group) : [t];
+    // Fit the rope ends too, without adding the posts to the cone group.
+    const points = new Set(members.length ? members : [t]);
+    for (const path of ropePaths) {
+      if (path.some(p => members.includes(p)) && path.every(p => visibleMarkers.includes(p))) {
+        path.forEach(p => points.add(p));
+      }
+    }
+    const pts = Array.from(points, p => rotateWorld(p.position_m));
     const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
     const x=(Math.min(...xs)+Math.max(...xs))/2, y=(Math.min(...ys)+Math.max(...ys))/2;
-    const span = members.length ? Math.max(1.8, 0.72*Math.max(Math.max(...xs)-Math.min(...xs),
+    const span = pts.length > 1 ? Math.max(1.8, 0.72*Math.max(Math.max(...xs)-Math.min(...xs),
       Math.max(...ys)-Math.min(...ys))+0.75) : (t.furniture_auto || t.furniture_reviewed || t.group_entity_id) ? 3 : 8;
     flatView=fitView([x-span,x+span,y-span,y+span]);
     scheduleFlat();
@@ -24,6 +58,25 @@
     groupMenu.append(opt);
   }
   frameToggle.onchange=()=>scheduleFlat();
+  const incMenu = document.getElementById('inc-group-menu');
+  function updateIncMenu(selected) {
+    incGroups=currentMode ? (latestMap.groups || []) : selected.flatMap(i=>i.groups);
+    incMenu.replaceChildren(new Option(currentMode ? '定位两轮车停车区…' : '定位增量物体组…',''));
+    incMenu.hidden=!incGroups.length;
+    for (const g of incGroups) {
+      const label = (currentMode ? g.period_label : incStamp(viewId(g))) + ' · ' + g.index + ' · ' + g.name;
+      incMenu.add(new Option(label+(isParking(g) ? ' · 帧 '+g.frame : ' · '+g.group_members.length+' 个成员'),g.id));
+    }
+  }
+  incMenu.onchange=()=>{
+    const group=objects.get(incMenu.value);
+    if (!group || !incGroups.includes(group)) return;
+    incMenu.selectedIndex=0;
+    frameToggle.checked=true;
+    $('object-scope').value='all';
+    show2D();
+    openRecordingObject(group);
+  };
   groupMenu.onchange=()=>{
     const marker=groupMarkers.get(groupMenu.value);
     if (!marker) return;
@@ -65,6 +118,10 @@
   }
   window.drawHistoryGroupFrames = (c, groups) => {
     if(!frameToggle.checked) return;
+    if (incGroups.length && $('layer-objects').checked) {
+      const visible = new Set(activePool());
+      groups.push(...incGroups.filter(g=>!isParking(g) && historyMembers(g).every(o=>visible.has(o))));
+    }
     for(const g of groups) {
       const members=historyMembers(g);
       if (members.length<2) continue;
@@ -75,14 +132,16 @@
       c.save();
       c.font='bold 12px system-ui,sans-serif';
       c.textAlign='center';
-      const text='标牌组 · '+members.length+' 块';
+      const text=isParking(g) ? g.name+' · '+g.index+(currentMode?'':incPhaseSuffix(viewId(g)))
+          : (g.name||g.safety?.name_zh||'物体组')+' · '+members.length+incPhaseSuffix(viewId(g));
       const y=Math.min(...sy)-38;
+      const half=c.measureText(text).width/2+8;
       c.fillStyle='#0e7490';
-      c.fillRect(x-45,y,90,20);
+      c.fillRect(x-half,y,half*2,20);
       c.fillStyle='white';
       c.fillText(text,x,y+14);
       c.restore();
-      historyLabels.push({x,y,record:g});
+      historyLabels.push({x,y,half,record:g});
     }
   };
   function drawGroupFrames(c, selected, hovered) {

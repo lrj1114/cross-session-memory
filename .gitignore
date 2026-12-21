@@ -21,7 +21,8 @@ output/
 /archive-backup/new-system/261130/dataset-1280x720/
 /archive-backup/new-system/261130/motion-evidence-1280x720/
 /realtime/map_index/
-/realtime/models/
+/realtime/models/*
+!/realtime/models/yolo11n_park_p1.pt
 /realtime/runs/
 /realtime/yolo_park_dataset/
 *.so

@@ -554,10 +554,16 @@ class HybridPerceptionTracker:
     def detect_people(self, bgr: np.ndarray) -> list[dict]:
         return person_boxes(self._detect_yolo(bgr))
 
-    def prepare_detections(self, bgr: np.ndarray, rgb: np.ndarray, depth: np.ndarray) -> dict:
-        """Detect without mutating tracks. Safe to cache before an anchor is available."""
+    def detect_foreground(self, bgr: np.ndarray) -> list[dict]:
+        """Share the same YOLO predictions with localization and the object tracker."""
         dets = self._detect_yolo_park(bgr)
         dets.extend(self._detect_yolo(bgr))
+        return dets
+
+    def prepare_detections(self, bgr: np.ndarray, rgb: np.ndarray, depth: np.ndarray, *,
+                           foreground=None) -> dict:
+        """Detect without mutating tracks. Safe to cache before an anchor is available."""
+        dets = self.detect_foreground(bgr) if foreground is None else foreground
         people = person_boxes(dets)
         dets = [d for d in dets if d["cls"] != "person"]
         if getattr(self, "furniture_detector", None) is not None:

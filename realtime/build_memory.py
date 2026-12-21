@@ -13,6 +13,7 @@ from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 
+from history_events import project_history_events
 from history_physical import ground_description
 from workspace_paths import HERE, PROJECT, history_ledger
 
@@ -27,6 +28,7 @@ LABEL = {
     "bench": "长椅",
     "bicycle": "自行车",
     "motorcycle": "摩托车",
+    "two_wheeler_parking": "两轮车停车区",
     "fire_hydrant": "消防栓",
     "building": "建筑",
     "bus": "大巴",
@@ -322,7 +324,15 @@ class Builder:
                 **furniture,
             )
             edge(self.db, oid, eid, "OBSERVES", sid)
-        for r in src.execute("SELECT * FROM events"):
+        # Project the same evidence into the graph and the viewer without
+        # rewriting the reviewed ledger. Keep retired QA numbers reserved.
+        raw_events = list(src.execute("SELECT * FROM events ORDER BY session_id,event_time_s,event_id"))
+        events, event_aliases = project_history_events(raw_events)
+        if event_aliases:
+            self.db.execute("INSERT INTO metadata VALUES(?,?)", ("event_projection", pack({
+                "slots": [row["event_id"] for row in raw_events], "aliases": event_aliases,
+            })))
+        for r in events:
             sid, ref = r["session_id"], r["event_id"]
             details = json.loads(r["details_json"])
             start = r["event_time_s"]
@@ -331,6 +341,11 @@ class Builder:
             for k in ("footprint_xy", "area_m2", "frame", "frame_start", "frame_end", "merged_event_ids"):
                 if details.get(k) is not None:
                     extra_ep[k] = details[k]
+            if len(details.get("merged_event_ids") or []) > 1:
+                for k in ("frame_count", "duration_s", "displacement_m", "position_end",
+                          "actor_count", "cart_count", "evidence_frames"):
+                    if k in details:
+                        extra_ep[k] = details[k]
             self.add(
                 ref,
                 "Episode",
@@ -352,8 +367,14 @@ class Builder:
             for field, relation in [("entity_id", "INVOLVES"), ("related_entity_id", "RESULTS_IN")]:
                 if r[field]:
                     edge(self.db, ref, r[field], relation, sid)
+        projected_edges = {}
         for r in src.execute("SELECT * FROM graph_edges"):
-            edge(self.db, r["src_id"], r["dst_id"], r["edge_type"], r["session_id"], r["weight"])
+            key = (event_aliases.get(r["src_id"], r["src_id"]), event_aliases.get(r["dst_id"], r["dst_id"]),
+                   r["edge_type"], r["session_id"])
+            if key not in projected_edges or (r["weight"] or 0) > (projected_edges[key] or 0):
+                projected_edges[key] = r["weight"]
+        for key, weight in projected_edges.items():
+            edge(self.db, *key, weight)
 
     def interval(self, sid, first, last):
         if first is None:

@@ -10,6 +10,18 @@ CREATE TABLE IF NOT EXISTS sessions (
     metadata_json TEXT NOT NULL CHECK(json_valid(metadata_json))
 );
 
+-- One final, map-aligned pose per frame. Lost frames are explicit gaps.
+CREATE TABLE IF NOT EXISTS session_poses (
+    session_id TEXT NOT NULL REFERENCES sessions(session_id),
+    frame_idx INTEGER NOT NULL CHECK(frame_idx >= 0),
+    timestamp_s REAL NOT NULL,
+    status TEXT NOT NULL,
+    method TEXT,
+    pose TEXT CHECK(pose IS NULL OR json_valid(pose)),
+    PRIMARY KEY(session_id, frame_idx),
+    CHECK((status = 'localized') = (pose IS NOT NULL))
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS entities (
     entity_id TEXT PRIMARY KEY,
     class_name TEXT NOT NULL,
@@ -40,7 +52,7 @@ CREATE TABLE IF NOT EXISTS entity_observations (
 CREATE TABLE IF NOT EXISTS events (
     event_id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL REFERENCES sessions(session_id),
-    event_type TEXT NOT NULL CHECK(event_type IN ('object_change', 'human_object_interaction', 'human_activity', 'dynamic_object_motion')),
+    event_type TEXT NOT NULL CHECK(event_type IN ('object_change', 'human_object_interaction', 'human_activity', 'dynamic_object_motion', 'vehicle_sighting', 'new_area')),
     change_type TEXT CHECK(change_type IN ('appeared', 'replaced', 'departed', 'occluded')),
     position_m TEXT NOT NULL CHECK(json_valid(position_m)),
     summary_zh TEXT NOT NULL,

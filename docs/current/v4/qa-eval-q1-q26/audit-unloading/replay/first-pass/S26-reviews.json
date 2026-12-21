@@ -1,0 +1,1317 @@
+{
+  "stats": {
+    "scanned": 412,
+    "person_crops": 347,
+    "deferred": 389,
+    "failed": 0,
+    "dropped": 0,
+    "outcomes": {
+      "negative": 136,
+      "unverified_barrier": 29,
+      "confirmed": 24,
+      "awaiting_sequence": 3,
+      "nearby_weaker": 20,
+      "vlm_failed": 1,
+      "no_transfer": 3
+    }
+  },
+  "reviews": [
+    {
+      "frame": 513,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0457
+    },
+    {
+      "frame": 528,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0341
+    },
+    {
+      "frame": 543,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0344
+    },
+    {
+      "frame": 558,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0514
+    },
+    {
+      "frame": 562,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0326
+    },
+    {
+      "frame": 577,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0481
+    },
+    {
+      "frame": 592,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0333
+    },
+    {
+      "frame": 607,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.053
+    },
+    {
+      "frame": 623,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.016
+    },
+    {
+      "frame": 638,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0325
+    },
+    {
+      "frame": 653,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0615
+    },
+    {
+      "frame": 654,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0658
+    },
+    {
+      "frame": 669,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0511
+    },
+    {
+      "frame": 684,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0185
+    },
+    {
+      "frame": 711,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0671
+    },
+    {
+      "frame": 726,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0455
+    },
+    {
+      "frame": 741,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0759
+    },
+    {
+      "frame": 756,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0363
+    },
+    {
+      "frame": 810,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.0805
+    },
+    {
+      "frame": 810,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0387
+    },
+    {
+      "frame": 840,
+      "category": "unloading_or_cargo",
+      "outcome": "awaiting_sequence",
+      "margin": 0.0504
+    },
+    {
+      "frame": 840,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0191
+    },
+    {
+      "frame": 855,
+      "category": "unloading_or_cargo",
+      "outcome": "confirmed",
+      "margin": 0.0767
+    },
+    {
+      "frame": 855,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0614
+    },
+    {
+      "frame": 862,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.0683
+    },
+    {
+      "frame": 862,
+      "category": "unloading_or_cargo",
+      "outcome": "nearby_weaker",
+      "margin": 0.0538
+    },
+    {
+      "frame": 862,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0534
+    },
+    {
+      "frame": 877,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.0619
+    },
+    {
+      "frame": 877,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0383
+    },
+    {
+      "frame": 892,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.0703
+    },
+    {
+      "frame": 892,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0428
+    },
+    {
+      "frame": 907,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.1253
+    },
+    {
+      "frame": 907,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0893
+    },
+    {
+      "frame": 911,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.0749
+    },
+    {
+      "frame": 911,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0386
+    },
+    {
+      "frame": 926,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.084
+    },
+    {
+      "frame": 926,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0216
+    },
+    {
+      "frame": 966,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.1154
+    },
+    {
+      "frame": 981,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.1058
+    },
+    {
+      "frame": 996,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.1213
+    },
+    {
+      "frame": 1011,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.1228
+    },
+    {
+      "frame": 1011,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0206
+    },
+    {
+      "frame": 1026,
+      "category": "fire_extinguisher_pile",
+      "outcome": "negative",
+      "margin": 0.0581
+    },
+    {
+      "frame": 1026,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.1434
+    },
+    {
+      "frame": 1026,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0274
+    },
+    {
+      "frame": 1041,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.1288
+    },
+    {
+      "frame": 1041,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0274
+    },
+    {
+      "frame": 1056,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.1339
+    },
+    {
+      "frame": 1071,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.1103
+    },
+    {
+      "frame": 1071,
+      "category": "gardening_maintenance",
+      "outcome": "vlm_failed",
+      "margin": 0.0616,
+      "error": "Missing gardener activity verdict"
+    },
+    {
+      "frame": 1071,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0181
+    },
+    {
+      "frame": 1086,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.0895
+    },
+    {
+      "frame": 1101,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.0813
+    },
+    {
+      "frame": 1196,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0183
+    },
+    {
+      "frame": 1212,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0301
+    },
+    {
+      "frame": 1227,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0389
+    },
+    {
+      "frame": 1254,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0176
+    },
+    {
+      "frame": 1459,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0159
+    },
+    {
+      "frame": 1665,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0206
+    },
+    {
+      "frame": 1740,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0235
+    },
+    {
+      "frame": 1755,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.027
+    },
+    {
+      "frame": 1759,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0535
+    },
+    {
+      "frame": 1908,
+      "category": "gardening_maintenance",
+      "outcome": "negative",
+      "margin": 0.0497
+    },
+    {
+      "frame": 1908,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0174
+    },
+    {
+      "frame": 1923,
+      "category": "gardening_maintenance",
+      "outcome": "nearby_weaker",
+      "margin": 0.0481
+    },
+    {
+      "frame": 1923,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0276
+    },
+    {
+      "frame": 2046,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0211
+    },
+    {
+      "frame": 2058,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0181
+    },
+    {
+      "frame": 2073,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0177
+    },
+    {
+      "frame": 2088,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0178
+    },
+    {
+      "frame": 2137,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0174
+    },
+    {
+      "frame": 2152,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0175
+    },
+    {
+      "frame": 2155,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0172
+    },
+    {
+      "frame": 2200,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0153
+    },
+    {
+      "frame": 2218,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.015
+    },
+    {
+      "frame": 2233,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0151
+    },
+    {
+      "frame": 2248,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0212
+    },
+    {
+      "frame": 2251,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0468
+    },
+    {
+      "frame": 2281,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.03
+    },
+    {
+      "frame": 2298,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0175
+    },
+    {
+      "frame": 2313,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.03
+    },
+    {
+      "frame": 2350,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0187
+    },
+    {
+      "frame": 2640,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0154
+    },
+    {
+      "frame": 2655,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.021
+    },
+    {
+      "frame": 2707,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0152
+    },
+    {
+      "frame": 2722,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0464
+    },
+    {
+      "frame": 2737,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0374
+    },
+    {
+      "frame": 2741,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0363
+    },
+    {
+      "frame": 3011,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0213
+    },
+    {
+      "frame": 3125,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0214
+    },
+    {
+      "frame": 3179,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0259
+    },
+    {
+      "frame": 3243,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.023
+    },
+    {
+      "frame": 3251,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0169
+    },
+    {
+      "frame": 3266,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0414
+    },
+    {
+      "frame": 3296,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0162
+    },
+    {
+      "frame": 3300,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0161
+    },
+    {
+      "frame": 3345,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0274
+    },
+    {
+      "frame": 3381,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0235
+    },
+    {
+      "frame": 3396,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0335
+    },
+    {
+      "frame": 3403,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0435
+    },
+    {
+      "frame": 3418,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0231
+    },
+    {
+      "frame": 3433,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.047
+    },
+    {
+      "frame": 3448,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0358
+    },
+    {
+      "frame": 3453,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0445
+    },
+    {
+      "frame": 3468,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0467
+    },
+    {
+      "frame": 3483,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0459
+    },
+    {
+      "frame": 3498,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0371
+    },
+    {
+      "frame": 3505,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0165
+    },
+    {
+      "frame": 3537,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.017
+    },
+    {
+      "frame": 3552,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0414
+    },
+    {
+      "frame": 3572,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0193
+    },
+    {
+      "frame": 3587,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0334
+    },
+    {
+      "frame": 3602,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0262
+    },
+    {
+      "frame": 3606,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0395
+    },
+    {
+      "frame": 3621,
+      "category": "fire_extinguisher_pile",
+      "outcome": "confirmed",
+      "margin": 0.0596
+    },
+    {
+      "frame": 3621,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0375
+    },
+    {
+      "frame": 3636,
+      "category": "fire_extinguisher_pile",
+      "outcome": "confirmed",
+      "margin": 0.0893
+    },
+    {
+      "frame": 3636,
+      "category": "unloading_or_cargo",
+      "outcome": "awaiting_sequence",
+      "margin": 0.0553
+    },
+    {
+      "frame": 3636,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0272
+    },
+    {
+      "frame": 3651,
+      "category": "fire_extinguisher_pile",
+      "outcome": "confirmed",
+      "margin": 0.1071
+    },
+    {
+      "frame": 3651,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0182
+    },
+    {
+      "frame": 3666,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0237
+    },
+    {
+      "frame": 3681,
+      "category": "fire_extinguisher_pile",
+      "outcome": "confirmed",
+      "margin": 0.0975
+    },
+    {
+      "frame": 3681,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0205
+    },
+    {
+      "frame": 4210,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0199
+    },
+    {
+      "frame": 4225,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.02
+    },
+    {
+      "frame": 4271,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.0632
+    },
+    {
+      "frame": 4271,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0453
+    },
+    {
+      "frame": 4286,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.1023
+    },
+    {
+      "frame": 4286,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0605
+    },
+    {
+      "frame": 4301,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.0864
+    },
+    {
+      "frame": 4301,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0503
+    },
+    {
+      "frame": 4316,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.0855
+    },
+    {
+      "frame": 4316,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0431
+    },
+    {
+      "frame": 4331,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0585
+    },
+    {
+      "frame": 4346,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.113
+    },
+    {
+      "frame": 4346,
+      "category": "construction",
+      "outcome": "confirmed",
+      "margin": 0.0647
+    },
+    {
+      "frame": 4354,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.0989
+    },
+    {
+      "frame": 4354,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0513
+    },
+    {
+      "frame": 4369,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.107
+    },
+    {
+      "frame": 4369,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0506
+    },
+    {
+      "frame": 4384,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.1225
+    },
+    {
+      "frame": 4384,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0338
+    },
+    {
+      "frame": 4399,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.065
+    },
+    {
+      "frame": 4399,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0632
+    },
+    {
+      "frame": 4414,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.0959
+    },
+    {
+      "frame": 4414,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0228
+    },
+    {
+      "frame": 4429,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.0754
+    },
+    {
+      "frame": 4429,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0164
+    },
+    {
+      "frame": 4459,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.0642
+    },
+    {
+      "frame": 4459,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0396
+    },
+    {
+      "frame": 4474,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.0754
+    },
+    {
+      "frame": 4474,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.052
+    },
+    {
+      "frame": 4489,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.0745
+    },
+    {
+      "frame": 4489,
+      "category": "unloading_or_cargo",
+      "outcome": "confirmed",
+      "margin": 0.0551
+    },
+    {
+      "frame": 4504,
+      "category": "facility_blocked_or_open",
+      "outcome": "nearby_weaker",
+      "margin": 0.0633
+    },
+    {
+      "frame": 4504,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.034
+    },
+    {
+      "frame": 4519,
+      "category": "facility_blocked_or_open",
+      "outcome": "negative",
+      "margin": 0.0739
+    },
+    {
+      "frame": 4671,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0342
+    },
+    {
+      "frame": 4686,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0564
+    },
+    {
+      "frame": 4689,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0171
+    },
+    {
+      "frame": 4704,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.034
+    },
+    {
+      "frame": 4719,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0228
+    },
+    {
+      "frame": 4734,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.037
+    },
+    {
+      "frame": 4753,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0554
+    },
+    {
+      "frame": 4768,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0319
+    },
+    {
+      "frame": 4783,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0465
+    },
+    {
+      "frame": 4788,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0479
+    },
+    {
+      "frame": 4803,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0462
+    },
+    {
+      "frame": 4818,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0241
+    },
+    {
+      "frame": 4833,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.041
+    },
+    {
+      "frame": 4838,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0197
+    },
+    {
+      "frame": 4853,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0169
+    },
+    {
+      "frame": 4868,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0151
+    },
+    {
+      "frame": 4883,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0331
+    },
+    {
+      "frame": 4926,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.043
+    },
+    {
+      "frame": 4961,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0172
+    },
+    {
+      "frame": 5184,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0182
+    },
+    {
+      "frame": 5339,
+      "category": "construction",
+      "outcome": "unverified_barrier",
+      "margin": 0.0217
+    },
+    {
+      "frame": 5369,
+      "category": "fire_extinguisher_pile",
+      "outcome": "confirmed",
+      "margin": 0.0921
+    },
+    {
+      "frame": 5384,
+      "category": "fire_extinguisher_pile",
+      "outcome": "nearby_weaker",
+      "margin": 0.0928
+    },
+    {
+      "frame": 5388,
+      "category": "fire_extinguisher_pile",
+      "outcome": "nearby_weaker",
+      "margin": 0.077
+    },
+    {
+      "frame": 5388,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0298
+    },
+    {
+      "frame": 5403,
+      "category": "fire_extinguisher_pile",
+      "outcome": "confirmed",
+      "margin": 0.1067
+    },
+    {
+      "frame": 5418,
+      "category": "fire_extinguisher_pile",
+      "outcome": "nearby_weaker",
+      "margin": 0.1046
+    },
+    {
+      "frame": 5507,
+      "category": "gardening_maintenance",
+      "outcome": "negative",
+      "margin": 0.0471
+    },
+    {
+      "frame": 5537,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0231
+    },
+    {
+      "frame": 5541,
+      "category": "unloading_or_cargo",
+      "outcome": "awaiting_sequence",
+      "margin": 0.0549
+    },
+    {
+      "frame": 5556,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0189
+    },
+    {
+      "frame": 5586,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0449
+    },
+    {
+      "frame": 5601,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0376
+    },
+    {
+      "frame": 5616,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0356
+    },
+    {
+      "frame": 5631,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0306
+    },
+    {
+      "frame": 5646,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0429
+    },
+    {
+      "frame": 5661,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0372
+    },
+    {
+      "frame": 5676,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0321
+    },
+    {
+      "frame": 5691,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0341
+    },
+    {
+      "frame": 5706,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0376
+    },
+    {
+      "frame": 5721,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0405
+    },
+    {
+      "frame": 5736,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0371
+    },
+    {
+      "frame": 5751,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0422
+    },
+    {
+      "frame": 5766,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0376
+    },
+    {
+      "frame": 5781,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0403
+    },
+    {
+      "frame": 5796,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0393
+    },
+    {
+      "frame": 5811,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0391
+    },
+    {
+      "frame": 5826,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.039
+    },
+    {
+      "frame": 5841,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0412
+    },
+    {
+      "frame": 5856,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0405
+    },
+    {
+      "frame": 5871,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0394
+    },
+    {
+      "frame": 5886,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0382
+    },
+    {
+      "frame": 5901,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0366
+    },
+    {
+      "frame": 5916,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.038
+    },
+    {
+      "frame": 5931,
+      "category": "construction",
+      "outcome": "negative",
+      "margin": 0.0373
+    },
+    {
+      "frame": 840,
+      "category": "unloading_or_cargo",
+      "outcome": "no_transfer",
+      "margin": 0.0504
+    },
+    {
+      "frame": 3636,
+      "category": "unloading_or_cargo",
+      "outcome": "no_transfer",
+      "margin": 0.0553
+    },
+    {
+      "frame": 5541,
+      "category": "unloading_or_cargo",
+      "outcome": "no_transfer",
+      "margin": 0.0549
+    }
+  ]
+}

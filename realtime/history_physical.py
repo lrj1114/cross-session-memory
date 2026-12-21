@@ -13,6 +13,7 @@ from contextlib import closing
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import sqlite3
 from tempfile import TemporaryDirectory
 
@@ -83,6 +84,14 @@ def plan(db, ground, category, sessions):
             presence[sid].add(eid)
     groups = [dict(m, session_id=sid) for sid, review in ground.items() for m in review["merges"]]
     groups.extend(category["merges"])
+    # A reviewed pair chooses the representative even if a later scan also
+    # proposes that pair. Keep the same class and cross-session checks below.
+    for review in json.loads((HERE / "reviews/object-merges.json").read_bytes()):
+        sid, members = review["session_id"], set(review["members"])
+        if not members <= presence.get(sid, set()):
+            continue
+        groups = [g for g in groups if g["session_id"] != sid or set(g["members"]) != members]
+        groups.append(review)
     groups.sort(key=lambda g: sessions[g["session_id"]]["seq_no"])
     aliases, changes, pending = {}, {}, []
     accepted = []
@@ -418,7 +427,6 @@ def apply_history_map(data, run, *, report=None):
             root = aliases.get(eid, eid)
             if root in affected:
                 groups[root].append(obj)
-        before = len(view["object_ids"])
         for root, rows in groups.items():
             keep = next((o for o in rows if o["memory_entity_id"] == root), rows[0])
             sid = period if period != "all" else report["sessions"][keep["observed_phase"] - 1]
@@ -427,6 +435,8 @@ def apply_history_map(data, run, *, report=None):
                 raise ValueError(f"No independent evidence for {root} in {sid}")
             if proof:
                 _select_evidence(keep, proof)
+                if note := proof.get("review_note_zh"):
+                    keep["safety"] = {**(keep.get("safety") or {}), "review_note_zh": note}
                 if caption := ground_description(proof["reason"]):
                     # The old caption could describe only one fragment.
                     keep["description"] = caption
@@ -474,7 +484,8 @@ def apply_history_map(data, run, *, report=None):
                 f"主账本 · {singles} 个在库单体和 {count - singles} 个密集组 · {len(view['event_ids'])} 条事件"
             )
         else:
-            view["note"] = view["note"].replace(f"{before} 个物体", f"{count} 个物体")
+            # Earlier passes may already have consolidated groups in this view.
+            view["note"] = re.sub(r"^\d+ 个物体", f"{count} 个物体", view["note"])
     data["objects"] = [o for o in data["objects"] if o["id"] not in retired]
     data["object_aliases"] = {k: retired.get(v, v) for k, v in data["object_aliases"].items()} | retired
     data["entity_aliases"] = aliases

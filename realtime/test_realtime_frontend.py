@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import unittest
 from contextlib import ExitStack
 from pathlib import Path
@@ -12,6 +13,8 @@ from unittest.mock import patch
 import numpy as np
 import run_realtime
 import torch
+from evaluate_realtime import evaluate_stream
+from online_updater import LEDGER_SCHEMA
 from perception_tracker import HybridPerceptionTracker, OnlineTrack, consolidate_tracks
 from relocalizer import OnlineRelocalizer
 from track_quality import select_tracks
@@ -35,6 +38,19 @@ def relocalizer(*values):
 
 
 class TestRelocalization(unittest.TestCase):
+    def test_review_health_keeps_negative_and_failed_windows_separate(self):
+        stats = {"zone_review": {"scanned": 10, "outcomes": {"negative": 7, "nearby_weaker": 2}},
+                 "landmark_diff": {"unverified_departures": 1}, "online_activity": {"rejected": 1}}
+        self.assertEqual(run_realtime.review_issues(stats, True), [])
+        self.assertEqual(run_realtime.review_issues(stats, False), ["vlm_disabled"])
+        stats["zone_review"]["outcomes"]["sequence_failed"] = 1
+        stats.update(cart_review_failures=[{"track_id": 2}], online_activity={"dropped": 2},
+                     landmark_diff={"facility_check_errors": 1})
+        self.assertEqual(run_realtime.review_issues(stats, True),
+                         ["scene_inference", "cart_tracks", "landmarks", "online_activity"])
+        stats["zone_review"]["failed_categories"] = ["gardening_maintenance"]
+        self.assertEqual(run_realtime.review_issues(stats, True)[0], "gardening_maintenance")
+
     def test_query_camera_controls_native_depth_sampling(self):
         reference = {
             "width": 1280,
@@ -284,6 +300,217 @@ class TestShortlist(unittest.TestCase):
 
 
 class TestRun(unittest.TestCase):
+    def test_stream_evaluation_excludes_pending_group_and_models_fifo_delay(self):
+        gt = [{"class_name": "car", "pos": np.zeros(3)}]
+        pending = {"track_id": 8, "class_name": "car", "position_m": [0, 0, 0]}
+        snapshot = {
+            "frame_loop_s": .28, "frames": 3, "tier1_alerts": [], "tier2_confirmed": [],
+            "rejected_or_pending": [], "submitted_candidates": 0, "pending_group_ids": [8],
+            "tracks": [pending, dict(pending, track_id=9, position_m=[10, 0, 0]),
+                       dict(pending, track_id=10), dict(pending, track_id=11, group_observation={"id":1})],
+            "tracking_ids": [10],
+        }
+        timings = [{"frame_idx": i, "wall_ms": ms} for i, ms in enumerate([230, 30, 20], 1)]
+        score = evaluate_stream(snapshot, timings, [0, 1, 1.1, 1.5], gt, [])
+        self.assertEqual(score["matched_objects"], 0)
+        self.assertEqual(score["pending_group_tracks"], 1)
+        self.assertEqual(score["tracking_tracks"], 1)
+        self.assertEqual(score["non_pending_tracks"], 1)
+        self.assertEqual(score["estimated_no_drop_delay_s"]["median"], .16)
+        self.assertEqual(score["estimated_no_drop_delay_s"]["last"], .02)
+        with self.assertRaises(ValueError):
+            evaluate_stream(snapshot, timings[:1], [0, 1], gt, [])
+
+    @staticmethod
+    def mock_recording(folder, stack):
+        (folder / "timestamps.json").write_text("[1, 2, 3]")
+        (folder / "camera_info.json").write_text(
+            json.dumps({"intrinsics": np.eye(3).tolist(), "width": 10, "height": 10})
+        )
+        stack.enter_context(patch("run_realtime.load_frame", return_value=(None, None, None)))
+        stack.enter_context(patch("online_vehicles.VehicleWorker._detect", return_value=[]))
+        zones = stack.enter_context(patch("scene_zone_events.AsyncSceneZoneWorker")).return_value
+        zones.scanned_keyframes = 0
+        zones.review_report.return_value = {"stats": {}, "reviews": []}
+        zones.flush.return_value = []
+        zones.snapshot.return_value = []
+        init = stack.enter_context(patch("run_realtime.init_memory_db"))
+        reloc = stack.enter_context(patch("run_realtime.OnlineRelocalizer"))
+        reloc.return_value.surface = None
+        tracker = stack.enter_context(patch("run_realtime.HybridPerceptionTracker"))
+        updater = stack.enter_context(patch("run_realtime.OnlineMemoryUpdater"))
+        updater.return_value.corrected_posts = {}
+        updater.return_value.query_poses = {}
+        updater.return_value.query_dataset = folder
+        updater.return_value.session_id = folder.name
+        updater.return_value.groups = {}
+        updater.return_value.held_group_tracks = {}
+        updater.return_value.contested_departures = []
+        updater.return_value.finalize_departures.return_value = 0
+        con = sqlite3.connect(":memory:")
+        con.executescript(LEDGER_SCHEMA.read_text())
+        con.execute("INSERT INTO sessions VALUES (?,1,'2026','map_v1','[]',0,'{}')", (folder.name,))
+        stack.callback(con.close)
+        updater.return_value.con = con
+        updater.return_value.tier1_alerts = []
+        updater.return_value.record_groups.return_value = []
+        slow = stack.enter_context(patch("run_realtime.AsyncSlowWorker"))
+        slow.return_value.confirmed_alerts = []
+        slow.return_value.rejected_candidates = []
+        slow.return_value.vlm_calls = 0
+        return init, reloc, tracker, updater, slow
+
+    def test_stream_snapshot_keeps_people_without_activity_or_instance_replay(self):
+        with TemporaryDirectory() as tmp, ExitStack() as stack:
+            folder = Path(tmp)
+            output = folder / "output"
+            init, reloc, tracker, updater, _ = self.mock_recording(folder, stack)
+            init.return_value = updater.return_value.con
+            reloc.return_value.localize_frame.side_effect = [
+                dict(frame_idx=0, status="unlocalized", elapsed_ms=1, pose=None),
+                dict(frame_idx=1, status="localized", elapsed_ms=1, pose=pose(1).tolist()),
+                dict(frame_idx=2, status="localized", elapsed_ms=1, pose=pose(2).tolist()),
+            ]
+            people = [{"bbox_xyxy": [1, 1, 5, 9], "class_name": "person", "confidence": 0.9,
+                       "description": "person"}]
+            person = dict(cls="person", box=[1, 1, 5, 9], conf=.9)
+            tracker.return_value.detect_foreground.side_effect = [[person], [], [person]]
+            tracker.return_value.track_prepared.side_effect = [{"people": []}, {"people": people}]
+            argv = [
+                "run_realtime.py", "--dataset", str(folder), "--out", str(output),
+                "--device", "cpu", "--stream-snapshot", "--skip-activity", "--no-finalize-instances",
+            ]
+            with (
+                patch.object(run_realtime.sys, "argv", argv),
+                patch("semantic_gate.SemanticGate"),
+                patch.object(run_realtime, "replay_activity", return_value={}) as activity,
+                patch.object(run_realtime, "finalize_instances") as finalize,
+            ):
+                run_realtime.main()
+            activity.assert_not_called()
+            finalize.assert_not_called()
+            self.assertEqual(json.loads((output / "stream_snapshot.json").read_text())["frames"], 3)
+            log = output / "activity/humans-detected.jsonl"
+            self.assertEqual(
+                [json.loads(row) for row in log.read_text().splitlines()],
+                [{"frame_index": i, "humans": people} for i in (0, 2)],
+            )
+
+    def test_follow_publishes_before_eof_without_recording_metadata_or_replay(self):
+        with TemporaryDirectory() as tmp, ExitStack() as stack:
+            folder = Path(tmp)
+            output = folder / "output"
+            init, reloc, tracker, updater, _ = self.mock_recording(folder, stack)
+            init.return_value = updater.return_value.con
+            (folder / "timestamps.json").unlink()
+            reloc.return_value.localize_frame.side_effect = [
+                dict(frame_idx=i, status="localized", elapsed_ms=1, pose=pose(i).tolist())
+                for i in range(3)
+            ]
+            tracker.return_value.detect_foreground.return_value = []
+            tracker.return_value.track_prepared.return_value = {"people": []}
+
+            def incoming():
+                yield '{"frame_idx":0,"timestamp":1.0}\n'
+                # Upstream hasn't even made the next image available yet.
+                snapshot = json.loads((output / "live_map.json").read_text())
+                self.assertEqual(snapshot["stage"], "running")
+                self.assertEqual(snapshot["frame"], 0)
+                self.assertIsNone(snapshot["total_frames"])
+                self.assertEqual(tracker.return_value.track_prepared.call_count, 1)
+                yield '{"frame_idx":1,"timestamp":1.1}\n'
+                yield '{"frame_idx":2,"timestamp":1.2}\n'
+
+            argv = ["run_realtime.py", "--dataset", str(folder), "--out", str(output),
+                    "--device", "cpu", "--follow", "--no-semantic-gate"]
+            with (
+                patch.object(run_realtime.sys, "argv", argv),
+                patch.object(run_realtime.sys, "stdin", incoming()),
+                patch("online_activity.OnlineActivityWorker") as actor,
+                patch.object(run_realtime, "replay_activity") as replay,
+                patch.object(run_realtime, "finalize_instances") as finalize,
+            ):
+                actor.return_value.stats = {}
+                run_realtime.main()
+            self.assertEqual(actor.call_args.kwargs["interval_s"], 2.5)
+            self.assertEqual(actor.return_value.submit.call_count, 3)
+            actor.return_value.flush.assert_called_once()
+            replay.assert_not_called()
+            finalize.assert_not_called()
+            self.assertEqual(json.loads((output / "timestamps.json").read_text()), [1., 1.1, 1.2])
+            final = json.loads((output / "live_map.json").read_text())
+            self.assertEqual((final["total_frames"], final["stage"]), (3, "finished"))
+            self.assertTrue(final["stats"]["consistency_checked"])
+
+    def test_follow_refuses_out_of_order_input(self):
+        for bad in ({"frame_idx": 2, "timestamp": 1.1}, {"frame_idx": 1, "timestamp": .9},
+                    {"frame_idx": 1, "timestamp": float("nan")}):
+            with self.assertRaises(ValueError):
+                list(run_realtime.frame_notifications(['{"frame_idx":0,"timestamp":1}', json.dumps(bad)]))
+
+    def test_stream_snapshot_precedes_group_departure_and_worker_finalization(self):
+        with TemporaryDirectory() as tmp, ExitStack() as stack:
+            folder = Path(tmp)
+            _, reloc, tracker, updater, slow = self.mock_recording(folder, stack)
+            reloc.return_value.localize_frame.side_effect = [
+                dict(frame_idx=i, status="localized", elapsed_ms=1, pose=pose(i).tolist())
+                for i in range(3)
+            ]
+            held = OnlineTrack(7, "sign", "immovable", 0, 0, committed=True)
+            tentative = OnlineTrack(8, "sign", "immovable", 0, 0)
+            for track in (held, tentative):
+                for i in range(3):
+                    track.add_obs(i, np.ones(3), np.ones(3), [1, 1, 4, 5], 0.8, 3, False, "park")
+            tracker.return_value.tracks = {7: held, 8: tentative}
+            memory, worker = updater.return_value, slow.return_value
+            memory.held_group_tracks = {7: held}
+            memory.group_metadata.return_value = {}
+            live = {"seq": 1, "change_type": "replaced"}
+            departed = {"seq": 2, "change_type": "departed"}
+            worker.all_candidates = []
+
+            def process_frame(index, *images_and_pose):
+                if index == 2:
+                    worker.all_candidates.append(live)
+                    worker.confirmed_alerts.append(live)
+                return {"people": []}
+
+            def resolve_group():
+                memory.held_group_tracks.clear()
+                held.matched_entity_id = "resolved"
+
+            tracker.return_value.process_frame.side_effect = process_frame
+            memory.finalize_group_matching.side_effect = resolve_group
+            memory.finalize_departures.side_effect = lambda: worker.all_candidates.append(departed)
+            worker.stop_and_drain.side_effect = lambda **kw: worker.confirmed_alerts.append(departed)
+            dynamic = stack.enter_context(patch("dynamic_tracker.DynamicObjectTracker")).return_value
+            dynamic.flush_all.return_value = [{"track_id": 5}]
+            local = stack.enter_context(patch("local_window_settler.LocalWindowSettler")).return_value
+            local.summary.side_effect = lambda: {"batches": int(local.flush.called)}
+            local.flush.return_value = []
+            run_realtime.run_pipeline(
+                folder, folder, folder, folder, folder, device_str="cpu",
+                semantic_gate=False, stream_snapshot=True, incremental=False,
+            )
+            snapshot = json.loads((folder / "stream_snapshot.json").read_text())
+            self.assertEqual(snapshot["pending_group_ids"], [7])
+            self.assertEqual(snapshot["submitted_candidates"], 1)
+            self.assertEqual(snapshot["tier2_confirmed"], [live])
+            self.assertEqual(snapshot["settled_dynamic_tracks"], 0)
+            self.assertEqual(snapshot["local_window_settle"], {"batches": 0})
+            self.assertEqual(
+                snapshot["tracks"],
+                [{"track_id": 7, "class_name": "sign", "position_m": [1, 1, 1], "matched_entity_id": None}],
+            )
+            self.assertEqual(worker.all_candidates, [live, departed])
+            alerts = json.loads((folder / "alerts.json").read_text())
+            tracks = json.loads((folder / "tracks.json").read_text())
+            runtime = json.loads((folder / "runtime.json").read_text())
+            self.assertEqual(alerts["tier2_confirmed"], [live, departed])
+            self.assertEqual(tracks[0]["matched_entity_id"], "resolved")
+            self.assertEqual(runtime["dynamic_tracks_count"], 1)
+            self.assertEqual(runtime["local_window_settle"], {"batches": 1})
+
     def test_automatic_end_trim_keeps_activity_enabled_and_original_frame_numbers(self):
         with TemporaryDirectory() as tmp:
             dataset = Path(tmp) / "new-recording"
@@ -291,7 +518,8 @@ class TestRun(unittest.TestCase):
             (dataset / "timestamps.json").write_text(json.dumps(list(range(10))))
             output = Path(tmp) / "output"
             (output / "activity").mkdir(parents=True)
-            argv = ["run_realtime.py", "--auto-trim-indoor", "--dataset", str(dataset), "--out", str(output)]
+            argv = ["run_realtime.py", "--no-incremental", "--auto-trim-indoor",
+                    "--dataset", str(dataset), "--out", str(output)]
             with (
                 patch.object(run_realtime.sys, "argv", argv),
                 patch(
@@ -319,30 +547,52 @@ class TestRun(unittest.TestCase):
             self.assertEqual(summary["removed_tail_frames"], 2)
             self.assertEqual(summary["processed_frames"], 6)
 
+    def test_exploration_backfill_updates_path_without_replaying_old_observations(self):
+        with TemporaryDirectory() as tmp, ExitStack() as stack:
+            folder = Path(tmp)
+            (folder / "manifest.json").write_text('{"map_version": "map_v1"}')
+            init, reloc, tracker, updater, _ = self.mock_recording(folder, stack)
+            init.return_value = updater.return_value.con
+            tracker.return_value.detect_foreground.return_value = [
+                dict(cls="person", box=[1, 1, 5, 9], conf=.9)
+            ]
+            tracker.return_value.track_prepared.return_value = {"people": []}
+            loc = dict(status="localized", pose=np.eye(4).tolist(), elapsed_ms=1, method="map_local_anchor")
+            reloc.return_value.localize_frame.side_effect = [
+                dict(loc, frame_idx=0),
+                dict(status="unlocalized", pose=None, elapsed_ms=4, frame_idx=1, method="unlocalized"),
+                dict(loc, frame_idx=2),
+            ]
+            explorer = stack.enter_context(patch("exploration.ExplorationTracker")).return_value
+            explorer.events = []
+            explorer.finish.return_value = {}
+
+            def observe(record, *args, **kwargs):
+                if record["frame_idx"] == 2:
+                    record["backfilled"] = [dict(loc, frame_idx=1, recovered_at_frame=2,
+                                                  method="exploration_backfill")]
+
+            explorer.observe.side_effect = observe
+            run_realtime.run_pipeline(folder, folder, folder, folder, folder, enable_vlm=False,
+                                      semantic_gate=False, exploration=True, dynamic_filter=True)
+            self.assertEqual(explorer.observe.call_count, 3)
+            self.assertEqual(tracker.return_value.detect_foreground.call_count, 3)
+            tracker.return_value.process_frame.assert_not_called()
+            self.assertEqual([c.args[0] for c in tracker.return_value.track_prepared.call_args_list], [0, 2])
+            self.assertEqual(sorted(updater.return_value.query_poses), [0, 1, 2])
+            self.assertEqual(reloc.return_value.localize_frame.call_args.kwargs["dynamic_boxes"], [(1, 1, 5, 9)])
+            stats = json.loads((folder / "runtime.json").read_text())
+            self.assertEqual(stats["exploration_backfilled_frames"], 1)
+            self.assertEqual(stats["live_localized_frames"], 2)
+            self.assertEqual(stats["localized_frames"], 3)
+
     def test_live_and_final_logs_disagree_only_on_verified_backfill(self):
         identity = np.eye(4).tolist()
         pending = {"status": "unlocalized", "elapsed_ms": 11.0, "pose": None}
         localized = {"status": "localized", "elapsed_ms": 20.0, "pose": identity}
         with TemporaryDirectory() as tmp, ExitStack() as stack:
-            init = stack.enter_context(patch("run_realtime.init_memory_db"))
-            reloc = stack.enter_context(patch("run_realtime.OnlineRelocalizer"))
-            slow = stack.enter_context(patch("run_realtime.AsyncSlowWorker"))
-            tracker = stack.enter_context(patch("run_realtime.HybridPerceptionTracker"))
-            updater = stack.enter_context(patch("run_realtime.OnlineMemoryUpdater"))
-            stack.enter_context(
-                patch("run_realtime.load_frame", return_value=(None, None, None))
-            )
             folder = Path(tmp)
-            (folder / "timestamps.json").write_text("[1, 2, 3]")
-            (folder / "camera_info.json").write_text(
-                '{"intrinsics": [], "width": 10, "height": 10}'
-            )
-            slow.return_value.confirmed_alerts = (
-                slow.return_value.rejected_candidates
-            ) = []
-            slow.return_value.vlm_calls = 0
-            updater.return_value.tier1_alerts = []
-            updater.return_value.record_groups.return_value = []
+            init, reloc, tracker, _, _ = self.mock_recording(folder, stack)
             people = [
                 {"bbox_xyxy": [1, 1, 5, 9], "class_name": "person", "confidence": 0.9}
             ]

@@ -1,0 +1,236 @@
+[
+  {
+    "id": "cart",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 81,
+    "end": 91,
+    "questions": "Q08、Q09、Q14",
+    "description": "白衬衫男子拉蓝色平板车通过路锥旁，车上运着灭火器。出画前仍在移动。"
+  },
+  {
+    "id": "residual",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 537,
+    "end": 545,
+    "questions": "Q01、Q21",
+    "description": "接近玻璃门，右侧玻璃墙下仍有成组灭火器。"
+  },
+  {
+    "id": "left",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 516,
+    "end": 523,
+    "questions": "Q01、Q21",
+    "description": "返程远景，旋转门左右两侧均可见红色瓶体。"
+  },
+  {
+    "id": "pile",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 547,
+    "end": 561,
+    "questions": "Q01、Q21",
+    "description": "门前大量灭火器伸向广场，可与 9 月 14 日对照。"
+  },
+  {
+    "id": "early",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 24,
+    "end": 30,
+    "questions": "Q01",
+    "description": "从门内经玻璃向外看，00:26 已可见成排红色瓶体。"
+  },
+  {
+    "id": "august",
+    "seq": "S21",
+    "session": "20260827_151638",
+    "start": 522,
+    "end": 530,
+    "questions": "Q15",
+    "description": "8 月 27 日下午的入口，画面中未辨认出成排灭火器。其余七期见入口对照图。"
+  },
+  {
+    "id": "turf",
+    "seq": "S07",
+    "session": "20260818_151821",
+    "start": 307,
+    "end": 320,
+    "questions": "Q02",
+    "description": "草地上的人员、软管状物和长柄工具。没有清楚的浇花水流。"
+  },
+  {
+    "id": "hose",
+    "seq": "S13",
+    "session": "20260820_151939",
+    "start": 62,
+    "end": 71,
+    "questions": "Q02",
+    "description": "绿篱旁有人整理扁平水带，路面有水迹。"
+  },
+  {
+    "id": "white",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 136,
+    "end": 142,
+    "questions": "Q03",
+    "description": "相邻直路 039 号位有白车，无法确认就是所问车位。"
+  },
+  {
+    "id": "dark",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 121,
+    "end": 127,
+    "questions": "Q03",
+    "description": "同一号位已换成深色车。两段录像之间的驶离过程缺失。"
+  },
+  {
+    "id": "work",
+    "seq": "S04",
+    "session": "20260817_093652",
+    "start": 159,
+    "end": 165,
+    "questions": "Q11",
+    "description": "工人在施工围挡开口内的波纹管和沟槽旁作业。"
+  },
+  {
+    "id": "barrier",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 89,
+    "end": 95,
+    "questions": "Q11",
+    "description": "停车岔口对面的橙色围挡，未看清围挡后有无作业。"
+  },
+  {
+    "id": "excavator",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 342,
+    "end": 353,
+    "questions": "Q11、Q13",
+    "description": "停车区可见挖掘机以及并排停放的三辆大巴。"
+  },
+  {
+    "id": "van1",
+    "seq": "S10",
+    "session": "20260819_151927",
+    "start": 153,
+    "end": 165,
+    "questions": "Q05、Q26",
+    "description": "食品广告面包车来到疑似小卖部附近。"
+  },
+  {
+    "id": "van2",
+    "seq": "S22",
+    "session": "20260831_151648",
+    "start": 198,
+    "end": 206,
+    "questions": "Q05、Q26",
+    "description": "相似车辆停在店前，未见卸货动作。"
+  },
+  {
+    "id": "handover",
+    "seq": "S13",
+    "session": "20260820_151939",
+    "start": 249,
+    "end": 257,
+    "questions": "Q05、Q26",
+    "description": "另一条路上有人打开尾门，未拍清货物转移。"
+  },
+  {
+    "id": "boxes",
+    "seq": "S16",
+    "session": "20260824_093516",
+    "start": 508,
+    "end": 515,
+    "questions": "Q05、Q26",
+    "description": "从广场方向运送纸袋的手推车，未拍清货物来源。"
+  },
+  {
+    "id": "shop",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 166,
+    "end": 175,
+    "questions": "Q17、Q20",
+    "description": "本周唯一一次巡逻所见的疑似小卖部门前和对侧消防柜。"
+  },
+  {
+    "id": "junction",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 477,
+    "end": 485,
+    "questions": "Q07",
+    "description": "草地岔路有交通锥和绿篱，画面不足以确认施工。"
+  },
+  {
+    "id": "blocked",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 121,
+    "end": 127,
+    "questions": "Q10",
+    "description": "两轮车紧贴消防柜。"
+  },
+  {
+    "id": "cones",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 468,
+    "end": 476,
+    "questions": "Q12",
+    "description": "同一排交通锥跨越相邻的地图分区。"
+  },
+  {
+    "id": "waste",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 532,
+    "end": 540,
+    "questions": "Q18",
+    "description": "保洁员推拉载黑袋的车经过广场。"
+  },
+  {
+    "id": "people",
+    "seq": "S25",
+    "session": "20260911_151539",
+    "start": 486,
+    "end": 496,
+    "questions": "Q19",
+    "description": "小路旁可见短暂停留的人员，聚集标签仍待确认。"
+  },
+  {
+    "id": "turn",
+    "seq": "S26",
+    "session": "20260914_111154",
+    "start": 283,
+    "end": 299,
+    "questions": "Q13、Q24",
+    "description": "蓝白大巴在停车区前方左转，入位过程不可见。"
+  },
+  {
+    "id": "wrapped",
+    "seq": "S02",
+    "session": "20260814_094002",
+    "start": 51,
+    "end": 58,
+    "questions": "Q04、Q22",
+    "description": "广场边的雕塑处于覆膜状态。"
+  },
+  {
+    "id": "unwrapped",
+    "seq": "S12",
+    "session": "20260820_111857",
+    "start": 51,
+    "end": 58,
+    "questions": "Q04、Q22",
+    "description": "雕塑已拆膜。"
+  }
+]

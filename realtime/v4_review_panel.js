@@ -553,15 +553,22 @@
   }
 
   function renderChange(card, row) {
-    const stage = row.stage === 'live' ? '流式' : '期末重放';
+    const departure = row.stage === 'live' && row.change_type === 'departed';
+    const held = departure && row.review_stage !== 'local';
+    const stage = held ? '期末离开复核' : departure ? '流式离开复核' : row.stage === 'live' ? '流式' : '期末重放';
     const kind = changeLabels[row.change_type] || row.change_type;
     const name = row.class_label || row.class_name;
     const label = stage + ' #' + row.seq + ' · ' + kind + ' ' + name;
     card.append(make('h4', '', label));
-    const meta = [machineLabels[row.machine_status], row.tier1 ? '一级预警' : '',
-      Number.isInteger(row.detected_frame) ? 'f' + row.detected_frame : '',
+    const revisited = row.conflict === 'entity_reobserved';
+    const meta = [revisited ? '已撤销，回访时再次观测到该物体' : machineLabels[row.machine_status], row.tier1 ? '一级预警' : '',
+      Number.isInteger(row.detected_frame) ? (departure && !held ? '空位证据 f' : 'f') + row.detected_frame : '',
       row.track_id == null ? '' : '轨迹 #' + row.track_id, locationText(row.position_m)];
-    if (Number.isFinite(row.total_alert_latency_s)) {
+    if (departure && !held && Number.isInteger(row.submitted_frame)) meta.push('送审 f' + row.submitted_frame);
+    if (revisited && Number.isInteger(row.reobserved_frame)) meta.push('回访 f' + row.reobserved_frame);
+    if (held) {
+      meta.push('帧号对应空位证据，整段结束后送审');
+    } else if (Number.isFinite(row.total_alert_latency_s)) {
       meta.push('估算 ' + numberText(row.total_alert_latency_s, 2) + ' s');
     }
     card.append(make('div', 'v4r-muted', meta.filter(Boolean).join(' · ')));
@@ -576,7 +583,7 @@
     }
     const evidence = [];
     if (row.comparison) evidence.push({url: row.comparison, label: '对比图'});
-    if (row.current_frame?.url) evidence.push({url: row.current_frame.url, label: '触发原帧'});
+    if (row.current_frame?.url) evidence.push({url: row.current_frame.url, label: departure ? '空位证据原帧' : '触发原帧'});
     const links = make('div', 'v4r-evidence-links');
     evidenceLinks(links, evidence);
     card.append(links);
@@ -596,7 +603,7 @@
     card.append(make('h4', '', label));
     const labels = fresh ? activityStatusLabels : eventSourceLabels;
     const meta = [
-      fresh ? 'v4 单期事件回放' : '历史账本',
+      fresh ? (row.activity_source === 'online' ? 'v4 在线活动' : 'v4 单期事件回放') : '历史账本',
       proximity ? "仅有位置邻近证据，未确认接触或操作" : labels[row.status] || row.status,
       interactionBasisLabels[row.interaction_basis] || '',
       locationText(row.position_m),
@@ -606,6 +613,9 @@
     ];
     card.append(make('div', 'v4r-muted', meta.filter(Boolean).join(' · ')));
     card.append(make('p', '', row.summary));
+    if (row.model_summary) {
+      card.append(make('div', 'v4r-muted', '上方为原帧复核说明。模型原文为“' + row.model_summary + '”'));
+    }
     const evidence = row.evidence || [];
     const links = make('div', 'v4r-evidence-links');
     evidenceLinks(links, evidence);
@@ -686,14 +696,17 @@
       renderer: renderChange,
     });
     const activity = data.activity;
+    const activityIntro = activity?.historical_run ? '沿用 v4 原活动结果，本轮只重跑物体和变化。原回放提取 '
+      : activity?.source === 'online' ? 'v4 在线活动提取 ' : 'v4 单期事件回放提取 ';
     const historyOptions = {'20260827_151638': '历史账本 · 08-27', '20260813_152548': '历史账本 · 08-13'};
     addList(container, {
       kind: 'event',
       title: '人物活动等事件',
       detail: activity
-        ? (activity.historical_run ? '沿用 v4 原活动结果，本轮只重跑物体和变化。原回放提取 ' : 'v4 单期事件回放提取 ') + activity.events + ' 条事件，另有 ' + activity.candidates
+        ? activityIntro + activity.events + ' 条事件，另有 ' + activity.candidates
           + ' 条待核或被模型拦截的候选。用“结果来源”查看 v4 结果或两期历史账本。'
-          + (activity.masks ? '掩码叠图中紫色为人物、青色为车辆、橙色为 RGB-D 运动候选。' : '')
+          + '人物局部和整帧使用同一帧的黄色人物框。'
+          + (activity.masks ? '候选掩码图中紫色为人物、青色为车辆、橙色为 RGB-D 运动候选。' : '')
         : '历史账本提供两期人物活动、人–物交互和物体运动记录。',
       rows: data.events || [],
       categoryOf: row => row.source === 'v4'
@@ -701,7 +714,7 @@
       categoryLabel: '结果来源',
       categories: {
         all: '全部来源',
-        ...(activity ? {v4_events: 'v4 提取事件', v4_candidates: 'v4 其余候选'} : {}),
+        ...(activity ? {v4_events: activity.source === 'online' ? 'v4 在线活动' : 'v4 提取事件', v4_candidates: 'v4 其余候选'} : {}),
         ...historyOptions,
       },
       searchable: row => [row.summary, eventLabels[row.event_type], sourceDate(row.session_id), row.frame_start,

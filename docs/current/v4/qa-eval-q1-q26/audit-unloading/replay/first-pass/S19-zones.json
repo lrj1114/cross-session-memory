@@ -1,0 +1,80 @@
+[
+  {
+    "id": "event:anomaly:20260827_093335:unloading_or_cargo:f003536",
+    "session_id": "20260827_093335",
+    "event_type": "unloading_activity",
+    "anomaly_category": "unloading_or_cargo",
+    "frame": 3536,
+    "frame_start": 3536,
+    "frame_end": 3536,
+    "timestamp": 1787795082.55397,
+    "timestamp_end": 1787795082.55397,
+    "position": [
+      -51.09,
+      67.48,
+      0.097
+    ],
+    "position_source": "camera_pose",
+    "best_bbox_xyxy": [
+      371.2,
+      108.0,
+      908.8,
+      446.4
+    ],
+    "evidence_frames": [
+      3536
+    ],
+    "clip_margin": 0.0708,
+    "sightings": 1,
+    "status": "observed",
+    "confirmed": true,
+    "action_kind": "cargo_cart",
+    "activity_tag": "载货推车",
+    "label": "载货推车",
+    "summary_zh": "远处有三辆公交车停靠，左侧有一辆红色摩托车，中间有一人推拉载货推车。",
+    "change_type": null,
+    "count_estimate": null,
+    "transfer_confirmed": null
+  },
+  {
+    "id": "event:anomaly:20260827_093335:unloading_or_cargo:f003624:x568",
+    "session_id": "20260827_093335",
+    "event_type": "unloading_activity",
+    "anomaly_category": "unloading_or_cargo",
+    "frame": 3624,
+    "frame_start": 3624,
+    "frame_end": 3654,
+    "timestamp": 1787795091.365475,
+    "timestamp_end": 1787795094.3691053,
+    "position_source": "camera_pose",
+    "position": [
+      -53.498,
+      67.563,
+      0.271
+    ],
+    "evidence_frames": [
+      3624,
+      3639,
+      3654
+    ],
+    "clip_margin": 0.0997,
+    "review_crop": [
+      568,
+      287,
+      724,
+      391
+    ],
+    "sightings": 1,
+    "transfer_from": "handcart",
+    "transfer_to": "bus",
+    "status": "observed",
+    "confirmed": true,
+    "action_kind": "cargo_transfer",
+    "activity_tag": "货物转移",
+    "label": "货物转移",
+    "summary_zh": "人将手推车上的货物搬到了公交车上。",
+    "change_type": null,
+    "count_estimate": null,
+    "transfer_confirmed": true
+  }
+]

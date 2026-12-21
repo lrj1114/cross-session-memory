@@ -4,11 +4,43 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import cv2
 import numpy as np
 from PIL import Image
 
 COCO_ROLES = {56: "chair", 60: "table"}
 PROMPT = "office chair . folding table . gray table on wheels . desk . table . shelf ."
+INPUT_SIZE = (960, 540)
+
+
+class _OnlineInputs:
+    """Reusable inputs for the single RGB image and fixed prompt used online."""
+
+    def __init__(self, processor, device):
+        import torch
+
+        self.processor = processor
+        self.device = device
+        # With resize disabled this processor transforms each channel independently.
+        # Ask it for all possible uint8 values, preserving its exact rounding and
+        # tokenizer settings without normalizing and stacking a full image each time.
+        ramp = np.broadcast_to(np.arange(256, dtype=np.uint8)[None, :, None], (2, 256, 3))
+        sample = processor(images=Image.fromarray(ramp), text=PROMPT, return_tensors="pt", do_resize=False)
+        values = sample.pop("pixel_values")
+        self.lut = np.ascontiguousarray(values[0, :, 0, :].T.numpy()[None])
+        width, height = INPUT_SIZE
+        # A single image with no explicit padding size has an all-valid mask.
+        sample["pixel_mask"] = sample["pixel_mask"].new_ones((1, height, width))
+        self.static = sample.to(device)
+        self.interleaved = np.empty((height, width, 3), dtype=np.float32)
+        self.pixels = torch.empty((1, 3, height, width), dtype=torch.float32, device="cpu")
+        self.channels = tuple(self.pixels[0].numpy())
+
+    def __call__(self, image):
+        # The online detector consumes one frame synchronously before the next.
+        cv2.LUT(np.asarray(image), self.lut, dst=self.interleaved)
+        cv2.split(self.interleaved, self.channels)
+        return {**self.static, "pixel_values": self.pixels.to(self.device)}
 
 
 class FurnitureDetector:
@@ -19,6 +51,7 @@ class FurnitureDetector:
         self.directory = Path(model_dir) / "grounding-dino-tiny"
         self.model = None
         self.processor = None
+        self._online = None
         self.interval = interval
         self.wait = 0
 
@@ -32,14 +65,35 @@ class FurnitureDetector:
             .eval()
         )
 
+    def _inputs(self, image, *, fast):
+        if fast and image.mode == "RGB" and image.size == INPUT_SIZE:
+            from transformers import GroundingDinoImageProcessor
+
+            config = getattr(self.processor, "image_processor", None)
+            if (
+                type(config) is GroundingDinoImageProcessor
+                and config.do_rescale
+                and config.do_normalize
+                and config.do_pad
+                and config.pad_size is None
+            ):
+                if (
+                    self._online is None
+                    or self._online.processor is not self.processor
+                    or self._online.device != self.device
+                ):
+                    self._online = _OnlineInputs(self.processor, self.device)
+                return self._online(image)
+        return self.processor(images=image, text=PROMPT, return_tensors="pt", do_resize=not fast).to(self.device)
+
     def proposals(self, rgb, *, fast=False):
         import torch
 
         if self.model is None:
             self.load()
         h, w = rgb.shape[:2]
-        image = Image.fromarray(rgb).resize((960, 540), Image.Resampling.BILINEAR)
-        inputs = self.processor(images=image, text=PROMPT, return_tensors="pt", do_resize=not fast).to(self.device)
+        image = Image.fromarray(rgb).resize(INPUT_SIZE, Image.Resampling.BILINEAR)
+        inputs = self._inputs(image, fast=fast)
         with (
             torch.inference_mode(),
             torch.amp.autocast("cuda", dtype=torch.float16, enabled=str(self.device).startswith("cuda")),

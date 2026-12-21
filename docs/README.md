@@ -6,9 +6,19 @@
 
 ## 当前版本 v4.1
 
+- [当前地图与实物计数](current/v4/当前园区地图与实物计数.md) · [长椅跨期核对](current/v4/长椅跨期实物核对.md)
+
+- [8766 合并验收、日期与期次说明](current/v4/巡检总览与问答合并验收.md) · [路锥跨期误报复核](current/v4/路锥跨期误报复核.md)
+
+- [全期重定位复验与新区域建图](current/v4/全期重定位复验与新区域建图.md) · [新区域探索与底图扩展](current/v4/新区域探索与底图扩展.md) · [动态目标定位过滤](current/v4/动态目标定位过滤.md) · [修复后的账本与 QA 同步](current/v4/新区域事件账本与QA同步.md)
+
+- [26 期在线建图实测](current/v4/全期跨期在线建图实测.md) · [末期地图](http://localhost:8766/guide/latest.html?session_id=20260914_111154) · [逐期结果](../realtime/runs/patrol-08-26/summary.csv)
+- [全期建图问题修复与复测](current/v4/全期建图问题修复与复测.md) · [人物复核](../realtime/runs/patrol-fixes/people/README.md) · [分组回放](../realtime/runs/patrol-fixes/groups/README.md)
+- [第 3 至 7 期跨期在线建图实测](current/v4/第3至7期跨期在线建图实测.md) · [第二期实测](current/v4/08-14第二期跨期在线建图实测.md) · [在原页面选择建图期次](http://localhost:8766/guide/latest.html)
+- [在线增量更新与机器人接入](current/v4/在线增量更新.md) · [查看本机增量地图](http://localhost:8769/) · [改造前的 08-27 纯实时验收](current/v4/08-27纯实时验收.md)
 - [实施与验收](current/v4/v4.1实施与验收.md) · [在线检测](current/v4/v4.1在线检测.md) · [实例融合](current/v4/v4.1实例融合.md)
 - [旧物体错误与复核](current/v4/v4物体错误与复核.md) · [107 项原框追查](../realtime/runs/full-0827-v41-instances-reviewed/regression.md)
-- [独立问答与反馈](current/v4/v4.1问答.md) · [地区划分](current/v4/v4地区聚类.md)
+- [园区记忆问答地图改造记录](current/v4/园区记忆问答地图改造记录.md) · [旧版问答与反馈](current/v4/v4.1问答.md) · [环路 11 区划分](current/v4/v4地区聚类.md)
 - [流式实测](../realtime/runs/full-0827-v41-instances/验收报告.md) · [期末实测](../realtime/runs/full-0827-v41-instances-reviewed/验收报告.md)
 
 ## 基础流程与 v4 对照
