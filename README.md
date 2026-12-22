@@ -1,6 +1,6 @@
 # 园区 4D 跨期记忆巡检
 
-**当前 8766**　[当前园区地图与实物计数](docs/current/v4/当前园区地图与实物计数.md) · [总览与问答合并验收](docs/current/v4/巡检总览与问答合并验收.md) · [下一期续建](docs/current/v4/新区域事件账本与QA同步.md#下一期如何衔接) · [26 道题原片复核](docs/current/v4/qa-eval-q1-q26/Q1-Q26原片复核与验收.md)
+**当前 8766**　[当前园区地图与实物计数](docs/current/v4/当前园区地图与实物计数.md) · [总览与问答合并验收](docs/current/v4/巡检总览与问答合并验收.md) · [下一期续建](docs/current/v4/新区域事件账本与QA同步.md#下一期如何衔接) · [26 道题原片复核](docs/current/v4/qa-eval-q1-q26/Q1-Q26原片复核与验收.md) · [两轮车停车区与巡逻规律](docs/current/v4/两轮车停车区与巡逻规律.md)
 
 **全期定位与扩图**　[复验结果、耗时和续建入口](docs/current/v4/全期重定位复验与新区域建图.md) · [支路发现与复访](docs/current/v4/新区域探索与底图扩展.md) · [动态目标过滤](docs/current/v4/动态目标定位过滤.md) · [修复后的账本与 QA 同步](docs/current/v4/新区域事件账本与QA同步.md)
 
@@ -18,7 +18,7 @@
 ## 查看效果
 
 - [多期地区地图](http://localhost:8766/guide/latest.html#areas) 按[环路结构划成 11 区](docs/current/v4/v4地区聚类.md)。左栏可分别勾选物体、事件和地区，点地图或地点编号查看各期证据。[玻璃门入口](http://localhost:8766/guide/latest.html?place_id=place%3Amap_v1%3A001#areas)
-- [园区记忆问答](http://localhost:8766/guide/qa.html) 可从 2.5D 地图选点、上传图片或直接提问。回答直接显示证据图，点击图片放大，点击编号定位。当前 8766 的问答索引含 26 次巡逻、11 个底图区、1 个新区域、115 个当前物体和 1,877 条历史事件。首期长椅事件已归并，[旧 #42 链接](http://localhost:8766/guide/latest.html?session_id=20260813_152548&event_id=event%3Aep%3A008832-008929#events) 仍可查看两段证据。[改造过程、截图与复测](docs/current/v4/园区记忆问答地图改造记录.md) · [旧版问答与标注](docs/current/v4/v4.1问答.md)
+- [园区记忆问答](http://localhost:8766/guide/qa.html) 可从 2.5D 地图选点、上传图片或直接提问。回答直接显示证据图，点击图片放大，点击编号定位。当前 8766 的问答索引含 26 次巡逻、11 个底图区、1 个新区域、115 个当前物体、2 处当前两轮车停车区和 1,877 条历史事件，并持久化四类巡逻规律摘要。首期长椅事件已归并，[旧 #42 链接](http://localhost:8766/guide/latest.html?session_id=20260813_152548&event_id=event%3Aep%3A008832-008929#events) 仍可查看两段证据。[改造过程、截图与复测](docs/current/v4/园区记忆问答地图改造记录.md) · [旧版问答与标注](docs/current/v4/v4.1问答.md)
 - [v4.1 实时识别巡检](http://localhost:8766/guide/latest.html#v4) 可复核 278 条轨迹。点击物体查看整帧。[格栅 #1251](http://localhost:8766/guide/latest.html?session_id=20260827_151638&track=1251#v4) 已收纳 #1274 的局部观测。[历史 #39](http://localhost:8766/guide/latest.html?session_id=all&object_id=master%3Aentity%3A20260813_152548%3Adsg%3A5692549928996307102) 可切换两期整框。[车棚护栏](http://localhost:8766/guide/latest.html?track=1137#v4)和[局部遮挡的柜体](http://localhost:8766/guide/latest.html?track=1094#v4)可展开右侧「完整画面」。[入口灭火器箱](http://localhost:8766/guide/latest.html?track=950#v4)另有遮挡对比图。入口每块标牌和每只路锥都有独立坐标，组框可关闭。[家具复核](docs/current/v4/v4.1自动家具.md) · [分组与图层说明](docs/current/v4/v4.1成排实例定位.md) · [旧例对照](http://localhost:8766/guide/latest.html#regression) · [前版 301 条](http://localhost:8766/guide/v41-assets-showcase.html#v4) · [原 417 条](http://localhost:8766/guide/v41-instances-showcase.html#v4)
 - [v4 物体错误与复核](docs/current/v4/v4物体错误与复核.md) 可查人工标注汇总、错例和复核记录。
 - [两期地图原入口](http://localhost:8766/guide/latest.html) · [26 期视频对比](http://localhost:8766/guide/compare-videos.html) · [v3 历史页](http://localhost:8766/guide/v3-showcase.html)

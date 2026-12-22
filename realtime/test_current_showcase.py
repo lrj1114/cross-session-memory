@@ -11,11 +11,76 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.parse import urlencode
 
-from current_showcase import _current_object, _episode, attach_parking, continued_runs
+from current_showcase import (
+    _current_object,
+    _episode,
+    apply_reviewed_frames,
+    attach_parking,
+    continued_runs,
+)
 from sync_current_showcase import install
 
 
 class TestCurrentShowcase(unittest.TestCase):
+    def test_reviewed_frame_requires_matching_session_track_and_entity(self):
+        def period(sid, eid):
+            return {
+                "session_id": sid,
+                "camera": [[0, 0, 0]],
+                "objects": [
+                    {
+                        "track_id": 4,
+                        "memory_entity_id": eid,
+                        "frame": 3,
+                        "box": [1, 2, 3, 4],
+                        "dimensions": [2, 3, 4],
+                        "safety": {},
+                    }
+                ],
+            }
+
+        with TemporaryDirectory() as tmp, closing(sqlite3.connect(":memory:")) as db:
+            db.row_factory = sqlite3.Row
+            db.execute(
+                "CREATE TABLE nodes(id,kind,status,session_id,entity_id,x,y,z,start_s,end_s,evidence_refs,attributes)"
+            )
+            image = Path(tmp) / "000014.png"
+            image.touch()
+            db.execute(
+                "INSERT INTO nodes VALUES(1,'Observation','observed','b','cabinet',3,4,0,123,124,?,?)",
+                (
+                    json.dumps([str(image)]),
+                    json.dumps(
+                        {
+                            "reviewed_frame": True,
+                            "track_id": 4,
+                            "bbox_2d": [1, 2, 30, 60],
+                        }
+                    ),
+                ),
+            )
+            earlier, unrelated, current = (
+                period("a", "cabinet"),
+                period("b", "other"),
+                period("b", "cabinet"),
+            )
+            with (
+                patch("current_showcase.Memory") as memory,
+                patch("current_showcase._preview", return_value="corrected"),
+            ):
+                memory.return_value.__enter__.return_value.db = db
+                apply_reviewed_frames([earlier, unrelated, current], Path(tmp), {})
+            self.assertEqual(earlier, period("a", "cabinet"))
+            self.assertEqual(unrelated, period("b", "other"))
+            (track,) = current["objects"]
+            self.assertEqual(
+                (track["frame"], track["crop"], track["box"]),
+                (14, "corrected", [1, 2, 30, 60]),
+            )
+            self.assertEqual(
+                (track["first"], track["last"], track["dist_to_path_m"]), (123, 124, 5)
+            )
+
     def test_parking_review_affects_only_selected_recording_and_keeps_original_boxes(
         self,
     ):
@@ -274,8 +339,8 @@ class TestCurrentBrowser(unittest.TestCase):
                 if js(
                     "isParking(currentObject) && currentObject.parking_reviews.some(r=>r.split_boxes.length)"
                 ):
-                    js(
-                        "Array.from($('entity-history').querySelectorAll('button')).find(b=>b.textContent.includes('复核分框')).click()"
+                    browser.execute(
+                        "Array.from(document.querySelectorAll('#entity-history button')).find(b=>b.textContent.includes('复核分框')).click()"
                     )
                     wait_for(
                         lambda: js(

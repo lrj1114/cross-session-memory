@@ -93,6 +93,55 @@ def _preview(path, box):
     return "data:image/jpeg;base64," + base64.b64encode(jpeg).decode("ascii")
 
 
+def apply_reviewed_frames(periods, index, assets):
+    """Use a reviewed observation only for the matching track and entity in its own patrol."""
+    from incremental_showcase import _segments
+
+    tracks = {
+        (p["session_id"], t["track_id"], t["memory_entity_id"]): (p, t)
+        for p in periods
+        for t in p["objects"]
+        if t.get("memory_entity_id") and t.get("track_id") is not None
+    }
+    image = _asset_urls(assets)
+    with Memory(index) as memory:
+        for row in memory.db.execute("""
+            SELECT * FROM nodes WHERE kind='Observation' AND status='observed'
+              AND json_extract(attributes,'$.reviewed_frame')=1
+              AND json_extract(attributes,'$.track_id') IS NOT NULL
+            ORDER BY end_s,id"""):
+            attrs = json.loads(row["attributes"])
+            key = (row["session_id"], attrs["track_id"], row["entity_id"])
+            if key not in tracks:
+                continue
+            period, track = tracks[key]
+            path = PROJECT / json.loads(row["evidence_refs"])[0]
+            frame, box = int(path.stem), attrs["bbox_2d"]
+            if (frame, box) == (track["frame"], track["box"]):
+                continue
+            position = [row["x"], row["y"], row["z"]]
+            camera = np.asarray(period["camera"])[:, :2]
+            distance = np.min(np.linalg.norm(camera - position[:2], axis=1))
+            track.pop("crop_region", None)
+            track.update(
+                frame=frame,
+                box=box,
+                frame_url=image(path),
+                crop=_preview(path, box),
+                first=row["start_s"],
+                last=row["end_s"],
+                observations=1,
+                position=position,
+                dist_to_path_m=round(float(distance), 2),
+                box_segments=_segments(position, track["dimensions"]),
+                description=f"Reviewed frame #{frame}",
+            )
+            track["safety"].update(
+                description_zh=f"已关联历史实体。原片复核采用第 {frame} 帧。",
+                review_note_zh="已同步复核后的代表帧和位置。",
+            )
+
+
 def attach_parking(periods, inventory, assets):
     """Associate raw tracks within one recording. Never infer vehicle identity across visits."""
     by_session = {p["session_id"]: p for p in periods}
@@ -133,9 +182,12 @@ def attach_parking(periods, inventory, assets):
                     continue
                 members.append(track)
                 track["parking_group"] = group_id
-                track["safety"]["name_zh"] = "两轮车观测"
-                track["safety"]["review_note_zh"] = (
-                    "停车区内的两轮车观测。轨迹可能发生漂移，不能逐条折算为车辆数。"
+                label = track["safety"].get("name_zh") or "两轮车"
+                track["safety"].update(
+                    name_zh="两轮车观测",
+                    name_en="two-wheeler",
+                    category_zh="两轮车",
+                    review_note_zh=f"模型原始分类为{label}，具体车型待核。轨迹可能发生漂移，不能逐条折算为车辆数。",
                 )
             if set(duplicates.values()) - {m["track_id"] for m in members}:
                 raise ValueError(f"Missing parking observations for {group_id}")

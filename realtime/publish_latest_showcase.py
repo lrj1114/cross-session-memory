@@ -2072,7 +2072,8 @@ function selectMode(t){""")
     if(o.source_kind==='current')$('description-zh-label').textContent='跨期记录';
     if(o.source_kind==='incremental')$('description-zh-label').textContent='在线观测';""")
     inject("    const text=[o.id,o.description,",
-           """    if (isParking(o) && /^#?[0-9]+$/.test(q)) {
+           """    if (isParking(o) && (q==='#'+o.index.toLowerCase() || ['电动车','电摩','摩托车'].includes(q))) return true;
+        if (isParking(o) && /^#?[0-9]+$/.test(q)) {
             const tid=q.replace(/^#/, '');
             if (historyMembers(o).some(m=>String(m.track_id)===tid) ||
                 o.parking_reviews.some(r=>String(r.index)===tid)) return true;
@@ -2085,7 +2086,9 @@ function selectMode(t){""")
     const text=[o.id,o.index,incLabel(viewId(o)),o.track_id,o.input_track_ids,o.merged_native_ids,o.class_name,o.class_zh,o.description,""")
     inject("        button.textContent = member.safety.name_zh;",
            """        button.textContent = (member.source_kind==='incremental' ? '#'+member.index+' ' : '') + member.safety.name_zh;""")
-    inject("mb.textContent=(o.mobility==='immovable'?", "mb.textContent=isParking(o)?'停车区组框':(o.mobility==='immovable'?")
+    for target in ("badges", "sb"):
+        badge = f"mb.textContent=(o.mobility==='immovable'?'🔒 不可移动':'🚚 可移动');{target}.append(mb);"
+        inject(badge, badge.replace("mb.textContent=", "mb.textContent=isParking(o)?'停车区组框':"))
     inject("        posInfo.textContent=`ID ${oid.slice(-6)} · ${px}${ftxt}`;",
            """        posInfo.textContent=(o.source_kind==='incremental'||o.source_kind==='current'?o.period_label:'ID '+oid.slice(-6))+` · ${px}${ftxt}`;""")
     for title in ("📦 物体节点详情 ·", "👁️ 悬停预览 · 物体节点"):
@@ -2669,9 +2672,10 @@ def main():
         )
     parking, parking_aliases = [], {}
     if index is not None:
-        from current_showcase import attach_parking
+        from current_showcase import apply_reviewed_frames, attach_parking
         from two_wheeler_parking import parking_inventory
 
+        apply_reviewed_frames(incremental_payloads, index, incremental_assets)
         parking = parking_inventory(index)
         parking_aliases = attach_parking(incremental_payloads, parking, incremental_assets)
     alerts = json.loads((run / "alerts.json").read_text())

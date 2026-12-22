@@ -17,7 +17,6 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 from PIL import Image
-
 from workspace_paths import PROJECT
 
 

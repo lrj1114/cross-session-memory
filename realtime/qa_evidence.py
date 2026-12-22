@@ -593,8 +593,10 @@ def _physical_history(mem, q, call):
         nums = [str(r["seq_no"]) for r in mem.recordings if r["session_id"] in by_id]
         periods = f"有记录的是第 {'、'.join(nums)} 期。"
     if first["class_name"] == "two_wheeler_parking":
-        return (f"该停车区首次记录于第 {first['seq_no']} 期，最近见于第 {last['seq_no']} 期，"
-                f"累计 {result['observed_sessions_count']} 期。{periods}关联的是位置，无法确认各期车辆身份。")
+        return (
+            f"该停车区首次记录于第 {first['seq_no']} 期，最近见于第 {last['seq_no']} 期，"
+            f"累计 {result['observed_sessions_count']} 期。{periods}关联的是位置，无法确认各期车辆身份。"
+        )
     return (
         f"{label}按同一实物记录，首次见于第 {first['seq_no']} 期（{first['date']}），"
         f"最近见于第 {last['seq_no']} 期（{last['date']}）。"
@@ -603,66 +605,108 @@ def _physical_history(mem, q, call):
 
 
 def _parking_query(q):
-    if re.search(r"遮挡|消防|堵塞|骑行|经过|驶离|开走|电车站", q):
+    if re.search(r"遮挡|消防设施|堵塞|骑行|经过|驶离|开走|电车站", q):
         return False
     bikes = re.search("两轮车|电动车|电瓶车|摩托车|非机动车|电摩|电车", q)
-    return bool(bikes and re.search(r"停|车棚|几辆|多少辆|几组|多少组|聚集|成排|同一|#\d+", q))
+    return bool(
+        bikes and re.search(r"停|车棚|几辆|多少辆|几组|多少组|聚集|成排|同一|#\d+", q)
+    )
 
 
 def _parking_answer(mem, q, call, slots, region):
     from two_wheeler_parking import CLASS
 
-    history = re.search("所有|历次|全期|历史|跨期|哪些期|几期|多期|曾经|共出现|累计|哪期", q)
+    history = re.search(
+        "所有|历次|全期|历史|跨期|哪些期|几期|多期|曾经|共出现|累计|哪期", q
+    )
     if not history and not slots:
         slots["session_ids"] = [mem.recordings[-1]["session_id"]]
-    numbers = [int(n) for n in re.findall(r"(?:#|节点\s*|轨迹\s*)(\d+)",q)]
+    numbers = [int(n) for n in re.findall(r"(?:#|节点\s*|轨迹\s*)(\d+)", q)]
     if numbers:
         matches = []
-        for sid,eid,attrs in mem.db.execute(
+        for sid, eid, attrs in mem.db.execute(
             """SELECT session_id,entity_id,attributes FROM nodes
-               WHERE kind='Observation' AND class_name=?""",(CLASS,)
+               WHERE kind='Observation' AND class_name=?""",
+            (CLASS,),
         ):
-            if sid not in slots.get("session_ids",mem.rec_by_sid):
+            if sid not in slots.get("session_ids", mem.rec_by_sid):
                 continue
-            info=json.loads(attrs)
+            info = json.loads(attrs)
             if set(numbers).issubset(info["track_ids"]):
-                matches.append((sid,eid,info))
-        if len(matches)!=1:
+                matches.append((sid, eid, info))
+        if len(matches) != 1:
             return "无法把这些轨迹号唯一对应到同一期的两轮车停车区。"
-        sid,_,info=matches[0]
-        slots["session_ids"]=[sid]
-        region = dict(region, entity_id=matches[0][1])
-    out = call("search_time_window", collection="observations", class_name=CLASS, limit=None, **slots, **region)
+        sid, entity_id, info = matches[0]
+        slots["session_ids"] = [sid]
+        region = dict(region, entity_id=entity_id)
+    out = call(
+        "search_time_window",
+        collection="observations",
+        class_name=CLASS,
+        limit=None,
+        **slots,
+        **region,
+    )
     rows = out["records"]
-    if numbers:
-        rows = [r for r in rows if r["entity_id"]==matches[0][1]]
     if not rows:
-        return _scope(out)+"所查范围内没有可靠的两轮车停车区记录，无法确定实际停放数量。"
+        return (
+            _scope(out) + "所查范围内没有可靠的两轮车停车区记录，无法确定实际停放数量。"
+        )
     zones = {}
     for r in rows:
-        zones.setdefault(r["entity_id"],[]).append(r)
-    places = "、".join((visits[-1]["place_name"] or "分区外") + (f"（{len(visits)} 期）" if history else "") for visits in zones.values())
-    scope = f"第 {rows[0]['seq_no']} 期" if len({r['session_id'] for r in rows})==1 else "所查期次"
-    text = f"{scope}记录到 {len(zones)} 处两轮车停车区，位于{places}。"
+        zones.setdefault(r["entity_id"], []).append(r)
+    names = []
+    for visits in zones.values():
+        last = visits[-1]
+        name = last["place_name"] or "分区外"
+        if last["place_id"]:
+            name = "P" + last["place_id"].split(":")[-1][-2:] + " " + name
+        if history:
+            if re.search(r"哪几期|哪些期|分别是|哪期", q):
+                name += "（第 " + "、".join(str(v["seq_no"]) for v in visits) + " 期）"
+            else:
+                name += f"（{len(visits)} 期）"
+        elif len(visits) == 1:
+            name += f"（第 {last['frame']} 帧）"
+        names.append(name)
+    scope = (
+        f"第 {rows[0]['seq_no']} 期"
+        if len({r["session_id"] for r in rows}) == 1
+        else "所查期次"
+    )
+    text = f"{scope}记录到 {len(zones)} 处两轮车停车区，位于{'、'.join(names)}。"
     if numbers:
-        for alias,target in info["aliases"].items():
+        for alias, target in info["aliases"].items():
             if int(alias) in numbers or target in numbers:
-                text+=f"#{target} 和 #{alias} 的代表图拍到同一辆车，轨迹有漂移，只合并代表图的展示。"
+                text += f"#{target} 和 #{alias} 的代表图拍到同一辆车，轨迹有漂移，只合并代表图的展示。"
         for n in info["mixed_ids"]:
             if n in numbers:
-                text+=f"#{n} 的原框包含多辆车，已归到停车区。"
-    return _scope(out)+text+"同一地点跨期只计一处，无法据此确定车辆总数。"
+                text += f"#{n} 的原框包含多辆车，已归到停车区。"
+    if history:
+        text += "同一地点跨期只计一处。"
+    return _scope(out) + text + "无法按轨迹条数确定实际车辆总数。"
 
 
 def answer_evidence(mem, q, image, polygon, call):
     """Plan unambiguous analytical requests. Use the open-ended agent for other intents."""
     parking = not image and not polygon and _parking_query(q)
-    if mem.recordings and not image and not polygon and (not parking or "entity_id=" in q or re.search(r"O\d+",q)):
+    if (
+        mem.recordings
+        and not image
+        and not polygon
+        and (not parking or "entity_id=" in q or re.search(r"O\d+", q))
+    ):
         history = _physical_history(mem, q, call)
         if history:
             return history
     topics = topics_for(q) if not image and not polygon else []
-    intent = ("parking","group") if parking else ("patrol_patterns", "pattern") if topics else _intent(q)
+    intent = (
+        ("parking", "group")
+        if parking
+        else ("patrol_patterns", "pattern")
+        if topics
+        else _intent(q)
+    )
     if (
         not intent
         or not mem.recordings
@@ -696,7 +740,9 @@ def answer_evidence(mem, q, image, polygon, call):
     ):
         return "请提供道路照片、地图框选或路段名，才能限定查询位置。"
     if parking:
-        return _parking_answer(mem,q,call,slots,region)
+        if not slots and re.search("本期|这期", q):
+            slots["session_ids"] = [mem.recordings[-1]["session_id"]]
+        return _parking_answer(mem, q, call, slots, region)
     if topics:
         if hint := refine_scope(q, slots, region):
             return hint

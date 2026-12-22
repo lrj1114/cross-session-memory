@@ -187,7 +187,7 @@ def parking_observations(tracks, detections, projection=None):
     frames = defaultdict(dict)
     candidates = []
     for line in detections:
-        rec = json.loads(line)
+        rec = line if isinstance(line, dict) else json.loads(line)
         f = rec["frame_index"]
         project = projection and f % 5 == 0
         if not project and f not in anchors:
@@ -242,7 +242,9 @@ def save_parking(db, sid, tracks, detections, review=None):
         (row,) = [
             r for r in rows if set(map(int, review["inputs"])).issubset(r["track_ids"])
         ]
-        row.update(review["correction"], reviewed_frame=True)
+        row.update(
+            review["correction"], reviewed_frame=True, reviewed_boxes=review["inputs"]
+        )
         for item in review.get("extent_reviews", []):
             (group,) = [
                 r
@@ -312,12 +314,27 @@ def index_parking(builder, src):
             sid, frame = row["sid"], row["frame"]
             start, end = builder.interval(sid, frame, frame)
             oid = f"seen:{sid}:{eid}"
+            evidence = [row["path"]]
+            overlays = [[{"bbox": row["box"], "label": NAME, "kind": "vehicle"}]]
+            frames = [frame]
+            for tid, (f, box) in row.get("reviewed_boxes", {}).items():
+                if f not in frames[1:]:
+                    path = builder.rgb_dirs[sid] / f"{f:06d}.png"
+                    if not path.is_file():
+                        raise ValueError(f"Missing parking detail {sid} frame {f}")
+                    evidence.append(str(path))
+                    frames.append(f)
+                    overlays.append([])
+                overlays[frames.index(f, 1)].extend(
+                    {"bbox": b, "kind": "vehicle", "label": f"#{tid}"}
+                    for b in row["split_boxes"].get(tid, [box])
+                )
             builder.add(
                 oid,
                 "Observation",
                 row["position"],
                 f"{NAME}，可见多辆两轮车集中停放。轨迹可能重叠，不据此计车。",
-                [row["path"]],
+                evidence,
                 sid,
                 CLASS,
                 "observed",
@@ -325,6 +342,8 @@ def index_parking(builder, src):
                 start,
                 end,
                 frame=frame,
+                evidence_frames=frames,
+                frame_boxes=overlays,
                 first_frame=frame,
                 last_frame=frame,
                 bbox_2d=row["box"],

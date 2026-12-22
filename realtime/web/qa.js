@@ -480,7 +480,7 @@ function proofImage(parent, x, j, src) {
       const [l,t,right,bottom] = box.map((v,k)=>100*v/(k%2?img.naturalHeight:img.naturalWidth));
       Object.assign(marker.style,{left:l+'%',top:t+'%',width:(right-l)+'%',height:(bottom-t)+'%'});
     };
-    if (x.kind==='Observation') drawBox(x.attributes?.bbox_2d);
+    if (x.kind==='Observation' && !x.attributes?.frame_boxes?.[j]) drawBox(x.attributes?.bbox_2d);
     else {
       const boxes = x.attributes?.frame_boxes?.[j];
       if (Array.isArray(boxes)) {
@@ -503,7 +503,11 @@ function evidence(r,i,selected) {
     a.target = '_blank';
     a.rel = 'noopener';
     proofImage(a,x,j,a.href);
-    make(holder,'small', '证据图 '+(j+1)+' · 点击查看原始分辨率');
+    const frame = x.attributes?.evidence_frames?.[j];
+    const labels = [...new Set((x.attributes?.frame_boxes?.[j]||[]).map(b=>b.label).filter(Boolean))];
+    const note = x.entity_id?.startsWith('zone:two_wheelers:') && frame!=null
+      ? ' · 第 '+frame+' 帧 · '+labels.join('、') : '';
+    make(holder,'small', '证据图 '+(j+1)+note+' · 点击查看原始分辨率');
     if (j===selected) holder.classList.add('selected');
   });
   $('evidence').showModal();

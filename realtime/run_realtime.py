@@ -817,17 +817,20 @@ def run_pipeline(
                 """UPDATE sessions SET metadata_json=json_set(metadata_json, '$.scene_review_incomplete', 1,
                    '$.scene_review_issues', json(?)) WHERE session_id=?""", (json.dumps(issues), session_id)
             )
+        if live and vehicle_worker and start == 0 and end == len(timestamps):
+            from two_wheeler_parking import save_parking
+
+            # Reuse the vehicle worker's completed detections. Do not feed groups
+            # back to the individual vehicle change detector.
+            parking = []
+            if vehicle_worker.detections:
+                frames = ({"frame_index": i, "vehicles": boxes}
+                          for i, boxes in vehicle_worker.detections.items())
+                parking = save_parking(con, session_id, list(live.rows.values()), frames)
+            runtime["two_wheeler_parking"] = len(parking)
         con.commit()
         if live:
             live.publish(end - 1, zone_events, stage="finished")
-    # Store the evidence alongside the recorded patrol. A group is never
-    # submitted to the per-object change detector as another motorcycle.
-    if live and vehicle_worker and start == 0 and end == len(timestamps):
-        from two_wheeler_parking import save_parking
-        with vehicle_worker.output.open() as stream:
-            parking = save_parking(con, session_id, list(live.rows.values()), stream)
-        runtime["two_wheeler_parking"] = len(parking)
-        con.commit()
     con.close()
     runtime["wall_with_drain_s"] = round(time.perf_counter() - t_wall0, 3)
     runtime["wall_with_drain_fps"] = round(

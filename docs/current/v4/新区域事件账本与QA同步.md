@@ -19,9 +19,10 @@
 | 期次顺序 | `realtime/runs/patrol-expanded/all.txt` |
 | 各期正式轨迹与时间戳 | `realtime/runs/patrol-expanded/<session_id>/live/{poses.ndjson,timestamps.json}` |
 | 各期扩图、待核候选和父图版本 | `realtime/runs/patrol-expanded/<session_id>/live/exploration/{events.json,summary.json}` |
-| 当前实物复核版账本，截止第 26 期 | `realtime/runs/patrol-current/fused/ledger.sqlite3` |
+| 当前实物与停车区复核版账本，截止第 26 期 | `realtime/runs/patrol-current/parking/ledger.sqlite3` |
 | 8766 正在使用的合并问答索引 | `realtime/runs/patrol-current/memory.sqlite3` |
-| 实物清单、校验值与排除项 | [release.json](../../../realtime/runs/patrol-current/fused/release.json) |
+| [停车区与规律摘要](两轮车停车区与巡逻规律.md)及当前校验值 | [release.json](../../../realtime/runs/patrol-current/parking/release.json) |
+| 前一版实物清单、校验值与排除项 | [release.json](../../../realtime/runs/patrol-current/fused/release.json) |
 | 12 月 19 日的扩图账本 | `realtime/runs/patrol-expanded/ledger.sqlite3` |
 | 12 月 19 日的扩图 QA 索引 | `realtime/runs/patrol-expanded/memory.sqlite3` |
 | 来源、逐期帧数、地图版本、路径、SHA-256 和问答校验 | `realtime/runs/patrol-expanded/qa-sync.json` |
@@ -163,7 +164,7 @@ RUN="$PWD/realtime/runs/patrol-current"
 PY="$HOME/.venvs/daaam/bin/python"
 RUN="$PWD/realtime/runs/patrol-current"
 "$PY" realtime/run_realtime.py --dataset "${NEXT_DATASET:?}" --out "${NEXT_OUT:?}" \
-  --reviewed-db "$RUN/fused/ledger.sqlite3" --prior-seq 26 --incremental --dynamic-filter --exploration
+  --reviewed-db "$RUN/parking/ledger.sqlite3" --prior-seq 26 --incremental --dynamic-filter --exploration
 "$PY" realtime/build_multi_memory.py --ledger "$NEXT_OUT/memory.sqlite3" \
   --previous-index "$RUN/memory.sqlite3" --out "$NEXT_OUT/qa.sqlite3"
 "$PY" realtime/verify_exploration_qa.py --db "$NEXT_OUT/qa.sqlite3"

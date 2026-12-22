@@ -1,0 +1,599 @@
+{
+  "session_id": "20260914_111154",
+  "seq": 26,
+  "source": "data/original-recordings/20260914_111154/realsense.mp4",
+  "timestamp_note": "原视频为 30 Hz，零基帧号以抽取彩色帧匹配，允许数帧偏差。巡逻时刻来自 live/timestamps.json，采用东八区。",
+  "place_id": "place:map_v1:003",
+  "place_name": "标牌·停车段（右下角）",
+  "group_name": "两轮车停车区",
+  "canvas": [
+    1280,
+    720
+  ],
+  "box_format": "xyxy",
+  "primary_frame": 1025,
+  "member_note": "七条停车观测轨迹存在混框与漂移，不能据此确定实际车辆总数。选取的四个局部车框用于复核，不等于全部车辆。",
+  "projection_note": "按 patrol-current/fused/ledger.sqlite3 的位姿，将抽取图像各框中心用框中央 50% 宽、50% 高区域的有效深度中值投到地图。仅供辅助判断，非测绘真值。",
+  "labels": {
+    "blue": "蓝色车身，黑色尾箱",
+    "red": "红色车身，浅蓝色尾箱带红盖",
+    "black_cases": "黑色三箱摩托车",
+    "black_green": "黑绿小型两轮车"
+  },
+  "raw_tracks": [
+    {
+      "track_id": 245,
+      "class_name": "motorcycle",
+      "position_m": [
+        40.584,
+        -43.53,
+        -1.176
+      ],
+      "num_obs": 37,
+      "first_frame": 949,
+      "last_frame": 1024,
+      "best_frame": 1015,
+      "best_truncated": false,
+      "motion_state": "parked",
+      "best_box": [
+        607,
+        286,
+        698,
+        414
+      ],
+      "association": {
+        "action": "suspected_appeared",
+        "entity_id": null,
+        "track_id": 245,
+        "distance_m": null,
+        "ms": 2.36
+      }
+    },
+    {
+      "track_id": 246,
+      "class_name": "motorcycle",
+      "position_m": [
+        42.981,
+        -39.421,
+        -1.063
+      ],
+      "num_obs": 26,
+      "first_frame": 950,
+      "last_frame": 1023,
+      "best_frame": 1011,
+      "best_truncated": false,
+      "motion_state": "parked",
+      "best_box": [
+        148,
+        264,
+        253,
+        369
+      ],
+      "association": {
+        "action": "insufficient_history",
+        "entity_id": null,
+        "track_id": 246,
+        "distance_m": null,
+        "ms": 111.08
+      }
+    },
+    {
+      "track_id": 300,
+      "class_name": "motorcycle",
+      "position_m": [
+        39.25,
+        -45.652,
+        -1.226
+      ],
+      "num_obs": 23,
+      "first_frame": 1027,
+      "last_frame": 1058,
+      "best_frame": 1049,
+      "best_truncated": false,
+      "motion_state": "parked",
+      "best_box": [
+        869,
+        279,
+        1062,
+        468
+      ],
+      "association": {
+        "action": "suspected_appeared",
+        "entity_id": null,
+        "track_id": 300,
+        "distance_m": null,
+        "ms": 42.26
+      }
+    },
+    {
+      "track_id": 298,
+      "class_name": "motorcycle",
+      "position_m": [
+        39.492,
+        -47.121,
+        -1.003
+      ],
+      "num_obs": 17,
+      "first_frame": 1026,
+      "last_frame": 1052,
+      "best_frame": 1035,
+      "best_truncated": false,
+      "motion_state": "parked",
+      "best_box": [
+        871,
+        198,
+        1027,
+        329
+      ],
+      "association": {
+        "action": "insufficient_history",
+        "entity_id": null,
+        "track_id": 298,
+        "distance_m": null,
+        "ms": 23.33
+      }
+    },
+    {
+      "track_id": 307,
+      "class_name": "motorcycle",
+      "position_m": [
+        38.167,
+        -42.198,
+        -0.984
+      ],
+      "num_obs": 30,
+      "first_frame": 1031,
+      "last_frame": 1091,
+      "best_frame": 1061,
+      "best_truncated": false,
+      "motion_state": "parked",
+      "best_box": [
+        500,
+        267,
+        859,
+        693
+      ],
+      "association": {
+        "action": "suspected_appeared",
+        "entity_id": null,
+        "track_id": 307,
+        "distance_m": null,
+        "ms": 2.64
+      }
+    },
+    {
+      "track_id": 282,
+      "class_name": "motorcycle",
+      "position_m": [
+        39.206,
+        -41.273,
+        -1.046
+      ],
+      "num_obs": 26,
+      "first_frame": 1004,
+      "last_frame": 1062,
+      "best_frame": 1025,
+      "best_truncated": false,
+      "motion_state": "parked",
+      "best_box": [
+        342,
+        212,
+        477,
+        367
+      ],
+      "association": {
+        "action": "duplicate_candidate",
+        "entity_id": null,
+        "track_id": 282,
+        "distance_m": null,
+        "ms": 0.14
+      }
+    },
+    {
+      "track_id": 238,
+      "class_name": "motorcycle",
+      "position_m": [
+        41.312,
+        -40.93,
+        -0.975
+      ],
+      "num_obs": 56,
+      "first_frame": 926,
+      "last_frame": 1110,
+      "best_frame": 1011,
+      "best_truncated": false,
+      "motion_state": "parked",
+      "best_box": [
+        275,
+        248,
+        397,
+        383
+      ],
+      "association": {
+        "action": "suspected_appeared",
+        "entity_id": null,
+        "track_id": 238,
+        "distance_m": null,
+        "ms": 1.94
+      }
+    }
+  ],
+  "track_centroid_m": [
+    40.14,
+    -42.88,
+    -1.07
+  ],
+  "review": [
+    {
+      "frames": [
+        1011,
+        1025
+      ],
+      "track_ids": [
+        238,
+        282
+      ],
+      "vehicle": "red",
+      "decision": "两张代表图为同车。#238 在第 1025 帧的框已偏移到蓝车，不能整轨合并。"
+    },
+    {
+      "frames": [
+        1011,
+        1025
+      ],
+      "track_ids": [
+        246,
+        238
+      ],
+      "vehicle": "blue",
+      "decision": "左侧蓝车与红车相邻，在同一停车区。只就两帧对应，不推断完整轨迹同一。"
+    },
+    {
+      "frames": [
+        1061
+      ],
+      "track_ids": [
+        307
+      ],
+      "decision": "原框同时覆盖黑色三箱摩托车和黑绿色小两轮。只作组证据，单车可分别查看独立框。"
+    },
+    {
+      "frames": [
+        1061
+      ],
+      "track_ids": [
+        282
+      ],
+      "decision": "原框包含红车和黑色三箱车的部分尾箱，避免单车计数。"
+    }
+  ],
+  "frames": {
+    "1011": {
+      "session_id": "20260914_111154",
+      "frame": 1011,
+      "raw_frame": 3041,
+      "offset": "01:41.37",
+      "mae": 7.76,
+      "time": "2026-09-14T11:13:59.122333+08:00",
+      "group_box": [
+        0,
+        222,
+        876,
+        397
+      ],
+      "clipped": true,
+      "details": {
+        "blue": {
+          "box": [
+            148,
+            264,
+            253,
+            369
+          ],
+          "coverage": 1.0,
+          "depth": [
+            7.47,
+            7.69,
+            8.83
+          ],
+          "xyz": [
+            41.27,
+            -39.63,
+            -1.31
+          ]
+        },
+        "red": {
+          "box": [
+            275,
+            248,
+            397,
+            383
+          ],
+          "coverage": 1.0,
+          "depth": [
+            6.45,
+            6.71,
+            7.56
+          ],
+          "xyz": [
+            39.46,
+            -41.05,
+            -1.22
+          ]
+        },
+        "black_cases": {
+          "box": [
+            394,
+            232,
+            502,
+            392
+          ],
+          "coverage": 1.0,
+          "depth": [
+            5.72,
+            5.98,
+            6.33
+          ],
+          "xyz": [
+            38.19,
+            -41.97,
+            -1.12
+          ]
+        },
+        "black_green": {
+          "box": [
+            505,
+            251,
+            554,
+            374
+          ],
+          "coverage": 1.0,
+          "depth": [
+            6.92,
+            7.19,
+            7.47
+          ],
+          "xyz": [
+            39.01,
+            -42.99,
+            -1.27
+          ]
+        }
+      },
+      "observed_tracks": {
+        "245": [
+          544,
+          261,
+          637,
+          381
+        ],
+        "246": [
+          148,
+          264,
+          253,
+          369
+        ],
+        "238": [
+          275,
+          248,
+          397,
+          383
+        ]
+      }
+    },
+    "1025": {
+      "session_id": "20260914_111154",
+      "frame": 1025,
+      "raw_frame": 3083,
+      "offset": "01:42.77",
+      "mae": 7.71,
+      "time": "2026-09-14T11:14:00.524032+08:00",
+      "group_box": [
+        82,
+        202,
+        1052,
+        410
+      ],
+      "clipped": false,
+      "details": {
+        "blue": {
+          "box": [
+            218,
+            207,
+            330,
+            344
+          ],
+          "coverage": 1.0,
+          "depth": [
+            6.51,
+            6.82,
+            7.87
+          ],
+          "xyz": [
+            40.94,
+            -39.62,
+            -1.09
+          ]
+        },
+        "red": {
+          "box": [
+            342,
+            212,
+            477,
+            367
+          ],
+          "coverage": 1.0,
+          "depth": [
+            5.35,
+            5.67,
+            6.36
+          ],
+          "xyz": [
+            39.29,
+            -41.05,
+            -1.02
+          ]
+        },
+        "black_cases": {
+          "box": [
+            470,
+            212,
+            601,
+            405
+          ],
+          "coverage": 1.0,
+          "depth": [
+            4.56,
+            4.83,
+            5.13
+          ],
+          "xyz": [
+            38.08,
+            -42.0,
+            -1.01
+          ]
+        },
+        "black_green": {
+          "box": [
+            596,
+            234,
+            656,
+            388
+          ],
+          "coverage": 1.0,
+          "depth": [
+            5.6,
+            5.77,
+            6.15
+          ],
+          "xyz": [
+            38.79,
+            -42.9,
+            -1.14
+          ]
+        }
+      },
+      "observed_tracks": {
+        "282": [
+          342,
+          212,
+          477,
+          367
+        ],
+        "238": [
+          218,
+          207,
+          330,
+          344
+        ]
+      }
+    },
+    "1061": {
+      "session_id": "20260914_111154",
+      "frame": 1061,
+      "raw_frame": 3191,
+      "offset": "01:46.37",
+      "mae": 10.71,
+      "time": "2026-09-14T11:14:04.128383+08:00",
+      "group_box": [
+        90,
+        246,
+        1279,
+        719
+      ],
+      "clipped": true,
+      "details": {
+        "blue": {
+          "box": [
+            198,
+            313,
+            357,
+            492
+          ],
+          "coverage": 0.976,
+          "depth": [
+            2.84,
+            4.56,
+            4.84
+          ],
+          "xyz": [
+            40.91,
+            -39.66,
+            -1.03
+          ]
+        },
+        "red": {
+          "box": [
+            291,
+            322,
+            424,
+            561
+          ],
+          "coverage": 0.969,
+          "depth": [
+            2.84,
+            3.08,
+            4.32
+          ],
+          "xyz": [
+            39.47,
+            -40.93,
+            -1.0
+          ]
+        },
+        "black_cases": {
+          "box": [
+            393,
+            269,
+            710,
+            696
+          ],
+          "coverage": 0.968,
+          "depth": [
+            1.68,
+            1.93,
+            2.24
+          ],
+          "xyz": [
+            38.37,
+            -42.06,
+            -0.9
+          ]
+        },
+        "black_green": {
+          "box": [
+            720,
+            301,
+            863,
+            615
+          ],
+          "coverage": 0.975,
+          "depth": [
+            2.53,
+            2.68,
+            3.25
+          ],
+          "xyz": [
+            39.13,
+            -42.92,
+            -1.07
+          ]
+        }
+      },
+      "observed_tracks": {
+        "307": [
+          500,
+          267,
+          859,
+          693
+        ],
+        "282": [
+          261,
+          269,
+          608,
+          564
+        ]
+      }
+    }
+  }
+}
